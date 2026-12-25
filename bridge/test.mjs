@@ -1,0 +1,142 @@
+// Self-check for the StoryWeaver bridge (no test framework):
+//  1) MCP server round trip against a stub mod HTTP bridge (legacy initialize handshake,
+//     discover probe rejected, tools/list, tools/call for every tool, notifications -> 202)
+//  2) Event waker round trip against stub mod + stub DSH Web API (cookie, session/create with preset,
+//     session/prompt, reuse of the stored sessionId, no wake without new events)
+import http from 'node:http';
+import { startMcpServer } from './mcp-server.mjs';
+import { wakeOnce, buildPrompt } from './waker.mjs';
+import { DshApi } from './dsh-api.mjs';
+
+let failed = 0;
+function check(name, cond, detail = '') {
+  if (cond) console.log('PASS ' + name);
+  else { failed++; console.log('FAIL ' + name + (detail ? ' — ' + detail : '')); }
+}
+const listen = (s) => new Promise((resolve) => s.listen(0, '127.0.0.1', () => resolve(s.address().port)));
+function readBody(req) { return new Promise((resolve) => { const c = []; req.on('data', (x) => c.push(x)); req.on('end', () => resolve(Buffer.concat(c).toString('utf8'))); }); }
+const json = (res, status, obj) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
+
+// ---------- stub mod HTTP bridge ----------
+const modCalls = [];
+const allEvents = [
+  { seq: 1, timeMs: 1, type: 'player_join', data: { player: 'Dev' } },
+  { seq: 2, timeMs: 2, type: 'chat', data: { player: 'Dev', message: 'hi' } },
+];
+const modServer = http.createServer(async (req, res) => {
+  const body = await readBody(req);
+  const url = new URL(req.url, 'http://x');
+  modCalls.push({ method: req.method, url: req.url, auth: req.headers.authorization || '', body });
+  if (req.headers.authorization !== 'Bearer testtoken') return json(res, 401, { ok: false, error: 'unauthorized' });
+  if (req.method === 'GET' && url.pathname === '/state') return json(res, 200, { world: 'TestWorld', playerCount: 1, dayTime: 42, players: [{ name: 'Dev' }] });
+  if (req.method === 'GET' && url.pathname === '/events') {
+    const since = Number(url.searchParams.get('since') || 0);
+    const limit = Number(url.searchParams.get('limit') || 100);
+    return json(res, 200, { events: allEvents.filter((e) => e.seq > since).slice(0, limit), latestSeq: 2 });
+  }
+  if (req.method === 'POST' && url.pathname === '/tool/say') return json(res, 200, { ok: true, delivered: 1 });
+  if (req.method === 'POST' && url.pathname === '/tool/title') return json(res, 200, { ok: true, delivered: 1 });
+  return json(res, 404, { ok: false, error: 'not found' });
+});
+const modPort = await listen(modServer);
+const modUrl = 'http://127.0.0.1:' + modPort;
+
+// ---------- MCP server ----------
+const mcp = await startMcpServer({ port: 0, modUrl, token: 'testtoken' });
+const mcpUrl = 'http://127.0.0.1:' + mcp.port + '/mcp';
+async function rpc(body) {
+  const res = await fetch(mcpUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' }, body: JSON.stringify(body) });
+  const text = await res.text();
+  return { status: res.status, text, json: text ? JSON.parse(text) : null };
+}
+const id = () => Math.floor(Math.random() * 1e9);
+
+const discover = await rpc({ jsonrpc: '2.0', id: id(), method: 'server/discover', params: {} });
+check('discover probe answered with JSON-RPC -32601', discover.status === 200 && discover.json?.error?.code === -32601, discover.text);
+
+const init = await rpc({ jsonrpc: '2.0', id: id(), method: 'initialize', params: { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'bridge-test', version: '1.0.0' } } });
+check('initialize negotiates protocol + advertises tools', init.json?.result?.protocolVersion === '2025-11-25' && init.json?.result?.capabilities?.tools !== undefined, init.text);
+
+const note = await rpc({ jsonrpc: '2.0', method: 'notifications/initialized' });
+check('notification gets 202 with empty body', note.status === 202 && note.text === '', note.status + ' ' + note.text);
+
+const listed = await rpc({ jsonrpc: '2.0', id: id(), method: 'tools/list' });
+const toolNames = (listed.json?.result?.tools || []).map((t) => t.name).sort().join(',');
+check('tools/list exposes get_state,get_events,say,title', toolNames === 'get_events,get_state,say,title', toolNames);
+check('every tool has an inputSchema', (listed.json?.result?.tools || []).every((t) => t.inputSchema?.type === 'object'));
+
+const call = (name, args) => rpc({ jsonrpc: '2.0', id: id(), method: 'tools/call', params: { name, arguments: args ?? {} } });
+const stateCall = await call('get_state');
+check('tools/call get_state hits mod /state with bearer token', JSON.parse(stateCall.json.result.content[0].text).world === 'TestWorld' && modCalls.some((c) => c.method === 'GET' && c.url === '/state' && c.auth === 'Bearer testtoken'), stateCall.text);
+
+const evCall = await call('get_events', { since: 1, limit: 5 });
+check('tools/call get_events forwards since/limit', modCalls.some((c) => c.url.startsWith('/events?since=1&limit=5')) && JSON.parse(evCall.json.result.content[0].text).events.length === 1, evCall.text);
+
+const sayCall = await call('say', { message: 'hello players' });
+const sayMod = modCalls.filter((c) => c.url === '/tool/say').pop();
+check('tools/call say forwards message to /tool/say', sayCall.json.result.isError === false && JSON.parse(sayCall.json.result.content[0].text).ok === true && JSON.parse(sayMod.body).message === 'hello players', sayCall.text);
+
+const titleCall = await call('title', { title: 'T', subtitle: 'S', stay: 50 });
+check('tools/call title forwards to /tool/title', JSON.parse(titleCall.json.result.content[0].text).ok === true && modCalls.some((c) => c.url === '/tool/title'), titleCall.text);
+
+const badSay = await call('say', {});
+check('tools/call say without message returns isError', badSay.json.result.isError === true && /non-empty/.test(badSay.json.result.content[0].text), badSay.text);
+
+const unknown = await call('nope');
+check('tools/call unknown tool returns isError', unknown.json.result.isError === true, unknown.text);
+
+const batch = await rpc([
+  { jsonrpc: '2.0', id: 1001, method: 'tools/list' },
+  { jsonrpc: '2.0', method: 'notifications/initialized' },
+  { jsonrpc: '2.0', id: 1002, method: 'ping' },
+]);
+check('batch request returns responses for requests only', Array.isArray(batch.json) && batch.json.length === 2 && batch.json[0].id === 1001 && batch.json[1].result !== undefined, batch.text);
+
+// ---------- stub DSH Web API ----------
+const dshCalls = [];
+let dshSeq = 0;
+const dshServer = http.createServer(async (req, res) => {
+  const body = JSON.parse((await readBody(req)) || '{}');
+  dshCalls.push({ url: req.url, cookie: req.headers.cookie || '', body });
+  if (!String(req.headers.cookie || '').startsWith('dsh-auth-')) return json(res, 401, { error: 'unauthorized' });
+  const ok = (value) => json(res, 200, { type: 'server-response', rpcId: body.rpcId, result: { ok: true, value } });
+  if (req.url === '/api/session/create') return ok({ sessionId: 'sess-test' });
+  if (req.url === '/api/session/modelCatalog') return ok({ default: { provider: 'stub-provider', model: 'stub-model', reasoningEffort: 'high' } });
+  if (req.url === '/api/session/selectModel') return ok({ selected: body.payload?.args?.request });
+  if (req.url === '/api/session/prompt') return ok({ accepted: true });
+  return json(res, 404, { error: 'not found' });
+});
+const dshPort = await listen(dshServer);
+const dsh = new DshApi('http://127.0.0.1:' + dshPort, { secret: Buffer.from('0123456789abcdef0123456789abcdef', 'utf8') });
+
+const state = { lastSeq: 0, sessionId: null };
+const r1 = await wakeOnce({ state, modUrl, token: 'testtoken', wakeTypes: ['player_join'], dsh, cwd: 'D:/cwd', preset: 'storyweaver' });
+check('waker wakes on player_join and advances lastSeq past all events', r1.woke === true && state.lastSeq === 2 && state.sessionId === 'sess-test', JSON.stringify({ r1, state }));
+const createCall = dshCalls.find((c) => c.url === '/api/session/create');
+check('waker created DSH session with preset + cwd', createCall?.body?.payload?.args?.request?.agentPreset === 'storyweaver' && createCall?.body?.payload?.args?.request?.cwd === 'D:/cwd', JSON.stringify(createCall?.body));
+const promptCall = dshCalls.find((c) => c.url === '/api/session/prompt');
+const promptReq = promptCall?.body?.payload?.args?.request;
+check('waker prompts that session with the events', promptReq?.sessionId === 'sess-test' && /player_join/.test(promptReq?.content?.[0]?.text || '') && /Dev/.test(promptReq?.content?.[0]?.text || ''), JSON.stringify(promptCall?.body));
+const catalogCall = dshCalls.find((c) => c.url === '/api/session/modelCatalog');
+check('waker reads session/modelCatalog default', catalogCall?.body?.payload?.args !== undefined, JSON.stringify(catalogCall?.body));
+const selectCall = dshCalls.find((c) => c.url === '/api/session/selectModel');
+const selectReq = selectCall?.body?.payload?.args?.request;
+check('waker selects a model on the new session', selectReq?.sessionId === 'sess-test' && selectReq?.provider === 'stub-provider' && selectReq?.model === 'stub-model' && selectReq?.reasoningEffort === 'high', JSON.stringify(selectCall?.body));
+check('waker minted a browser-session cookie', dshCalls.every((c) => c.cookie.startsWith('dsh-auth-')));
+check('waker prompt carries a requestId', typeof promptReq?.requestId === 'string' && promptReq.requestId.length > 10);
+check('buildPrompt mentions the MCP tools', buildPrompt(r1.events).includes('mcp__storyweaver__get_state'));
+
+const before = dshCalls.length;
+const r2 = await wakeOnce({ state, modUrl, token: 'testtoken', wakeTypes: ['player_join'], dsh, cwd: 'D:/cwd', preset: 'storyweaver' });
+check('second wake with no new events does nothing', r2.woke === false && dshCalls.length === before, JSON.stringify(r2));
+
+const state2 = { lastSeq: 0, sessionId: 'existing-session' };
+const r3 = await wakeOnce({ state: state2, modUrl, token: 'testtoken', wakeTypes: ['player_join'], dsh, cwd: 'D:/cwd', preset: 'storyweaver' });
+const promptsNow = dshCalls.filter((c) => c.url === '/api/session/prompt');
+check('existing sessionId is reused (no second session/create)', r3.woke === true && promptsNow.length === 2 && promptsNow[1].body.payload.args.request.sessionId === 'existing-session', JSON.stringify(r3));
+
+await new Promise((r) => mcp.server.close(r));
+await new Promise((r) => modServer.close(r));
+await new Promise((r) => dshServer.close(r));
+console.log(failed ? `\n${failed} check(s) FAILED` : '\nall bridge checks passed');
+process.exitCode = failed ? 1 : 0;

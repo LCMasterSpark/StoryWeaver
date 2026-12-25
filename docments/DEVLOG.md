@@ -4,6 +4,46 @@
 
 ---
 
+## R5 — DSH 桥与预设：MCP server、事件唤醒器、dsh-plugin bundle（2026-12-25）
+
+**目标**：`bridge/` Node MCP server（stub 后端）+ 事件唤醒器 + `dsh-plugin/storyweaver-dsh`（preset + dsh-mcp-client），安装进 DSH 并跑通一次往返。
+**不做**：FTB 工具（S4）；API 模式（已砍）；`story.json`/任务派发正式化（S5）。
+
+**改动**
+- 新增 `bridge/mcp-server.mjs`：零依赖 Streamable-HTTP MCP server（默认 `127.0.0.1:25586/mcp`，转发到 mod `127.0.0.1:25585`）。只讲 legacy JSON-RPC：对 `server/discover` 等未知方法回 `-32601`（让 DSH mcp-client 的 auto 协商回落到 legacy `initialize`），通知回 `202`，批量请求支持，解析错误 `400`。工具 `get_state`、`get_events(since,limit)`、`say(message)`、`title(title,subtitle,fadeIn,stay,fadeOut)`，带 mod 的 Bearer token（`STORYWEAVER_TOKEN` / `STORYWEAVER_CONFIG` / `mod/run/config/storyweaver-common.toml`）；调用日志 `[storyweaver-mcp] tool <name> ok|failed`。
+- 新增 `bridge/dsh-api.mjs`：DSH Web API 客户端（`POST /api/<method>`，`{type:'client-request',rpcId,method,payload:{args}}`；browser-session cookie 由 `~/.dsh/.credentials.yaml` 的 `client-connection/browser-session` 记录 HMAC 派生）；`createSession`、`promptSession`（带 `requestId`）、`modelCatalog`、`selectModel`。
+- 新增 `bridge/waker.mjs`：每 5s 轮询 mod `/events?since=N&limit=512`；唤醒类型 `player_join,player_leave,player_death,advancement`；首唤醒建 DSH 会话（`agentPreset: storyweaver`）+ catalog 默认模型 `selectModel`，之后复用 `bridge/.waker-state.json` 里的 `sessionId`；支持 `--once`。
+- 新增 `bridge/test.mjs`：22 项自测（MCP 协议 + 唤醒器，对 stub mod/DSH），全部 PASS。
+- 新增 `dsh-plugin/storyweaver-dsh/`：DSH bundle（`package.json` 的 `dsh.bundle.patch` → `cordis.patch.yml` + `icon.svg`）插入 `@deepseek-ai/dsh-mcp-client`（`serverName: storyweaver`，url `http://127.0.0.1:25586/mcp`）与 `@deepseek-ai/dsh-agent-preset`（id `storyweaver`，名「StoryWeaver 剧情主持人」，persona 前缀 + compaction group）。用 `plugin_manager install_bundle target=D:\JAVA项目\拼好整合包\dsh-plugin\storyweaver-dsh` 安装（applied，profile pnpm link）。
+- `.gitignore` 加 `!docments/evidence/*.log` 与 `bridge/.waker-state.json`。
+- 证据文件：`docments/evidence/R5-dsh-session.log`、`docments/evidence/R5-game-chat.log`。
+
+**验收证据**
+- 自测：`node bridge/test.mjs` → `all bridge checks passed`（22 PASS，exit 0）。
+- 插件安装：`plugin_manager list_plugins` 出现 `include:storyweaver-mcp` 与 `include:preset-storyweaver`（均 enabled true / active）。
+- 端到端（`runClient` 进 New World，mod 桥 25585；后台起 `node bridge/mcp-server.mjs` 与 `node bridge/waker.mjs`）：
+  - 加入世界（`player_join` seq2）→ waker 输出 `woke session session-c50207c5-fece-4ba5-bb48-abe756cb08da for player_join (lastSeq=2)`；MCP 日志 `tool get_state ok` / `get_events ok` / `title ok` / `say ok`。
+  - 会话 `session-c50207c5-…`：agent 调 `mcp__storyweaver__get_state`、`get_events{"since":0}`、`title{"title":"新世界 · 初醒","subtitle":"第一天 · 黄昏将至","stay":60}`、`say{"message":"【说书人】…"}`；游戏日志 17:50:45 出现 `[System] [CHAT] 【说书人】你在一片陌生的旷野上睁开眼——…`。
+  - 第二个事件：游戏内 `/advancement grant @s only minecraft:story/mine_stone`（`advancement` seq3）→ 复用同一会话（state `lastSeq=3`，sessionId 不变），agent 调 `get_state` / `get_events{"since":2}` / `say` → 17:54:36 游戏聊天出现 `[System] [CHAT] 【说书人】石头到了你手里，天也彻底黑了…`。
+  - 关闭游戏：runClient `BUILD SUCCESSFUL in 8m 10s`（`runclient5.log`）。
+- 验收结论：通过（stub 往返 22/22；插件安装并生效；DSH 会话能调用 MCP 工具；事件能唤醒会话并由宿主向游戏内播报）。
+
+**失败与回退**
+- DSH 会话首轮报 `unknown prompt variable "{{cwd}}" in section "deployment:persona-suffix"; registered variables: provider, model` → persona 的 suffix 去掉 `{{cwd}}`，改固定句。
+- 改 `dsh-plugin/.../cordis.patch.yml` 后已装 bundle 不自动重读（`install_bundle` 报 `already-installed`）→ `plugin_manager set_plugin include:preset-storyweaver enabled=false` 再 `true` 重载后生效。
+- DSH API 新建的会话没有模型（回合 `llmMs=0` 空转）→ 先 `session/modelCatalog` 取默认再 `session/selectModel`（已写进 `dsh-api.mjs` 与 `waker.mjs`），随后正常调用。
+- 自测里 stub DSH 相应补了 `session/modelCatalog` / `session/selectModel` 两个端点。
+
+**偏差/遗留**
+- waker 首版只轮询 mod `/events`，未订阅 DSH 事件流；`chat` 不触发唤醒（频率规则留 S5）。
+- 唤醒会话用 DSH 默认模型路由（本次实际为 `commandcode/deepseek-v4.1-flash`），不在桥里固定 provider；如需固定可传 `opts.model`。
+- 进程未做常驻/一键启动（手动 `node bridge/mcp-server.mjs`、`node bridge/waker.mjs`）；DSH 测试会话（`session-f509e845…`、`session-0b961f87…`、`session-c50207c5…`）留在 DSH 存储里。
+- FTB 侧工具、任务完成事件、`story.json`、正式预设提示词与播报设置 → 块 2 / S4–S5。
+
+**下一轮候选**：块 2（S4–S5 起步）— FTB Quests 工具与任务完成事件、`story.json`、提示词正式版、播报/聊天设置项。
+
+---
+
 ## R4 — 最小骨架：本地 HTTP 桥、事件采集、say/title、core + 测试（2026-12-25）
 
 **目标**：配置项（host/port/token/preset/narration/collectChat）、本地 HTTP API 127.0.0.1+token（`/state`、`/events`、`/tool/say`、`/tool/title`）、事件采集最小集（进出服/死亡/进度/聊天）、`say`/`title` 游戏内生效、core DTO + JUnit。
@@ -145,3 +185,9 @@
 - 2026-12-25：单元测试只覆盖纯 JDK core（EventStore/Auth），JUnit 4.13.2 经 aliyun 仓库并按 group 过滤。
 - 2026-12-25：runClient 验收前本地改 `options.txt`（pauseOnLostFocus:false、tutorialStep:none），保证失焦时 server 线程仍执行。
 - 2026-12-25：游戏内自动化文字输入统一用 PostMessage（`tools/tw/posttype.py`）。
+- 2026-12-25：R5 `bridge/` 零依赖，全部用 Node 原生 http/crypto；MCP 只讲 legacy JSON-RPC（对 `server/discover` 回 -32601，让 DSH 回落）。
+- 2026-12-25：MCP server 默认 127.0.0.1:25586/mcp、mod 25585；token 从 `STORYWEAVER_TOKEN`/`STORYWEAVER_CONFIG` 或 `mod/run/config/storyweaver-common.toml` 读。
+- 2026-12-25：唤醒类型首版 = player_join/player_leave/player_death/advancement；poll 5s；状态存 `bridge/.waker-state.json`（忽略入库）。
+- 2026-12-25：DSH API 新建会话必须 `session/selectModel`（模型取 `session/modelCatalog` 默认），`session/prompt` 必须带 requestId。
+- 2026-12-25：DSH preset 的 prompt 变量只有 `provider`/`model`；link 安装的 bundle patch 要 `plugin_manager set_plugin` 关/开对应条目才会重读。
+- 2026-12-25：唤醒会话由 DSH 默认模型路由驱动（本次 `commandcode/deepseek-v4.1-flash`），桥内不固定 provider。

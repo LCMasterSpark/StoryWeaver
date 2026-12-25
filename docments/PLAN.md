@@ -34,7 +34,7 @@
 | R4 | 最小骨架：配置项、本地 HTTP API（127.0.0.1+token）、事件采集最小集、say/title、core DTO + 测试 | JUnit 通过；HTTP 端点存活；游戏内事件被采到；say/title 生效 |
 | R5 | DSH 配套：`bridge/` MCP server（stub 后端）+ `dsh-plugin/storyweaver-dsh` preset + MCP client，安装并跑通一次往返 | stub 往返通过；插件安装成功；DSH 中能看到并调用工具（可用手动会话验证） |
 
-**进度（截至 2026-12-25）**：R1 ✅ R2 ✅ R3 ✅ R4 ✅；下一步 R5。
+**进度（截至 2026-12-25）**：R1 ✅ R2 ✅ R3 ✅ R4 ✅ R5 ✅；五轮块 1 完成，待用户确认块 2。
 
 块结束汇报内容：完成 / 证据 / 偏差 / 遗留 / 下一块计划建议。
 

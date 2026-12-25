@@ -26,4 +26,6 @@ MC mod (Forge 1.20.1 → 1.21.1 NeoForge)  ←HTTP 127.0.0.1+token→  bridge (N
 
 ## 当前状态
 
-R1–R4 已完成：仓库/流程文档；PCL 1.20.1 Forge 实例 + FTB 三件套；`mod/` Forge 脚手架（modid `storyweaver`）；本地 HTTP 桥（127.0.0.1:25585 + Bearer token，`/state`、`/events`、`/tool/say`、`/tool/title`）、事件采集（join/leave/death/advancement/chat）、core JUnit 测试，`compileJava`/`test`/`runClient` 通过，say/title 在游戏内已验证（见 [DEVLOG.md](DEVLOG.md)）。下一步：R5 DSH 桥与预设（`bridge/` MCP server stub + 事件唤醒器 + `dsh-plugin/storyweaver-dsh`）。
+R1–R5 已完成（五轮块 1：S1–S3 地基与最小骨架）：仓库/流程文档；PCL 1.20.1 Forge 实例 + FTB 三件套；`mod/` Forge 脚手架（modid `storyweaver`）；本地 HTTP 桥（127.0.0.1:25585 + Bearer token，`/state`、`/events`、`/tool/say`、`/tool/title`）、事件采集（join/leave/death/advancement/chat）、core JUnit 测试；`bridge/` Node MCP server + 事件唤醒器；`dsh-plugin/storyweaver-dsh`（`storyweaver` preset + `mcp__storyweaver__*` 工具）。端到端已验证：加入世界/进度事件唤醒 DSH 会话，宿主调用工具并向游戏内 say/title（见 [DEVLOG.md](DEVLOG.md)）。
+
+下一步：块 2（S4–S5 起步）——FTB Quests 工具与任务完成事件、`story.json`、预设提示词正式版、播报/聊天设置项；待用户确认后细化 PLAN。

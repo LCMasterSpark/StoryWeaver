@@ -1,0 +1,47 @@
+=== session-f509e845-fb88-48ad-b301-4eab6cb41563 ===
+[turn/end] {"kind":"error","error":{"message":"unknown prompt variable \"{{cwd}}\" in section \"deployment:persona-suffix\"; registered variables: provider, model","code":"UNKNOWN"}}
+=== session-0b961f87-1b92-4cc5-9b86-06918ff0a8d6 ===
+[user] 桥接检查：请调用一次 mcp__storyweaver__get_state 工具，并把返回内容或错误文本用一句话复述。不要调用其他工具。
+[user] <system-reminder>
+The following information describes your current session:
+
+Current working directory: "D:/JAVA项目/拼好整合包".
+
+Current DSH file policy: workspace-write. Any available operation enforced by the DSH file sandbox may modify files under the session workspace: "D:/JAVA项目/拼好整合包". Some platfor
+[tool/call] mcp__storyweaver__get_state {}
+[tool/result] Error: StoryWeaver error: fetch failed
+[assistant] 调用 mcp__storyweaver__get_state 失败，返回错误：StoryWeaver error: fetch failed。
+[turn/end] {"kind":"completed"}
+=== session-c50207c5-fece-4ba5-bb48-abe756cb08da ===
+[user] 【StoryWeaver 事件】
+- [seq 2] player_join: {"player":"Dev","uuid":"380df991-f603-344c-a090-369bad2a924a"}
+
+你是 StoryWeaver 剧情主持人。先用 mcp__storyweaver__get_state 和 get_events 看看当前世界和玩家，再为上面的事件续写剧情或派发任务；需要时用 mcp__storyweaver__say / title 播报给玩家。只回一句简短总结，不要长文。
+[user] <system-reminder>
+The following information describes your current session:
+
+Current working directory: "D:\\JAVA项目\\拼好整合包".
+
+Current DSH file policy: workspace-write. Any available operation enforced by the DSH file sandbox may modify files under the session workspace: "D:\\JAVA项目\\拼好整合包". Some pla
+[tool/call] mcp__storyweaver__get_state {}
+[tool/result] {"world":"New World","difficulty":"normal","dayTime":13374,"gameTime":13374,"ticks":1350,"playerCount":1,"latestSeq":2,"bufferedEvents":2,"narration":true,"players":[{"name":"Dev","uuid":"380df991-f603-344c-a090-369bad2a924a","dimension":"minecraft:overworld","x":-7.5,"y":98,"z":6.5,"health":0,"maxHealth":20,"food":20,"xpLevel":0,"gameMode":"survival"}]}
+[tool/call] mcp__storyweaver__get_events {"since":0}
+[tool/result] {"events":[{"seq":1,"timeMs":1798192170548,"type":"server_started","data":{"bridgePort":25585,"world":"New World"}},{"seq":2,"timeMs":1798192172278,"type":"player_join","data":{"player":"Dev","uuid":"380df991-f603-344c-a090-369bad2a924a"}}],"latestSeq":2}
+[tool/call] mcp__storyweaver__title {"fadeIn":10,"fadeOut":20,"stay":60,"subtitle":"第一天 · 黄昏将至","title":"新世界 · 初醒"}
+[tool/result] {"ok":true,"delivered":1}
+[tool/call] mcp__storyweaver__say {"message":"【说书人】你在一片陌生的旷野上睁开眼——日光西沉，距入夜不到一刻。第一件事：趁天亮收集木头与食物，找个能挡风的角落；第二件事：听说过路的旅人都得先有火光，做一把火把，别在黑暗里过夜。去吧，我在这儿看着你。"}
+[tool/result] {"ok":true,"delivered":1}
+[assistant] 已为 Dev 的首次加入续写开场：以大标题「新世界·初醒」铺陈黄昏降临，并派下两个任务——天黑前收集木头与食物、点亮火把在庇护所过夜。
+[turn/end] {"kind":"completed"}
+[user] 【StoryWeaver 事件】
+- [seq 3] advancement: {"advancement":"minecraft:story/mine_stone","player":"Dev","title":"Stone Age"}
+
+你是 StoryWeaver 剧情主持人。先用 mcp__storyweaver__get_state 和 get_events 看看当前世界和玩家，再为上面的事件续写剧情或派发任务；需要时用 mcp__storyweaver__say / title 播报给玩家。只回一句简短总结，不要长文。
+[tool/call] mcp__storyweaver__get_state {}
+[tool/result] {"world":"New World","difficulty":"normal","dayTime":18034,"gameTime":18034,"ticks":6010,"playerCount":1,"latestSeq":3,"bufferedEvents":3,"narration":true,"players":[{"name":"Dev","uuid":"380df991-f603-344c-a090-369bad2a924a","dimension":"minecraft:overworld","x":-0.5,"y":90,"z":-3.5,"health":20,"maxHealth":20,"food":20,"xpLevel":0,"gameMode":"survival"}]}
+[tool/call] mcp__storyweaver__get_events {"since":2}
+[tool/result] {"events":[{"seq":3,"timeMs":1798192464996,"type":"advancement","data":{"advancement":"minecraft:story/mine_stone","player":"Dev","title":"Stone Age"}}],"latestSeq":3}
+[tool/call] mcp__storyweaver__say {"message":"【说书人】石头到了你手里，天也彻底黑了。外面的脚步声越来越近——别急着逞强。先垒一座熔炉，把夜晚关在门外；有了炉火，煤炭或木炭就不远了。等天一亮，你再出去看看这座世界想藏什么给你。"}
+[tool/result] {"ok":true,"delivered":1}
+[assistant] Dev 已达成「Stone Age」，此时正值夜晚，我派他去造熔炉，并在炉火旁过夜；天亮后再向外探索。
+[turn/end] {"kind":"completed"}

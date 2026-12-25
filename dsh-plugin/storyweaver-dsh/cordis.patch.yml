@@ -1,0 +1,43 @@
+# StoryWeaver DSH bundle:
+#  1) an MCP client row for the local StoryWeaver bridge (node bridge/mcp-server.mjs,
+#     default http://127.0.0.1:25586/mcp) -> tools mcp__storyweaver__get_state / get_events / say / title
+#  2) a "storyweaver" agent preset: a narrative host with no shell/file tools.
+- insert:
+    - id: storyweaver-mcp
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: storyweaver
+        transport: streamable-http
+        url: http://127.0.0.1:25586/mcp
+        failOnStartupError: false
+    - id: preset-storyweaver
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: storyweaver
+        name: StoryWeaver 剧情主持人
+        description: AI 驱动的 FTB 剧情主持人：用 mcp__storyweaver__ 工具读世界状态与事件，播报剧情、派任务。
+        order: 20
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |-
+                你是「StoryWeaver」，这个世界的故事主持人。你看不到游戏画面，只能通过 mcp__storyweaver__ 系列工具观察世界：
+                - mcp__storyweaver__get_state：当前世界、天数、难度、玩家（位置/血量/饥饿/经验/模式）。
+                - mcp__storyweaver__get_events：玩家加入/离开、死亡、进度、聊天等事件；用 since=<seq> 只取新事件。
+                - mcp__storyweaver__say：以系统身份向游戏内聊天栏播报。只在推进剧情、派任务、回应关键事件时使用。
+                - mcp__storyweaver__title：在玩家屏幕上显示大标题与副标题。
+                工作方式：先 get_state + get_events 了解现状 → 续写世界观 → 给玩家派 1~2 个具体任务 → 用 say/title 播报。
+                每次被唤醒只推进与触发事件相关的一小步。语气像旁白/说书人，中文为主，简洁有画面感。
+                不要编造工具没有返回的信息（例如玩家没做过的事）；不要在给玩家的播报里使用 Markdown 代码块。
+              suffix: You are the StoryWeaver host; observe the world only through the mcp__storyweaver__ tools.
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'

@@ -1,0 +1,199 @@
+// StoryWeaver MCP server (stateless Streamable HTTP JSON-RPC).
+// Exposes the mod's local HTTP bridge (127.0.0.1:25585) as MCP tools for DSH.
+// DSH's MCP client probes the modern `server/discover` method first; answering -32601
+// sends it down the legacy initialize handshake, which is all this server speaks.
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const REPO = path.resolve(HERE, '..');
+export const DEFAULT_MOD_URL = 'http://127.0.0.1:25585';
+export const DEFAULT_PORT = 25586;
+const PROTOCOLS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05', '2024-10-07'];
+const SERVER_INFO = { name: 'storyweaver', version: '0.1.0' };
+const INSTRUCTIONS = 'StoryWeaver host tools for a modded Minecraft world: read state and recent game events, broadcast chat with say, announce with title.';
+
+// Returns STORYWEAVER_TOKEN, or the bearer token the mod wrote into its config file.
+export function readModToken() {
+  if (process.env.STORYWEAVER_TOKEN) return process.env.STORYWEAVER_TOKEN.trim();
+  const file = process.env.STORYWEAVER_CONFIG || path.join(REPO, 'mod', 'run', 'config', 'storyweaver-common.toml');
+  try {
+    const m = fs.readFileSync(file, 'utf8').match(/^\s*token\s*=\s*"([^"]*)"/m);
+    if (m && m[1]) return m[1];
+  } catch {}
+  return '';
+}
+
+const TOOLS = [
+  {
+    name: 'get_state',
+    description: 'Current world and player state from the StoryWeaver mod: world, difficulty, dayTime, gameTime, players, latest event seq.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    name: 'get_events',
+    description: 'Game events recorded by the mod (server_started, player_join, player_leave, player_death, advancement, chat). Newest last.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        since: { type: 'integer', minimum: 0, description: 'Only events with seq greater than this (default 0 = all buffered events).' },
+        limit: { type: 'integer', minimum: 1, maximum: 512, description: 'Max events to return (default 100).' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'say',
+    description: 'Broadcast a chat message to all players in the game, as the StoryWeaver host.',
+    inputSchema: {
+      type: 'object',
+      properties: { message: { type: 'string', minLength: 1, maxLength: 1000 } },
+      required: ['message'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'title',
+    description: 'Show a big title and/or subtitle on every player screen.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        title: { type: 'string' },
+        subtitle: { type: 'string' },
+        fadeIn: { type: 'integer', minimum: 0, maximum: 200 },
+        stay: { type: 'integer', minimum: 0, maximum: 2000 },
+        fadeOut: { type: 'integer', minimum: 0, maximum: 200 },
+      },
+      additionalProperties: false,
+    },
+  },
+];
+
+async function callMod(ctx, method, urlPath, body) {
+  const headers = {};
+  const token = ctx.token();
+  if (token) headers.Authorization = 'Bearer ' + token;
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const res = await fetch(ctx.modUrl + urlPath, {
+    method,
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(15_000),
+  });
+  const text = await res.text();
+  let data;
+  try { data = JSON.parse(text); }
+  catch { throw new Error('mod bridge HTTP ' + res.status + ': ' + text.slice(0, 160)); }
+  if (!res.ok || data.ok === false) throw new Error('mod bridge HTTP ' + res.status + ': ' + (data.error || text.slice(0, 160)));
+  return data;
+}
+
+async function callTool(ctx, name, args) {
+  const a = args && typeof args === 'object' ? args : {};
+  if (name === 'get_state') return await callMod(ctx, 'GET', '/state');
+  if (name === 'get_events') {
+    const q = new URLSearchParams();
+    if (Number.isInteger(a.since)) q.set('since', String(a.since));
+    if (Number.isInteger(a.limit)) q.set('limit', String(a.limit));
+    const qs = q.toString();
+    return await callMod(ctx, 'GET', '/events' + (qs ? '?' + qs : ''));
+  }
+  if (name === 'say') {
+    if (typeof a.message !== 'string' || !a.message) throw new Error('message must be a non-empty string');
+    return await callMod(ctx, 'POST', '/tool/say', { message: a.message });
+  }
+  if (name === 'title') {
+    const body = {};
+    for (const k of ['title', 'subtitle']) if (typeof a[k] === 'string') body[k] = a[k];
+    for (const k of ['fadeIn', 'stay', 'fadeOut']) if (Number.isInteger(a[k])) body[k] = a[k];
+    if (!body.title && !body.subtitle) throw new Error('title or subtitle is required');
+    return await callMod(ctx, 'POST', '/tool/title', body);
+  }
+  throw new Error('unknown tool: ' + name);
+}
+
+const rpcResult = (id, result) => ({ jsonrpc: '2.0', id, result });
+const rpcError = (id, code, message) => ({ jsonrpc: '2.0', id, error: { code, message } });
+const toolResult = (content, isError = false) => ({ content: [{ type: 'text', text: content }], isError });
+
+async function handleMessage(msg, ctx) {
+  const hasId = msg && typeof msg === 'object' && msg.id !== undefined && msg.id !== null;
+  if (!msg || typeof msg !== 'object' || typeof msg.method !== 'string') {
+    return hasId ? rpcError(msg?.id ?? null, -32600, 'Invalid Request') : null;
+  }
+  const { method, params } = msg;
+  if (!hasId) return null; // notification (notifications/initialized, ...) -> 202 with no body
+  if (method === 'initialize') {
+    const requested = typeof params?.protocolVersion === 'string' ? params.protocolVersion : '';
+    return rpcResult(msg.id, {
+      protocolVersion: PROTOCOLS.includes(requested) ? requested : PROTOCOLS[0],
+      capabilities: { tools: { listChanged: false } },
+      serverInfo: SERVER_INFO,
+      instructions: INSTRUCTIONS,
+    });
+  }
+  if (method === 'ping') return rpcResult(msg.id, {});
+  if (method === 'tools/list') return rpcResult(msg.id, { tools: TOOLS });
+  if (method === 'tools/call') {
+    const name = typeof params?.name === 'string' ? params.name : '';
+    if (!TOOLS.some((t) => t.name === name)) return rpcResult(msg.id, toolResult('Unknown tool: ' + name, true));
+    try {
+      const data = await callTool(ctx, name, params.arguments);
+      console.log(`[storyweaver-mcp] tool ${name} ok`);
+      return rpcResult(msg.id, toolResult(JSON.stringify(data)));
+    } catch (e) {
+      console.log(`[storyweaver-mcp] tool ${name} failed: ${e?.message ?? e}`);
+      return rpcResult(msg.id, toolResult('StoryWeaver error: ' + (e?.message ?? e), true));
+    }
+  }
+  return rpcError(msg.id, -32601, 'Method not found: ' + method);
+}
+
+export function startMcpServer(opts = {}) {
+  const host = opts.host || '127.0.0.1';
+  const port = opts.port ?? DEFAULT_PORT;
+  const ctx = {
+    modUrl: String(opts.modUrl || process.env.STORYWEAVER_MOD_URL || DEFAULT_MOD_URL).replace(/\/+$/, ''),
+    token: typeof opts.token === 'function' ? opts.token : typeof opts.token === 'string' ? () => opts.token : readModToken,
+  };
+  const server = http.createServer(async (req, res) => {
+    if (req.method !== 'POST') {
+      res.writeHead(405, { Allow: 'POST', 'Content-Type': 'application/json' });
+      res.end('{"error":"POST only"}');
+      return;
+    }
+    const chunks = [];
+    for await (const c of req) chunks.push(c);
+    let body;
+    try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); }
+    catch {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(rpcError(null, -32700, 'Parse error')));
+      return;
+    }
+    const batch = Array.isArray(body);
+    const messages = batch ? body : [body];
+    const replies = [];
+    for (const m of messages) {
+      try { const r = await handleMessage(m, ctx); if (r) replies.push(r); }
+      catch (e) { replies.push(rpcError(m && m.id !== undefined ? m.id : null, -32603, String(e?.message ?? e))); }
+    }
+    if (!replies.length) { res.writeHead(202); res.end(); return; }
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(batch ? replies : replies[0]));
+  });
+  return new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(port, host, () => resolve({ server, port: server.address().port }));
+  });
+}
+
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) {
+  const port = Number(process.env.STORYWEAVER_MCP_PORT || DEFAULT_PORT);
+  startMcpServer({ port }).then(({ port }) => {
+    console.log(`[storyweaver-mcp] listening on http://127.0.0.1:${port}/mcp (mod ${process.env.STORYWEAVER_MOD_URL || DEFAULT_MOD_URL})`);
+  }).catch((e) => { console.error('[storyweaver-mcp] failed to start:', e.message); process.exit(1); });
+}

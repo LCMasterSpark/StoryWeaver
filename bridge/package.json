@@ -1,0 +1,12 @@
+{
+  "name": "storyweaver-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "StoryWeaver DSH bridge: MCP server (streamable-http) + event waker for the Forge mod local API",
+  "scripts": {
+    "mcp": "node mcp-server.mjs",
+    "wake": "node waker.mjs",
+    "test": "node test.mjs"
+  }
+}

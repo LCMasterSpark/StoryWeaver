@@ -21,6 +21,8 @@ config/
 .secrets/
 *.toml.local
 .env
+!docments/evidence/*.log
+bridge/.waker-state.json
 
 # IDE / OS
 .idea/
