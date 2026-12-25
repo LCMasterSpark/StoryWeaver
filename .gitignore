@@ -1,0 +1,30 @@
+# Java / Gradle / Forge
+.gradle/
+build/
+out/
+*.class
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+
+# Node
+node_modules/
+npm-debug.log*
+
+# Runtime / secrets / local instances
+run/
+logs/
+*.log
+world/
+saves/
+mods/
+config/
+.secrets/
+*.toml.local
+.env
+
+# IDE / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
