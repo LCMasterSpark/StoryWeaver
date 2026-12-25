@@ -19,10 +19,11 @@ MC mod (Forge 1.20.1 → 1.21.1 NeoForge)  ←HTTP 127.0.0.1+token→  bridge (N
 
 ## 文档
 
+- [GOAL.md](GOAL.md) —— 目标模式管理（怎么写 / 怎么挂 / 怎么管 / 暂停 / 取消）
 - [DISCIPLINE.md](DISCIPLINE.md) —— 编程纪律与验收流程
 - [DEVLOG.md](DEVLOG.md) —— 开发日记（每轮记录 + 决策日志）
 - [PLAN.md](PLAN.md) —— 五轮计划
 
 ## 当前状态
 
-R1 建仓阶段，尚无代码。下一轮：R2 环境准备（JDK 21、1.20.1 Forge 实例、FTB 三件套）。
+R1–R3 已完成：仓库/流程文档；PCL 1.20.1 Forge 实例 + FTB 三件套；`mod/` Forge 脚手架（modid `storyweaver`），`compileJava` 与 `runClient` 通过，游戏内 `/storyweaver status` 有输出（见 [DEVLOG.md](DEVLOG.md)）。下一步：R4 最小骨架（配置 + 本地 HTTP + 事件采集 + say/title + core DTO/测试）。
