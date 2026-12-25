@@ -4,6 +4,46 @@
 
 ---
 
+## R4 — 最小骨架：本地 HTTP 桥、事件采集、say/title、core + 测试（2026-12-25）
+
+**目标**：配置项（host/port/token/preset/narration/collectChat）、本地 HTTP API 127.0.0.1+token（`/state`、`/events`、`/tool/say`、`/tool/title`）、事件采集最小集（进出服/死亡/进度/聊天）、`say`/`title` 游戏内生效、core DTO + JUnit。
+**不做**：FTB 工具与任务完成事件（R4 的 runClient 不加载 FTB 模组，留 S4）；配置界面；DSH 桥与 MCP（R5）。
+
+**改动**
+- 新增 `mod/src/main/java/com/storyweaver/core/`：`StoryEvent`（record seq/timeMs/type/data，data 不可变拷贝）、`EventStore`（容量 512 环形、seq 单调、`since` 严格 `>` + limit）、`Auth`（Bearer 解析、`MessageDigest.isEqual` 常量时间比较、`randomToken` 32 hex）。
+- 新增 `StoryWeaverConfig`（COMMON：`bridge.host=127.0.0.1`、`bridge.port=25585`、`bridge.token` 首次运行随机写入；`story.preset` 提示词；`settings.narration`、`settings.collectChat`）。
+- 新增 `game/GameEvents`：`player_join`、`player_leave`、`player_death`、`advancement`（AdvancementEarnEvent + DisplayInfo 标题）、`chat`（受 collectChat 门控）。
+- 新增 `bridge/BridgeServer`（JDK HttpServer，非 loopback 拒绝启动；所有端点校验 `Authorization: Bearer`；游戏操作经 `server.execute` 切 server 线程并最多等 10s；`GET /state`、`GET /events?since=&limit=`、`POST /tool/say`、`POST /tool/title`；错误 JSON `{ok:false,error}`；401/400/404/500/200）。`StoryWeaverMod` 在 `ServerStartedEvent` 启桥、`ServerStoppingEvent` 停桥；`/storyweaver status` 显示桥地址/token 要求/事件数/narration 状态。
+- `mod/build.gradle`：加 aliyun 仓库（content 仅 `junit` / `org.hamcrest`）、`testImplementation junit:junit:4.13.2`、`tasks.named('test', Test)` useJUnit 并输出 passed/failed/skipped。
+- `mod/run/options.txt`（未跟踪的本地运行文件）：`pauseOnLostFocus:false`、`tutorialStep:none`，避免失焦暂停导致 server 线程操作卡住。
+- 新增 `docments/evidence/R4-title.png`（游戏内 title 截图）。
+
+**验收证据**
+- `./gradlew test compileJava`：`BUILD SUCCESSFUL in 5s`，8 tests passed（EventStoreTest 4 + AuthTest 4，日志 `D:\JAVA项目\tools\gradle-home\build20.log`；编译产物 `mod/build/sourceSets/main/com/storyweaver/...`）。
+- `./gradlew runClient`：`BUILD SUCCESSFUL in 4m 55s`（日志 `runclient4.log`，job `bash-96213f5582674d65`）；`mod/run/logs/latest.log` 含 `StoryWeaver bridge bound to http://127.0.0.1:25585`、`Dev joined the game`、`StoryWeaver bridge stopped`。
+- HTTP（curl，token=`9b2adebaff49be16567141791da28ee5`，来自 `mod/run/config/storyweaver-common.toml`）：
+  - 无 token `GET /state` → `401`；带 token → `{"world":"New World","difficulty":"normal","dayTime":8904,"gameTime":8904,"ticks":354,"playerCount":1,"latestSeq":2,"bufferedEvents":2,"narration":true,"players":[{"name":"Dev","uuid":"380df991-f603-344c-a090-369bad2a924a","dimension":"minecraft:overworld","x":-7.5,"y":98.0,"z":6.5,"health":20.0,"maxHealth":20.0,"food":20,"xpLevel":0,"gameMode":"survival"}]}`。
+  - `GET /events?since=0&limit=10` → seq 1 `server_started`（world/bridgePort）、seq 2 `player_join`（Dev）；游戏内输入 `hello from Dev` → seq 3 `chat`；`/advancement grant @s only minecraft:story/root` → seq 4 `advancement`（`minecraft:story/root`，title `Minecraft`）；`/kill @s` → seq 5 `player_death`（`cause":"genericKill`）。
+  - `POST /tool/say {"message":"[StoryWeaver] The bridge is alive. Your story begins."}` → `{"ok":true,"delivered":1}`；日志出现 `[System] [CHAT] [StoryWeaver] The bridge is alive. Your story begins.`。
+  - `POST /tool/title {"title":"StoryWeaver","subtitle":"The world awakens","fadeIn":5,"stay":600,"fadeOut":20}` → `{"ok":true,"delivered":1}`；画面截图显示标题 `StoryWeaver` + 副标题 `The world awakens`（`docments/evidence/R4-title.png`）。
+  - 错误路径：`POST /tool/say {}` → `400 {"ok":false,"error":"missing non-empty string field: message"}`；`POST /tool/nope {}` → `404 {"ok":false,"error":"unknown tool: nope"}`。
+  - 关游戏后 `curl /state` → connection refused；日志 `StoryWeaver bridge stopped`。
+- 验收结论：通过（JUnit 8/8 通过；HTTP 端点存活且鉴权生效；四类事件被采到；say/title 在游戏内生效）。
+
+**失败与回退**
+- `EventStoreTest.limitAndRingEviction` 初版断言写错（`since` 是严格 `>`，seq 3 之后首条应为 4 不是 1）→ 改断言后重跑通过。
+- 游戏内自动化输入：SendInput 键盘对 MC 无效；用 Python `PostMessageW`（`D:\JAVA项目\tools\tw\posttype.py`：T 只 keydown、字符只 WM_CHAR、Enter 只 VK 0x0D）。
+- 首次配置生成时 ForgeConfigSpec 日志 `story.preset was corrected from null to its default`（生成文件缺 preset 键时的自纠正）；下一次读到的 preset 正常，无影响。
+
+**偏差/遗留**
+- FTB 任务完成事件未做（runClient 的 run/mods 无 FTB 模组，类加载会炸）→ S4 接入时补。
+- `player_leave` 仅代码覆盖、未在游戏内观测（关游戏即停桥）→ S4/联机验收时补证据。
+- 验收用的 `bridge.token` 写在未跟踪的 `mod/run/config/storyweaver-common.toml`；R5 桥进程需从这里读 token。
+
+**下一轮候选**：R5 — `bridge/` Node MCP server（stub 后端）+ 事件唤醒器 + `dsh-plugin/storyweaver-dsh`（preset + dsh-mcp-client），安装进 DSH 并跑通一次往返。
+
+---
+
 ## R3 — 模组脚手架与 runClient 验收（2026-12-25）
 
 **目标**：`mod/` Forge 1.20.1 MDK 脚手架，mod id `storyweaver`，`/storyweaver status`，`runClient` 进游戏且命令有输出。
@@ -99,3 +139,9 @@
 - 2026-12-25：runClient 默认资产目录是 `%APPDATA%\.minecraft\assets`；直接复制 PCL 实例已有 assets（index 5），不重新下载。
 - 2026-12-25：文档目录改到 `docments/`（GOAL/PLAN/DEVLOG/DISCIPLINE/README）；goal 管理规则只写管理内容（用户 m01583）。
 - 2026-12-25：游戏内验收输入用 PostMessage(WM_KEYDOWN/WM_CHAR)（SendInput 键盘对 MC 无效）。
+- 2026-12-25：R4 本地桥只绑 loopback（非 loopback 拒绝启动）且所有端点强制 Bearer token（常量时间比较）；默认 token 随机生成写入 `config/storyweaver-common.toml`。
+- 2026-12-25：事件环容量 512；`/events` 的 `since` 为严格 `>`，`limit` 1..512。
+- 2026-12-25：FTB 任务完成事件推迟到 S4（runClient 不加载 FTB 模组）；R4 只做进出服/死亡/进度/聊天。
+- 2026-12-25：单元测试只覆盖纯 JDK core（EventStore/Auth），JUnit 4.13.2 经 aliyun 仓库并按 group 过滤。
+- 2026-12-25：runClient 验收前本地改 `options.txt`（pauseOnLostFocus:false、tutorialStep:none），保证失焦时 server 线程仍执行。
+- 2026-12-25：游戏内自动化文字输入统一用 PostMessage（`tools/tw/posttype.py`）。

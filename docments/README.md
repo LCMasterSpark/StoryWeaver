@@ -26,4 +26,4 @@ MC mod (Forge 1.20.1 → 1.21.1 NeoForge)  ←HTTP 127.0.0.1+token→  bridge (N
 
 ## 当前状态
 
-R1–R3 已完成：仓库/流程文档；PCL 1.20.1 Forge 实例 + FTB 三件套；`mod/` Forge 脚手架（modid `storyweaver`），`compileJava` 与 `runClient` 通过，游戏内 `/storyweaver status` 有输出（见 [DEVLOG.md](DEVLOG.md)）。下一步：R4 最小骨架（配置 + 本地 HTTP + 事件采集 + say/title + core DTO/测试）。
+R1–R4 已完成：仓库/流程文档；PCL 1.20.1 Forge 实例 + FTB 三件套；`mod/` Forge 脚手架（modid `storyweaver`）；本地 HTTP 桥（127.0.0.1:25585 + Bearer token，`/state`、`/events`、`/tool/say`、`/tool/title`）、事件采集（join/leave/death/advancement/chat）、core JUnit 测试，`compileJava`/`test`/`runClient` 通过，say/title 在游戏内已验证（见 [DEVLOG.md](DEVLOG.md)）。下一步：R5 DSH 桥与预设（`bridge/` MCP server stub + 事件唤醒器 + `dsh-plugin/storyweaver-dsh`）。

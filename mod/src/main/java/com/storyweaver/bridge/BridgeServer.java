@@ -1,0 +1,364 @@
+package com.storyweaver.bridge;
+
+import com.google.gson.JsonArray;
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.storyweaver.StoryWeaverConfig;
+import com.storyweaver.core.Auth;
+import com.storyweaver.core.EventStore;
+import com.storyweaver.core.StoryEvent;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.storage.WorldData;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
+import java.io.IOException;
+import java.io.OutputStream;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
+
+/**
+ * Local HTTP bridge bound to loopback. Every request needs "Authorization: Bearer <token>".
+ * Server/game work is hopped onto the server thread and awaited.
+ */
+public final class BridgeServer {
+    private static final Logger LOGGER = LogManager.getLogger("storyweaver-bridge");
+    private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().create();
+    private static final int DEFAULT_FADE_IN = 10;
+    private static final int DEFAULT_STAY = 70;
+    private static final int DEFAULT_FADE_OUT = 20;
+
+    private final HttpServer http;
+    private final ExecutorService executor;
+    private final MinecraftServer server;
+    private final EventStore events;
+    private final String host;
+    private final String token;
+
+    private BridgeServer(String host, int port, String token, MinecraftServer server, EventStore events) throws IOException {
+        if (!InetAddress.getByName(host).isLoopbackAddress()) {
+            throw new IllegalArgumentException("bridge host must be loopback (127.0.0.1 / localhost / ::1): " + host);
+        }
+        this.host = host;
+        this.token = token;
+        this.server = server;
+        this.events = events;
+        this.http = HttpServer.create(new InetSocketAddress(host, port), 0);
+        this.executor = Executors.newFixedThreadPool(4, r -> {
+            Thread t = new Thread(r, "storyweaver-bridge");
+            t.setDaemon(true);
+            return t;
+        });
+        this.http.setExecutor(executor);
+        this.http.createContext("/", this::handle);
+        this.http.start();
+    }
+
+    public static BridgeServer start(String host, int port, String token, MinecraftServer server, EventStore events) throws IOException {
+        BridgeServer b = new BridgeServer(host, port, token, server, events);
+        LOGGER.info("StoryWeaver bridge bound to http://{}:{}", b.host(), b.port());
+        return b;
+    }
+
+    public String host() {
+        return host;
+    }
+
+    public int port() {
+        return http.getAddress().getPort();
+    }
+
+    public void stop() {
+        http.stop(0);
+        executor.shutdownNow();
+    }
+
+    private void handle(HttpExchange ex) throws IOException {
+        try {
+            String path = ex.getRequestURI().getPath();
+            String method = ex.getRequestMethod();
+            if (!Auth.authorized(ex.getRequestHeaders().getFirst("Authorization"), token)) {
+                ex.getResponseHeaders().set("WWW-Authenticate", "Bearer");
+                send(ex, 401, error("unauthorized"));
+                return;
+            }
+            if ("GET".equals(method) && "/state".equals(path)) {
+                send(ex, 200, onServer(this::buildState));
+            } else if ("GET".equals(method) && "/events".equals(path)) {
+                send(ex, 200, handleEvents(ex));
+            } else if ("POST".equals(method) && path.startsWith("/tool/")) {
+                handleTool(ex, path.substring("/tool/".length()));
+            } else {
+                send(ex, 404, error("not found"));
+            }
+        } catch (BadRequest e) {
+            send(ex, 400, error(e.getMessage()));
+        } catch (Exception e) {
+            LOGGER.error("StoryWeaver bridge request failed: {}", e.toString());
+            send(ex, 500, error(e.toString()));
+        }
+    }
+
+    private JsonObject handleEvents(HttpExchange ex) {
+        Map<String, String> query = parseQuery(ex.getRequestURI().getRawQuery());
+        long since = parseLong(query.get("since"), 0L);
+        int limit = (int) Math.max(1, Math.min(StoryWeaverModEvents.MAX_LIMIT, parseLong(query.get("limit"), 100L)));
+        List<StoryEvent> list = events.since(since, limit);
+        JsonObject out = new JsonObject();
+        JsonArray arr = new JsonArray();
+        for (StoryEvent e : list) {
+            JsonObject o = new JsonObject();
+            o.addProperty("seq", e.seq());
+            o.addProperty("timeMs", e.timeMs());
+            o.addProperty("type", e.type());
+            o.add("data", GSON.toJsonTree(e.data()));
+            arr.add(o);
+        }
+        out.add("events", arr);
+        out.addProperty("latestSeq", events.latestSeq());
+        return out;
+    }
+
+    private void handleTool(HttpExchange ex, String tool) throws IOException {
+        String body = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+        JsonObject request;
+        if (body.isBlank()) {
+            request = new JsonObject();
+        } else {
+            try {
+                JsonElement parsed = JsonParser.parseString(body);
+                if (!parsed.isJsonObject()) {
+                    throw new BadRequest("request body must be a JSON object");
+                }
+                request = parsed.getAsJsonObject();
+            } catch (BadRequest e) {
+                throw e;
+            } catch (RuntimeException e) {
+                throw new BadRequest("invalid JSON: " + e.getMessage());
+            }
+        }
+
+        JsonObject result;
+        switch (tool) {
+            case "say" -> result = toolSay(request);
+            case "title" -> result = toolTitle(request);
+            default -> {
+                send(ex, 404, error("unknown tool: " + tool));
+                return;
+            }
+        }
+        send(ex, 200, result);
+    }
+
+    private JsonObject toolSay(JsonObject request) throws IOException {
+        String message = stringField(request, "message");
+        if (message == null || message.isBlank()) {
+            throw new BadRequest("missing non-empty string field: message");
+        }
+        if (message.length() > 1000) {
+            throw new BadRequest("message too long (max 1000 chars)");
+        }
+        return runOnServer(() -> {
+            JsonObject out = new JsonObject();
+            if (!StoryWeaverConfig.NARRATION.get()) {
+                out.addProperty("ok", false);
+                out.addProperty("error", "narration disabled in config");
+                return out;
+            }
+            server.getPlayerList().broadcastSystemMessage(Component.literal(message), false);
+            out.addProperty("ok", true);
+            out.addProperty("delivered", server.getPlayerCount());
+            return out;
+        });
+    }
+
+    private JsonObject toolTitle(JsonObject request) throws IOException {
+        String title = stringField(request, "title");
+        String subtitle = stringField(request, "subtitle");
+        if ((title == null || title.isBlank()) && (subtitle == null || subtitle.isBlank())) {
+            throw new BadRequest("at least one of title/subtitle must be a non-empty string");
+        }
+        int fadeIn = intField(request, "fadeIn", DEFAULT_FADE_IN, 0, 200);
+        int stay = intField(request, "stay", DEFAULT_STAY, 0, 2000);
+        int fadeOut = intField(request, "fadeOut", DEFAULT_FADE_OUT, 0, 200);
+        return runOnServer(() -> {
+            JsonObject out = new JsonObject();
+            if (!StoryWeaverConfig.NARRATION.get()) {
+                out.addProperty("ok", false);
+                out.addProperty("error", "narration disabled in config");
+                return out;
+            }
+            int delivered = 0;
+            for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+                if (title != null && !title.isBlank()) {
+                    p.connection.send(new ClientboundSetTitleTextPacket(Component.literal(title)));
+                }
+                if (subtitle != null && !subtitle.isBlank()) {
+                    p.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(subtitle)));
+                }
+                p.connection.send(new ClientboundSetTitlesAnimationPacket(fadeIn, stay, fadeOut));
+                delivered++;
+            }
+            out.addProperty("ok", true);
+            out.addProperty("delivered", delivered);
+            return out;
+        });
+    }
+
+    private JsonObject buildState() {
+        JsonObject out = new JsonObject();
+        WorldData world = server.getWorldData();
+        out.addProperty("world", world.getLevelName());
+        out.addProperty("difficulty", world.getDifficulty().getKey());
+        out.addProperty("dayTime", server.overworld().getDayTime());
+        out.addProperty("gameTime", server.overworld().getGameTime());
+        out.addProperty("ticks", server.getTickCount());
+        out.addProperty("playerCount", server.getPlayerCount());
+        out.addProperty("latestSeq", events.latestSeq());
+        out.addProperty("bufferedEvents", events.size());
+        out.addProperty("narration", StoryWeaverConfig.NARRATION.get());
+        JsonArray players = new JsonArray();
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            JsonObject o = new JsonObject();
+            o.addProperty("name", p.getGameProfile().getName());
+            o.addProperty("uuid", p.getUUID().toString());
+            o.addProperty("dimension", p.level().dimension().location().toString());
+            o.addProperty("x", round2(p.getX()));
+            o.addProperty("y", round2(p.getY()));
+            o.addProperty("z", round2(p.getZ()));
+            o.addProperty("health", p.getHealth());
+            o.addProperty("maxHealth", p.getMaxHealth());
+            o.addProperty("food", p.getFoodData().getFoodLevel());
+            o.addProperty("xpLevel", p.experienceLevel);
+            o.addProperty("gameMode", p.gameMode.getGameModeForPlayer().getName());
+            players.add(o);
+        }
+        out.add("players", players);
+        return out;
+    }
+
+    private JsonObject runOnServer(Supplier<JsonObject> fn) throws IOException {
+        try {
+            if (server.isSameThread()) {
+                return fn.get();
+            }
+            CompletableFuture<JsonObject> future = new CompletableFuture<>();
+            server.execute(() -> {
+                try {
+                    future.complete(fn.get());
+                } catch (Throwable t) {
+                    future.completeExceptionally(t);
+                }
+            });
+            return future.get(10, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("interrupted while waiting for the server thread");
+        } catch (Exception e) {
+            throw new IOException("server did not answer in time: " + e);
+        }
+    }
+
+    private JsonObject onServer(Supplier<JsonObject> fn) throws IOException {
+        return runOnServer(fn);
+    }
+
+    private static double round2(double v) {
+        return Math.round(v * 100.0) / 100.0;
+    }
+
+    private static String stringField(JsonObject o, String name) {
+        JsonElement e = o.get(name);
+        if (e == null || e.isJsonNull()) {
+            return null;
+        }
+        if (!e.isJsonPrimitive() || !e.getAsJsonPrimitive().isString()) {
+            throw new BadRequest("field must be a string: " + name);
+        }
+        return e.getAsString();
+    }
+
+    private static int intField(JsonObject o, String name, int def, int min, int max) {
+        JsonElement e = o.get(name);
+        if (e == null || e.isJsonNull()) {
+            return def;
+        }
+        if (!e.isJsonPrimitive() || !e.getAsJsonPrimitive().isNumber()) {
+            throw new BadRequest("field must be a number: " + name);
+        }
+        int value = e.getAsInt();
+        if (value < min || value > max) {
+            throw new BadRequest("field out of range [" + min + ", " + max + "]: " + name);
+        }
+        return value;
+    }
+
+    private static long parseLong(String s, long def) {
+        if (s == null || s.isBlank()) {
+            return def;
+        }
+        try {
+            return Long.parseLong(s.trim());
+        } catch (NumberFormatException e) {
+            return def;
+        }
+    }
+
+    private static Map<String, String> parseQuery(String raw) {
+        Map<String, String> out = new java.util.HashMap<>();
+        if (raw == null || raw.isEmpty()) {
+            return out;
+        }
+        for (String pair : raw.split("&")) {
+            int i = pair.indexOf('=');
+            String k = i < 0 ? pair : pair.substring(0, i);
+            String v = i < 0 ? "" : pair.substring(i + 1);
+            out.put(java.net.URLDecoder.decode(k, StandardCharsets.UTF_8), java.net.URLDecoder.decode(v, StandardCharsets.UTF_8));
+        }
+        return out;
+    }
+
+    private static JsonObject error(String message) {
+        JsonObject o = new JsonObject();
+        o.addProperty("ok", false);
+        o.addProperty("error", message);
+        return o;
+    }
+
+    private void send(HttpExchange ex, int status, JsonObject body) throws IOException {
+        byte[] bytes = GSON.toJson(body).getBytes(StandardCharsets.UTF_8);
+        ex.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
+        ex.sendResponseHeaders(status, bytes.length);
+        try (OutputStream os = ex.getResponseBody()) {
+            os.write(bytes);
+        }
+    }
+
+    private static final class BadRequest extends RuntimeException {
+        BadRequest(String message) {
+            super(message);
+        }
+    }
+
+    private static final class StoryWeaverModEvents {
+        static final int MAX_LIMIT = 512;
+    }
+}

@@ -73,6 +73,11 @@ repositories {
     // Mirror first: maven.minecraftforge.net / libraries.minecraft.net are effectively unreachable from this network.
     maven { url = uri('https://bmclapi2.bangbang93.com/maven/') }
     minecraft.mavenizer(it)
+    // ponytail: JUnit is only for the core unit tests; aliyun serves it, maven central is unreachable here.
+    maven {
+        url = uri('https://maven.aliyun.com/repository/public')
+        content { includeGroup('junit'); includeGroup('org.hamcrest') }
+    }
     // ponytail: bmcl mirror covers forge + minecraft libs; drop unreachable upstream repos so mavenizer never hangs on them
     // maven fg.forgeMaven
     // maven fg.minecraftLibsMaven
@@ -86,6 +91,14 @@ dependencies {
     // A 3rd party mod, which needs to be deobfuscated from SRG names to the mappings we're using
     // implementation renamer.dependency('mezz.jei:jei-1.20.1-forge:15.20.0.129')
     // annotationProcessor 'org.spongepowered:mixin:0.8.7:processor'
+    testImplementation 'junit:junit:4.13.2'
+}
+
+tasks.named('test', Test) {
+    useJUnit()
+    testLogging {
+        events 'passed', 'failed', 'skipped'
+    }
 }
 
 // This block of code expands all declared replace properties in the specified resource targets.
