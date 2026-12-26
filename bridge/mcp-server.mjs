@@ -13,7 +13,7 @@ export const DEFAULT_MOD_URL = 'http://127.0.0.1:25585';
 export const DEFAULT_PORT = 25586;
 const PROTOCOLS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05', '2024-10-07'];
 const SERVER_INFO = { name: 'storyweaver', version: '0.1.0' };
-const INSTRUCTIONS = 'StoryWeaver host tools for a modded Minecraft world: read state and recent game events, broadcast chat with say, announce with title, and read the FTB Quests book with ftb_list_chapters / ftb_list_quests / ftb_get_progress (all read-only).';
+const INSTRUCTIONS = 'StoryWeaver host tools for a modded Minecraft world: read state and recent game events, broadcast chat with say, announce with title, read the FTB Quests book with ftb_list_chapters / ftb_list_quests / ftb_get_progress, and add new quest chapters with ftb_write_chapter + ftb_reload (files on disk only; the mod validates every field).';
 
 // Returns STORYWEAVER_TOKEN, or the bearer token the mod wrote into its config file.
 export function readModToken() {
@@ -96,6 +96,56 @@ const TOOLS = [
       additionalProperties: false,
     },
   },
+  {
+    name: 'ftb_write_chapter',
+    description: 'Write a NEW FTB Quests chapter file to disk under the FTB Quests quests folder (chapters/<filename>.snbt). This never edits the running quest book by itself: call ftb_reload afterwards so FTB Quests loads it. Refuses to overwrite an existing chapter unless overwrite=true. Task types: item {type:"item", item:"minecraft:oak_log", count:4} or checkmark {type:"checkmark"}.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        filename: { type: 'string', pattern: '^[A-Za-z0-9_-]{1,64}$', description: 'File name without .snbt; letters, digits, _ and - only.' },
+        title: { type: 'string', maxLength: 200 },
+        subtitle: { type: 'string', maxLength: 200 },
+        overwrite: { type: 'boolean', description: 'Replace an existing chapter file with the same filename (default false).' },
+        quests: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 100,
+          items: {
+            type: 'object',
+            properties: {
+              title: { type: 'string', maxLength: 200 },
+              subtitle: { type: 'string', maxLength: 200 },
+              description: { oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' }, maxItems: 50 }] },
+              tasks: {
+                type: 'array',
+                maxItems: 20,
+                items: {
+                  type: 'object',
+                  properties: {
+                    type: { type: 'string', enum: ['item', 'checkmark'] },
+                    title: { type: 'string', maxLength: 200 },
+                    item: { type: 'string', description: 'Item id for type=item, e.g. minecraft:oak_log' },
+                    count: { type: 'integer', minimum: 1, maximum: 9999 },
+                  },
+                  required: ['type'],
+                  additionalProperties: false,
+                },
+              },
+            },
+            required: ['title'],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ['filename', 'title', 'quests'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'ftb_reload',
+    description: 'Reload the FTB Quests book from disk by running the ftbquests reload command on the server, then report the resulting chapter and quest counts. Use after ftb_write_chapter.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+  },
 ];
 
 async function callMod(ctx, method, urlPath, body) {
@@ -151,6 +201,8 @@ async function callTool(ctx, name, args) {
     const qs = q.toString();
     return await callMod(ctx, 'GET', '/ftb/progress' + (qs ? '?' + qs : ''));
   }
+  if (name === 'ftb_write_chapter') return await callMod(ctx, 'POST', '/ftb/chapters', a);
+  if (name === 'ftb_reload') return await callMod(ctx, 'POST', '/ftb/reload', a);
   throw new Error('unknown tool: ' + name);
 }
 

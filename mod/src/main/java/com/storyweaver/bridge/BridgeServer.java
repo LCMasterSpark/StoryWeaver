@@ -116,6 +116,11 @@ public final class BridgeServer {
                 Map<String, String> query = parseQuery(ex.getRequestURI().getRawQuery());
                 String player = query.get("player");
                 send(ex, 200, onServer(() -> FtbQuests.progress(server, player)));
+            } else if ("POST".equals(method) && "/ftb/chapters".equals(path)) {
+                JsonObject request = readJsonBody(ex);
+                send(ex, 200, onServer(() -> FtbQuests.writeChapter(request)));
+            } else if ("POST".equals(method) && "/ftb/reload".equals(path)) {
+                send(ex, 200, onServer(() -> FtbQuests.reload(server)));
             } else if ("POST".equals(method) && path.startsWith("/tool/")) {
                 handleTool(ex, path.substring("/tool/".length()));
             } else {
@@ -153,24 +158,26 @@ public final class BridgeServer {
         return out;
     }
 
-    private void handleTool(HttpExchange ex, String tool) throws IOException {
+    private static JsonObject readJsonBody(HttpExchange ex) throws IOException {
         String body = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
-        JsonObject request;
         if (body.isBlank()) {
-            request = new JsonObject();
-        } else {
-            try {
-                JsonElement parsed = JsonParser.parseString(body);
-                if (!parsed.isJsonObject()) {
-                    throw new BadRequest("request body must be a JSON object");
-                }
-                request = parsed.getAsJsonObject();
-            } catch (BadRequest e) {
-                throw e;
-            } catch (RuntimeException e) {
-                throw new BadRequest("invalid JSON: " + e.getMessage());
-            }
+            return new JsonObject();
         }
+        try {
+            JsonElement parsed = JsonParser.parseString(body);
+            if (!parsed.isJsonObject()) {
+                throw new BadRequest("request body must be a JSON object");
+            }
+            return parsed.getAsJsonObject();
+        } catch (BadRequest e) {
+            throw e;
+        } catch (RuntimeException e) {
+            throw new BadRequest("invalid JSON: " + e.getMessage());
+        }
+    }
+
+    private void handleTool(HttpExchange ex, String tool) throws IOException {
+        JsonObject request = readJsonBody(ex);
 
         JsonObject result;
         switch (tool) {

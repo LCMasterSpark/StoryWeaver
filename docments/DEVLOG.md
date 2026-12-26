@@ -4,6 +4,43 @@
 
 ---
 
+## R7 — FTB 写任务：ftb_write_chapter / ftb_reload + 写路径白名单（2026-12-26）
+
+**目标**：只走「生成 `.snbt` + `/ftbquests reload`」写路径（不热改运行中的 FTB 对象），mod 本地 HTTP 桥 + MCP 新增写任务工具（`ftb_write_chapter` / `ftb_reload`），写路径白名单（仅 `config/ftbquests/quests` 下、拒绝 `..` 等越界）。
+**不做**：任务完成事件回传（R8）；story.json / 预设提示词正式版 / 播报设置（R9–R10）；AI ADD MODS。
+
+**改动**
+- `mod/src/main/java/com/storyweaver/ftb/FtbQuests.java`：加 `writeChapter(JsonObject)`（校验 `filename` 仅 `[A-Za-z0-9_-]{1,64}`、`title`/`subtitle` 限长、`quests` 1–100 条、每任务 ≤20、任务只支持 `item`（`item` 形如 `namespace:path`、`count` 1–9999）与 `checkmark`；目标路径 = `getFolder()/chapters/<filename>.snbt` 并校验 parent 等于 chapters 目录，已有同名文件需 `overwrite=true`；`id` 用 FTB `newID()` 生成 16 位十六进制 code；chapter `subtitle` 写成字符串列表；先写 `.tmp` 再 move；缺 `data.snbt` 时写 `{ version: 13 }`；不触碰任何运行中 FTB 对象）与 `reload(MinecraftServer)`（服务器线程内 `createCommandSourceStack().withCallback(...)` + `performPrefixedCommand(source, "ftbquests reload")`，`result<=0` 或未收到 success 回调抛 `IllegalStateException("ftbquests reload failed (...)")`；返回 `{ok,command,result,chapters,quests}`）。
+- `mod/src/main/java/com/storyweaver/bridge/BridgeServer.java`：加 `POST /ftb/chapters`（先 `readJsonBody` 再 `onServer(writeChapter)`）与 `POST /ftb/reload`；`handleTool` 提取公共 `readJsonBody`。校验失败 → 400 `BadQuery`，FTB 缺失/未加载 → 503 `Unavailable`，写盘失败/reload 失败 → 500。
+- `bridge/mcp-server.mjs`：加 `ftb_write_chapter`（filename/title/subtitle/overwrite/quests[title,subtitle,description,tasks[{type:item|checkmark,title,item,count}]]）与 `ftb_reload` 两个工具及路由（POST `/ftb/chapters`、`/ftb/reload`）；INSTRUCTIONS 更新。
+- `bridge/test.mjs`：stub mod 加 `POST /ftb/chapters`（原始 JSON 长 id、非法 filename 400）与 `POST /ftb/reload`（`fail` 500）；断言更新（9 个工具）+ 新增 5 项（写章节 body 转发、长 id 保留、非法 filename 回传 isError、reload 成功、reload 失败回传 isError）。
+
+**验收证据**
+- `node bridge/test.mjs` → `all bridge checks passed`（32 PASS，exit 0）。
+- `./gradlew test compileJava --console=plain --no-configuration-cache`（`build23.log`）→ `BUILD SUCCESSFUL in 16s`，8 个 JUnit PASSED。
+- `runClient`（`runclient11.log`）：进 New World 后 `Loaded 1 chapter groups, 1 chapters, 2 quests`、桥监听 25585；`BUILD SUCCESSFUL in 10m 10s`。
+- HTTP 真机（`r7_http.py`，Bearer token）：
+  - `POST /ftb/chapters` 写 ember 章节（First Ember item `minecraft:coal`×2、Night Watch checkmark）→ 200，`chapter.id=9140290506370511205`；落盘 `mod/run/config/ftbquests/quests/chapters/ember.snbt`（698B）。
+  - 重复 ember（无 overwrite）→ 400 `chapter file already exists: ember (pass overwrite=true to replace it)`；`filename="../evil"` → 400 `filename must match [A-Za-z0-9_-]{1,64}`。
+  - `POST /ftb/reload` → 200 `{"ok":true,"command":"ftbquests reload","result":1,"chapters":2,"quests":4}`；日志 `Loaded 1 chapter groups, 2 chapters, 4 quests` / `Quest data reloaded from file!`。
+  - `GET /ftb/chapters` 显示 Awakening + Ember；`GET /ftb/quests?chapter=9140290506370511205` 返回两任务；`GET /ftb/progress?player=Dev` 含 4 个任务。
+  - 游戏内 `/ftbquests change_progress @s complete 28B9082DE0BC3F90` → 聊天 `Progress has been changed!`；`/ftb/progress`：First Ember `completed=true, completionCount=1, relativeProgress=100`，task `Collect coal 2/2`。
+  - `/ftbquests open_book` → 任务书侧栏出现 `Modpack: Awakening / Ember`，切到 Ember 看到 `The first flame`、煤图标（完成勾）与 checkmark 任务；截图 `docments/evidence/R7-quest-book-chapters.png`、`docments/evidence/R7-ember-completed.png`；输出留档 `R7-http.txt`、`R7-game-log.txt`。
+- MCP 真机（`node bridge/mcp-server.mjs` 25586，输出 `docments/evidence/R7-mcp-real.txt`）：`tools/list` 列出 9 工具；`ftb_write_chapter` 写 `dawn`（2 个任务）→ ok，`ftb_reload` → `chapters:3, quests:6`，`ftb_list_chapters` 出现 Dawn，`ftb_get_progress` 含新任务；非法 filename 与重复 ember 均以 `isError:true` 返回 400 原因。
+
+**失败与回退**
+- 编译首败：`BridgeServer.java` 在 `Supplier` lambda 内调用抛 IOException 的 `readJsonBody(ex)` → 改为先读 body 再进 lambda。
+- `curl --data-binary @/d/...`（MSYS 路径）读不到文件 → 改用 Python urllib 脚本 `r7_http.py`。
+- FTB 章节 `subtitle` 若写成字符串会被 `Chapter.readData`（按 `ListTag<String>` 读）忽略 → 生成器写为字符串列表。
+
+**偏差与遗留**
+- MCP 真机未制造真实 reload 失败（失败路径由 `bridge/test.mjs` 的 stub 500 覆盖）；未真机测 `overwrite=true` 与「写盘失败 → 500」路径。
+- 写章节后需 `ftb_reload` 才生效（按设计，不热改对象）；`ftb_write_chapter` 返回 `reloaded:false`。
+
+**下一轮候选**：R8 任务完成事件回传（订阅 FTB 完成事件 → 事件流 → waker 唤醒类型）。
+
+---
+
 ## R6 — FTB Quests 只读接入：三个 MCP 工具 + runClient 真实任务书（2026-12-25/26）
 
 **目标**：新增 MCP 工具 `ftb_list_chapters` / `ftb_list_quests` / `ftb_get_progress`（经 mod 本地 HTTP 桥 + Bearer 鉴权读取真实 FTB Quests 任务书数据），并让 runClient 加载 FTB Quests/Library/Teams/Architectury 四件套、读真实任务书。
@@ -236,3 +273,7 @@
 - 2026-12-26：R6 runClient 加载第三方 FTB jar 只做 dev 重映射（SRG→official：类/字段/方法/常量/indy 名），`mod/run/mods` 放重映射副本，原始 jar 不动；正式环境用 PCL 原 jar。
 - 2026-12-26：MCP server 对 mod 的 JSON 响应只校验不重序列化（透传原始文本），避免 64 位 long id 在 JS 里丢精度。
 - 2026-12-26：FTB 加载会重分配章节 id，查询一律以 `ftb_list_chapters` 返回为准；fixture 章节 id 不可硬编码。
+- 2026-12-26 R7：FTB 写路径只落盘 `.snbt` + 官方 `ftbquests reload`（不反射改运行中 Chapter/Quest 对象）——写盘可校验、可回滚，reload 走 FTB 自己的加载与同步；代价是必须调用 reload 才生效（工具返回 `reloaded:false` 提醒）。
+- 2026-12-26 R7：写章节的 `id` 用 FTB `newID()` 生成 16 位 hex code；chapter `subtitle` 写成字符串列表（FTB `Chapter.readData` 按 ListTag 读）；先写 `.tmp` 再 move。
+- 2026-12-26 R7：写路径只接受 `[A-Za-z0-9_-]{1,64}` 的 filename，并解析到 `chapters` 目录后校验 parent；已有文件需 `overwrite=true`。
+- 2026-12-26 R7：测试脚本 `D:/JAVA项目/tools/tw/r7_http.py`（urllib 带 token）、`r7_mcp.py`（MCP JSON-RPC）留作后续轮次真机验收工具（不入库）；证据文件 R7-* 入库。

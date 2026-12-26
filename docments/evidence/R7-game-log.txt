@@ -1,0 +1,13 @@
+### ftbquests reload + change_progress log lines (mod/run/logs/latest.log)
+[2612月2026 12:00:47.334] [Server thread/INFO] [FTB Quests/]: Loading quests from D:\JAVA项目\拼好整合包\mod\run\config\ftbquests\quests
+[2612月2026 12:00:47.358] [Server thread/INFO] [FTB Quests/]: Loaded 1 chapter groups, 1 chapters, 2 quests, 0 reward tables
+[2612月2026 12:00:49.012] [Netty Local Client IO #0/INFO] [FTB Quests/]: Read 920 bytes, 6 objects
+[2612月2026 12:05:13.120] [Server thread/INFO] [FTB Quests/]: Loading quests from D:\JAVA项目\拼好整合包\mod\run\config\ftbquests\quests
+[2612月2026 12:05:13.123] [Server thread/INFO] [FTB Quests/]: Loaded 1 chapter groups, 2 chapters, 4 quests, 0 reward tables
+[2612月2026 12:05:13.125] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Quest data reloaded from file!
+[2612月2026 12:05:13.125] [Netty Local Client IO #0/INFO] [FTB Quests/]: Read 1304 bytes, 11 objects
+[2612月2026 12:05:24.480] [Render thread/INFO] [net.minecraft.client.gui.components.ChatComponent/]: [System] [CHAT] Progress has been changed!
+[2612月2026 12:07:32.430] [Server thread/INFO] [FTB Quests/]: Loading quests from D:\JAVA项目\拼好整合包\mod\run\config\ftbquests\quests
+[2612月2026 12:07:32.446] [Server thread/INFO] [FTB Quests/]: Loaded 1 chapter groups, 3 chapters, 6 quests, 0 reward tables
+[2612月2026 12:07:32.452] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Quest data reloaded from file!
+[2612月2026 12:07:32.453] [Netty Local Client IO #0/INFO] [FTB Quests/]: Read 1621 bytes, 16 objects

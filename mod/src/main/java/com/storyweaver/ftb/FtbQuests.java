@@ -1,13 +1,22 @@
 package com.storyweaver.ftb;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 
+import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.security.SecureRandom;
+import java.util.ArrayList;
 import java.lang.reflect.Method;
 import java.util.Collection;
 import java.util.Date;
@@ -338,4 +347,269 @@ public final class FtbQuests {
             return null;
         }
     }
+
+    // ---- write path (R7): generate .snbt files on disk, then ask FTB Quests to reload them ----
+    // The mod never touches live quest objects: it only writes chapter files under the FTB Quests
+    // "quests" folder (validated filename, no path traversal) and reloads through the official command.
+
+    private static final java.util.regex.Pattern CHAPTER_FILENAME = java.util.regex.Pattern.compile("[A-Za-z0-9_-]{1,64}");
+    private static final java.util.regex.Pattern ITEM_ID = java.util.regex.Pattern.compile("[a-z0-9_.-]+:[a-z0-9_./-]+");
+    private static final SecureRandom RANDOM = new SecureRandom();
+
+    public static JsonObject writeChapter(JsonObject req) {
+        Object file = file();
+        String filename = required(req, "filename", 64);
+        if (!CHAPTER_FILENAME.matcher(filename).matches()) {
+            throw new BadQuery("filename must match [A-Za-z0-9_-]{1,64}");
+        }
+        String title = required(req, "title", 200);
+        String subtitle = optional(req, "subtitle", 200);
+        JsonArray questsIn = requiredQuests(req);
+        boolean overwrite = req.has("overwrite") && req.get("overwrite").isJsonPrimitive()
+                && req.get("overwrite").getAsJsonPrimitive().isBoolean() && req.get("overwrite").getAsBoolean();
+        Object folder;
+        try {
+            folder = invoke(file, "getFolder");
+        } catch (Unavailable e) {
+            throw e;
+        }
+        if (!(folder instanceof Path questFolder)) {
+            throw new Unavailable("FTB Quests quest folder is not available");
+        }
+        Path chaptersDir = questFolder.toAbsolutePath().normalize().resolve("chapters");
+        Path target = chaptersDir.resolve(filename + ".snbt").normalize();
+        if (!target.getParent().equals(chaptersDir)) {
+            throw new BadQuery("filename escapes the chapters folder");
+        }
+        if (Files.exists(target) && !overwrite) {
+            throw new BadQuery("chapter file already exists: " + filename + " (pass overwrite=true to replace it)");
+        }
+
+        long chapterId = nextId(file);
+        StringBuilder sb = new StringBuilder();
+        sb.append("{ id: \"").append(hex(chapterId)).append("\", group: \"\", order_index: 0, filename: \"")
+                .append(filename).append("\", title: \"").append(esc(title)).append("\"");
+        if (!subtitle.isEmpty()) {
+            sb.append(", subtitle: [\"").append(esc(subtitle)).append("\"]");
+        }
+        JsonArray writtenQuests = new JsonArray();
+        sb.append(", quests: [\n");
+        for (int qi = 0; qi < questsIn.size(); qi++) {
+            JsonObject q = objectAt(questsIn, qi, "quests");
+            long questId = nextId(file);
+            String questTitle = required(q, "title", 200);
+            String questSubtitle = optional(q, "subtitle", 200);
+            List<String> description = descriptionLines(q);
+            JsonArray tasksIn = optionalArray(q, "tasks", 20);
+            JsonArray writtenTasks = new JsonArray();
+            StringBuilder tsb = new StringBuilder();
+            for (int ti = 0; ti < tasksIn.size(); ti++) {
+                taskSnbt(file, objectAt(tasksIn, ti, "tasks"), tsb, ti > 0, writtenTasks);
+            }
+            if (qi > 0) sb.append(",\n");
+            sb.append("    { id: \"").append(hex(questId)).append("\", title: \"").append(esc(questTitle)).append("\"");
+            if (!questSubtitle.isEmpty()) sb.append(", subtitle: \"").append(esc(questSubtitle)).append("\"");
+            if (!description.isEmpty()) {
+                sb.append(", description: [");
+                for (int di = 0; di < description.size(); di++) {
+                    if (di > 0) sb.append(", ");
+                    sb.append("\"").append(esc(description.get(di))).append("\"");
+                }
+                sb.append("]");
+            }
+            sb.append(", x: ").append(qi * 2).append(".0d, y: 0.0d");
+            if (tsb.length() > 0) sb.append(", tasks: [").append(tsb).append("]");
+            sb.append(" }");
+            JsonObject qj = new JsonObject();
+            qj.addProperty("id", questId);
+            qj.addProperty("code", hex(questId));
+            qj.addProperty("title", questTitle);
+            qj.add("tasks", writtenTasks);
+            writtenQuests.add(qj);
+        }
+        sb.append("\n  ]\n}\n");
+
+        try {
+            Files.createDirectories(chaptersDir);
+            Path dataSnbt = chaptersDir.getParent().resolve("data.snbt");
+            if (!Files.exists(dataSnbt)) {
+                Files.writeString(dataSnbt, "{ version: 13 }\n", StandardCharsets.UTF_8);
+            }
+            Path tmp = chaptersDir.resolve(filename + ".snbt.tmp");
+            Files.writeString(tmp, sb.toString(), StandardCharsets.UTF_8);
+            Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+            throw new IllegalStateException("failed to write " + target + ": " + e.getMessage(), e);
+        }
+
+        JsonObject out = new JsonObject();
+        out.addProperty("ok", true);
+        out.addProperty("filename", filename);
+        out.addProperty("path", "chapters/" + filename + ".snbt");
+        JsonObject chapter = new JsonObject();
+        chapter.addProperty("id", chapterId);
+        chapter.addProperty("code", hex(chapterId));
+        out.add("chapter", chapter);
+        out.add("quests", writtenQuests);
+        out.addProperty("reloaded", false);
+        return out;
+    }
+
+    public static JsonObject reload(MinecraftServer server) {
+        file();
+        CommandSourceStack source = server.createCommandSourceStack();
+        final int[] result = {-1};
+        final boolean[] successSeen = {false};
+        source = source.withCallback((s, success, value) -> {
+            successSeen[0] = success;
+            result[0] = value;
+        });
+        int r = server.getCommands().performPrefixedCommand(source, "ftbquests reload");
+        if (r <= 0 || !successSeen[0]) {
+            throw new IllegalStateException("ftbquests reload failed (result=" + r + ", success=" + successSeen[0] + ")");
+        }
+        Object reloaded = file();
+        int questCount = 0;
+        for (Object ch : chapters(reloaded)) {
+            Object q = safeInvoke(ch, "getQuests");
+            if (q instanceof Collection<?> c) {
+                questCount += c.size();
+            }
+        }
+        JsonObject out = new JsonObject();
+        out.addProperty("ok", true);
+        out.addProperty("command", "ftbquests reload");
+        out.addProperty("result", r);
+        out.addProperty("chapters", chapters(reloaded).size());
+        out.addProperty("quests", questCount);
+        return out;
+    }
+
+    private static void taskSnbt(Object file, JsonObject t, StringBuilder tsb, boolean comma, JsonArray written) {
+        String type = required(t, "type", 32);
+        long tid = nextId(file);
+        String taskTitle = optional(t, "title", 200);
+        if (comma) tsb.append(", ");
+        tsb.append("{ id: \"").append(hex(tid)).append("\", type: \"").append(esc(type)).append("\"");
+        if (!taskTitle.isEmpty()) tsb.append(", title: \"").append(esc(taskTitle)).append("\"");
+        switch (type) {
+            case "checkmark" -> { }
+            case "item" -> {
+                String item = required(t, "item", 200);
+                if (!ITEM_ID.matcher(item).matches()) {
+                    throw new BadQuery("item must look like namespace:path (e.g. minecraft:oak_log): " + item);
+                }
+                int count = 1;
+                if (t.has("count")) {
+                    JsonElement c = t.get("count");
+                    if (!c.isJsonPrimitive() || !c.getAsJsonPrimitive().isNumber()) {
+                        throw new BadQuery("count must be an integer between 1 and 9999");
+                    }
+                    count = c.getAsInt();
+                }
+                if (count < 1 || count > 9999) throw new BadQuery("count must be between 1 and 9999");
+                tsb.append(", item: \"").append(esc(item)).append("\", count: ").append(count).append('L');
+            }
+            default -> throw new BadQuery("unsupported task type: " + type + " (supported: item, checkmark)");
+        }
+        tsb.append(" }");
+        JsonObject tj = new JsonObject();
+        tj.addProperty("id", tid);
+        tj.addProperty("code", hex(tid));
+        tj.addProperty("type", type);
+        written.add(tj);
+    }
+
+    private static long nextId(Object file) {
+        Object v = safeInvoke(file, "newID");
+        if (v instanceof Number n && n.longValue() > 0) return n.longValue();
+        long id;
+        do { id = RANDOM.nextLong() & Long.MAX_VALUE; } while (id == 0);
+        return id;
+    }
+
+    private static String hex(long id) {
+        return String.format("%016X", id);
+    }
+
+    private static String required(JsonObject o, String name, int maxLen) {
+        String v = optional(o, name, maxLen);
+        if (v.isEmpty()) throw new BadQuery("missing non-empty string field: " + name);
+        return v;
+    }
+
+    private static String optional(JsonObject o, String name, int maxLen) {
+        if (!o.has(name) || o.get(name).isJsonNull()) return "";
+        JsonElement e = o.get(name);
+        if (!e.isJsonPrimitive() || !e.getAsJsonPrimitive().isString()) {
+            throw new BadQuery("field must be a string: " + name);
+        }
+        String v = e.getAsString().trim();
+        if (v.length() > maxLen) throw new BadQuery("field too long (max " + maxLen + " chars): " + name);
+        return v;
+    }
+
+    private static JsonArray requiredQuests(JsonObject o) {
+        if (!o.has("quests") || !o.get("quests").isJsonArray()) {
+            throw new BadQuery("missing array field: quests");
+        }
+        JsonArray a = o.getAsJsonArray("quests");
+        if (a.isEmpty()) throw new BadQuery("quests must contain at least one quest");
+        if (a.size() > 100) throw new BadQuery("too many quests (max 100)");
+        return a;
+    }
+
+    private static JsonArray optionalArray(JsonObject o, String name, int max) {
+        if (!o.has(name) || o.get(name).isJsonNull()) return new JsonArray();
+        JsonElement e = o.get(name);
+        if (!e.isJsonArray()) throw new BadQuery("field must be an array: " + name);
+        JsonArray a = e.getAsJsonArray();
+        if (a.size() > max) throw new BadQuery("too many " + name + " (max " + max + ")");
+        return a;
+    }
+
+    private static JsonObject objectAt(JsonArray a, int i, String name) {
+        JsonElement e = a.get(i);
+        if (!e.isJsonObject()) throw new BadQuery(name + "[" + i + "] must be an object");
+        return e.getAsJsonObject();
+    }
+
+    private static List<String> descriptionLines(JsonObject q) {
+        ArrayList<String> out = new ArrayList<>();
+        if (!q.has("description") || q.get("description").isJsonNull()) return out;
+        JsonElement e = q.get("description");
+        if (e.isJsonPrimitive() && e.getAsJsonPrimitive().isString()) {
+            for (String line : e.getAsString().split("\n", -1)) {
+                out.add(line.trim());
+            }
+        } else if (e.isJsonArray()) {
+            for (JsonElement x : e.getAsJsonArray()) {
+                if (!x.isJsonPrimitive() || !x.getAsJsonPrimitive().isString()) {
+                    throw new BadQuery("description must be a string or an array of strings");
+                }
+                out.add(x.getAsString().trim());
+            }
+        } else {
+            throw new BadQuery("description must be a string or an array of strings");
+        }
+        if (out.size() > 50) throw new BadQuery("description has too many lines (max 50)");
+        out.removeIf(String::isEmpty);
+        for (String line : out) {
+            if (line.length() > 200) throw new BadQuery("description line too long (max 200 chars)");
+        }
+        return out;
+    }
+
+    private static String esc(String s) {
+        StringBuilder b = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '\\') b.append("\\\\");
+            else if (c == '"') b.append("\\\"");
+            else if (c < 0x20) b.append(' ');
+            else b.append(c);
+        }
+        return b.toString();
+    }
+
 }

@@ -39,6 +39,17 @@ const modServer = http.createServer(async (req, res) => {
   if (req.method === 'GET' && url.pathname === '/ftb/chapters') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end('{"ok":true,"chapters":[{"id":1940414554505888877,"code":"0000000000000001","title":"Test Chapter","questCount":1}]}'); }
   if (req.method === 'GET' && url.pathname === '/ftb/quests') return json(res, 200, { ok: true, chapter: url.searchParams.has('chapter') ? Number(url.searchParams.get('chapter')) : null, quests: [{ id: 2, code: '0000000000000002', title: 'Test Quest', chapterId: 1, tasks: [{ id: 3, type: 'item', title: 'Logs', maxProgress: 4 }] }] });
   if (req.method === 'GET' && url.pathname === '/ftb/progress') return json(res, 200, { ok: true, player: url.searchParams.get('player') || 'Dev', quests: [{ id: 2, code: '0000000000000002', title: 'Test Quest', chapterId: 1, started: true, completed: false, completionCount: 0, relativeProgress: 50, tasks: [{ id: 3, code: '0000000000000003', title: 'Logs', progress: 2, maxProgress: 4 }] }] });
+  if (req.method === 'POST' && url.pathname === '/ftb/chapters') {
+    const b = JSON.parse(body || '{}');
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(b.filename || '')) return json(res, 400, { ok: false, error: 'filename must match [A-Za-z0-9_-]{1,64}' });
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    return res.end('{"ok":true,"filename":"' + b.filename + '","path":"chapters/' + b.filename + '.snbt","chapter":{"id":9000000000000000001,"code":"7CE66C50E2840001"},"quests":[{"id":2,"code":"0000000000000002","title":"Test Quest","tasks":[{"id":3,"type":"item"}]}],"reloaded":false}');
+  }
+  if (req.method === 'POST' && url.pathname === '/ftb/reload') {
+    const b = JSON.parse(body || '{}');
+    if (b.fail) return json(res, 500, { ok: false, error: 'ftbquests reload failed (result=0, success=false)' });
+    return json(res, 200, { ok: true, command: 'ftbquests reload', result: 1, chapters: 2, quests: 5 });
+  }
   return json(res, 404, { ok: false, error: 'not found' });
 });
 const modPort = await listen(modServer);
@@ -65,7 +76,7 @@ check('notification gets 202 with empty body', note.status === 202 && note.text 
 
 const listed = await rpc({ jsonrpc: '2.0', id: id(), method: 'tools/list' });
 const toolNames = (listed.json?.result?.tools || []).map((t) => t.name).sort().join(',');
-check('tools/list exposes get_state,get_events,say,title + 3 ftb read tools', toolNames === 'ftb_get_progress,ftb_list_chapters,ftb_list_quests,get_events,get_state,say,title', toolNames);
+check('tools/list exposes state/events/say/title + FTB read/write/reload tools', toolNames === 'ftb_get_progress,ftb_list_chapters,ftb_list_quests,ftb_reload,ftb_write_chapter,get_events,get_state,say,title', toolNames);
 check('every tool has an inputSchema', (listed.json?.result?.tools || []).every((t) => t.inputSchema?.type === 'object'));
 
 const call = (name, args) => rpc({ jsonrpc: '2.0', id: id(), method: 'tools/call', params: { name, arguments: args ?? {} } });
@@ -95,6 +106,17 @@ check('tools/call ftb_list_quests without chapter asks for all chapters', modCal
 
 const progressCall = await call('ftb_get_progress', { player: 'Dev' });
 check('tools/call ftb_get_progress forwards player', modCalls.some((c) => c.url === '/ftb/progress?player=Dev') && JSON.parse(progressCall.json.result.content[0].text).quests[0].relativeProgress === 50, progressCall.text);
+
+const writeCall = await call('ftb_write_chapter', { filename: 'ember', title: 'Ember', quests: [{ title: 'Light it', tasks: [{ type: 'item', item: 'minecraft:coal', count: 2 }] }] });
+const writeReq = modCalls.find((c) => c.method === 'POST' && c.url === '/ftb/chapters');
+check('tools/call ftb_write_chapter posts the chapter JSON to /ftb/chapters', writeCall.json.result.isError === false && JSON.parse(writeCall.json.result.content[0].text).ok === true && JSON.parse(writeReq.body).filename === 'ember' && JSON.parse(writeReq.body).quests[0].tasks[0].item === 'minecraft:coal', writeCall.text);
+check('tools/call ftb_write_chapter preserves 64-bit ids in the response', writeCall.json.result.content[0].text.includes('9000000000000000001'), writeCall.text);
+const writeBad = await call('ftb_write_chapter', { filename: 'bad name!' });
+check('ftb_write_chapter validation failure comes back as a tool error', writeBad.json.result.isError === true && /filename/.test(writeBad.json.result.content[0].text), writeBad.text);
+const reloadCall = await call('ftb_reload');
+check('tools/call ftb_reload posts to /ftb/reload', reloadCall.json.result.isError === false && JSON.parse(reloadCall.json.result.content[0].text).quests === 5 && modCalls.some((c) => c.method === 'POST' && c.url === '/ftb/reload'), reloadCall.text);
+const reloadBad = await call('ftb_reload', { fail: true });
+check('ftb_reload failure comes back as a tool error', reloadBad.json.result.isError === true && /reload failed/.test(reloadBad.json.result.content[0].text), reloadBad.text);
 
 const badSay = await call('say', {});
 check('tools/call say without message returns isError', badSay.json.result.isError === true && /non-empty/.test(badSay.json.result.content[0].text), badSay.text);
