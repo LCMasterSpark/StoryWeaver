@@ -11,14 +11,14 @@ MC mod (Forge 1.20.1 → 1.21.1 NeoForge)  ←HTTP 127.0.0.1+token→  bridge (N
 采集/执行/FTB/播报/设置                 MCP server + 事件唤醒器     storyweaver preset + MCP client
 ```
 
-- `mod/`：Forge/NeoForge 模组。采集事件与玩家进度；本地 HTTP API；经白名单工具读/改 FTB Quests、播报、聊天；播报/交流行为做进模组设置。
+- `mod/`：Forge/NeoForge 模组。采集事件与玩家进度；本地 HTTP API；经白名单工具读/改 FTB Quests、播报、聊天；播报/交流行为做进模组设置；游戏内自绘全屏配置页（默认 F9 快捷键，不挂 Mods 菜单；哥特中世纪 × Metro 风格）。
 - `core/`：纯 Java 内核（无 MC 依赖，便于 1.21.1 移植）。
 - `bridge/`：独立 Node 进程，MCP server + 唤醒 DSH 会话。
 - `dsh-plugin/storyweaver-dsh/`：**产品插件**（DSH bundle：`storyweaver` agent preset + MCP client）。
 - `dsh-plugin/mcbot-dsh/`：**脚手架测试插件**（mineflayer MCP，给我下场玩 MC、验收用；不并入产品插件）。
 - 只走 DSH，不做 API 模式。
 
-目标形态（块 5 草案，见 [PLAN.md](PLAN.md)）：`bridge/` 的 MCP 工具层与 waker 并入 `dsh-plugin/`（一个 DSH bundle：预设 + 工具 + 进程内唤醒器），删独立端口 25586 与手工启停；mod 的 loopback HTTP（127.0.0.1+token）是两边唯一的契约。最终只需安装 mod + 一个 DSH bundle。
+目标形态（块 5 规划，见 [PLAN.md](PLAN.md)）：`bridge/` 的 MCP 工具层与 waker 并入 `dsh-plugin/`（一个 DSH bundle：预设 + 工具 + 插件配置页 + 进程内唤醒器），删独立端口 25586 与手工启停；mod 的 loopback HTTP（127.0.0.1+token）是两边唯一的契约。最终只需安装 mod + 一个 DSH bundle。
 
 ## 文档
 
@@ -55,6 +55,6 @@ R14 已完成（AI FTB 主线实机）：`narration=true`、`language=zh_cn` 重
 
 R15 已完成（mcbot 收尾）：`scripts/start-storyweaver.sh` 一键起 MCP server + waker + driver（`stop-storyweaver.sh` 停），仓库版文件协议驱动脚本入库；`docments/MCBOT.md` 固化 LAN `/publish true survival`、bot 参数、23 工具、vendor 补丁、排查表、接管范围评估；停旧 job 后一键启动实测：bot 重连 (95,32,-16) → player_leave/player_join 唤醒 AI → `get-position` 走脚本队列返回真实数据（证据 `docments/evidence/R15-start-script.txt`）。
 
-下一步：**块 3（R11–R15）全部完成并已获用户 m06563 确认（块 3 goal 已 complete）**；五轮块 4（R16–R20）详案见 [PLAN.md](PLAN.md)（R16 快照回滚、R17 桥/唤醒器韧性+去重+排查文档、R18 FTB Teams 双人、R19 S5 遗留配置/聊天入口/频率、R20 S1–S7 阶段收尾），待用户确认后建 goal 开工。
+下一步：**块 4（R16–R20）已由用户 m06786 确认开工**，详案见 [PLAN.md](PLAN.md)（R16 mod 配置页（F9 快捷键全屏、哥特中世纪 × Metro）、R17 快照回滚、R18 桥/唤醒器韧性+去重+排查文档、R19 S5 遗留（`!` 聊天入口、播报频率、配置页扩展、`/storyweaver config reload`）、R20 S1–S7 阶段核对；FTB Teams 双人移块 5 R24）。
 
-中远期规划（草案，见 [PLAN.md](PLAN.md)）：块 5（R21–R25）把桥并入 DSH 插件并退休独立 `bridge/`；块 6（R26–R30）S7 迁移到 1.21.1 NeoForge（DSH 侧预期零改动）；块 7+ 第二阶段 AI ADD MODS（不排期）；以及 bot 工具层 / mcbot / 专用服务器等不占轮次的备选。
+中远期规划（见 [PLAN.md](PLAN.md)）：块 5（R21–R25）把桥并入 DSH 插件并退休独立 `bridge/`（R21 插件产品化+插件配置页（DSH 主流 settings）、R22 工具/waker 迁入、R23 退休 bridge+打包、R24 FTB Teams 双人、R25 全链路复验+块汇报）；块 6（R26–R30）S7 迁移到 1.21.1 NeoForge（DSH 侧预期零改动）；块 7+ 第二阶段 AI ADD MODS（不排期）；以及 bot 工具层 / mcbot / 专用服务器等不占轮次的备选。

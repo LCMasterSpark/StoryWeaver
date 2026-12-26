@@ -4,6 +4,15 @@
 
 ---
 
+## R16 — mod 配置页：快捷键全屏配置页（哥特中世纪 × Metro）（2026-12-26）
+
+**目标**：按用户 m06754/m06786，在 mod 内实现自绘全屏配置页：游戏内快捷键（默认 F9，可改键）打开，背景与控件为哥特中世纪 × Metro 风格；编辑播报开关/频道/语言/收集聊天并「保存并生效」，高级页签校验桥接 host/port/token；关于页显示状态。
+**不做**：不动 mod HTTP 契约；不把提示词编辑放进 mod 页（`story.preset` 归 DSH 插件侧单源，仅兼容留档）；不引第三方 GUI 库/新依赖；不做 Forge 内置配置界面；FTB Teams 双人（移块 5 R24）。
+
+**验收标准**：runClient 实机 F9 打开（截图）→ 切页签 → 改 narration / language / channels / collectChat 保存 → `/state` 立即回读 + TOML 落盘 → 非法端口/非回环 host/空 token 被拒（截图）→ Esc 关闭 → 按键绑定页可见 StoryWeaver 分类/F9 可改（截图）；`./gradlew test compileJava` 通过；证据 `docments/evidence/R16-*`、DEVLOG、commit `R16:`。
+
+**当前状态（WIP）**：工作区已有未跟踪草稿 `mod/src/main/java/com/storyweaver/client/ClientSetup.java`、`StoryWeaverConfigScreen.java`、`mod/src/main/resources/assets/storyweaver/lang/{zh_cn,en_us}.json`（暖暗色初始版，未接线到 StoryWeaverMod、未编译）；本轮要按本目标改造为哥特中世纪 × Metro 并接线、编译、实机验收。
+
 ## R15 — mcbot 收尾：一键启动脚本、LAN/排查文档、接管范围评估（2026-12-26）
 
 **目标**：把 R12–R14 的实机经验固化为可重复的一键启动脚本与文档（`docments/MCBOT.md`），评估 mcbot 对主线验收的接管范围；块 3 汇报（R11–R15 收尾）。
@@ -569,3 +578,6 @@
 - 2026-12-26 用户 m06563 确认块 3 完成并要求给出详细块 4 计划：块 3 goal（goal-2276c77e）resume→complete（rev9）；PLAN.md 块 4 草案细化为 R16–R20 详案（R16 快照回滚 + `POST /story/reload` + `bridge/snapshots.mjs` 三工具；R17 waker 纪元重置/分页/去重/会话重建 + TROUBLESHOOTING.md；R18 FTB Teams 双人；R19 Forge 配置界面 + `!` 聊天入口/player_message + 播报频率；R20 S1–S7 核对（并入 DEVLOG）），README 同步；待用户确认详案后 create_goal 块 4 开工。
 - 2026-12-26 用户 m06621 问 STAGE-REPORT.md 是否有必要（已有日记）→ 不做该文件：R20 的 S1–S7 核对表直接写进 DEVLOG R20 条目 + PLAN 进度表；PLAN 的 R20 细案与块 4 详案已据此修订；DEVLOG 保持单一记录与证据入口。
 - 2026-12-26 用户 m06689 指示现在就上传到 GitHub（不放进下一块，下一块之后再重新安排）→ 建**私有**仓库 https://github.com/LCMasterSpark/StoryWeaver（默认 private，可随时改公开；历史里有两处本机 loopback 桥 token（DEVLOG 早先条目与 evidence/R10-config-runC.toml），公开前建议清洗）；远端 origin 用 SSH（ssh.github.com:443）；main 已推送；插件区分（storyweaver-dsh 产品 / mcbot-dsh 脚手架）已写入 README 与 PLAN 块 5 草案。
+
+- 2026-12-26 用户 m06744/m06754/m06786：mod 配置页不采用 MC/Forge 自带界面，做 YSM/TaCZ 式游戏内快捷键全屏自绘页（默认 F9，可改键，不挂 Mods 菜单）；背景与控件风格 = 哥特中世纪 × Metro；`story.preset` 不在 mod 页编辑（人格/提示词归 DSH 插件侧单源，保留 TOML 兼容字段并标注 dead）；插件配置页跟 DSH 主流（schemastery + `./client` 设置页，块 5 做）。
+- 2026-12-26 用户 m06786：确认块 3 完成（goal-2276c77e rev9 complete）；批准块 4+块 5 计划并按 PLAN 开工块 4（R16–R20：R16 mod 配置页、R17 快照回滚、R18 waker 韧性+排查文档、R19 S5 遗留聊天入口/播报频率/配置页扩展/config reload、R20 S1–S7 核对）；FTB Teams 双人移块 5 R24；块 5（R21–R25：插件产品化+插件配置页、工具/waker 迁入、退休 bridge+打包、FTB Teams 双人、全链路复验+汇报）。
