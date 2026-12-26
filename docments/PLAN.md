@@ -76,7 +76,7 @@
 | R17 | S6 稳定性 II：桥 / 唤醒器韧性、去重、排查文档 | 游戏 / 桥 / DSH 任一段停启不丢事件与剧情；重复事件不二次唤醒；排查文档齐备 | mock 与实机验证：seq 纪元重置、>512 分页、quest 去重、会话丢失重建、失败不推进 lastSeq；停启桥/waker/游戏各一次续接正确；`docments/TROUBLESHOOTING.md` 入库；证据 + DEVLOG |
 | R18 | S6 联机验收：FTB Teams 双人 | 两个真实玩家客户端（Dev + Dev2）同 LAN 世界组队，任务进度归属正确，主线流程双人跑通 | 两人进世界、各自看到任务进度与组队共享；Dev 完成任务 → `quest_completed` 带队伍与 players → waker → AI 播报两人可见 + 新章两客户端可见；截图/JSON/DEVLOG 证据 |
 | R19 | S5 遗留清零：游戏内配置 / 聊天入口 / 播报频率 | 关闭块 2 遗留的 S5 设置项 | 游戏内配置界面可用且改动生效；`!` 玩家聊天入口（或 `/storyweaver ask`）→ `player_message` → waker → AI 回应；say/title 频率上限与 waker 最小唤醒间隔生效；language/channels 校验补齐；证据 + DEVLOG |
-| R20 | 阶段收尾检查 | 按 S1–S7 阶段结束线逐项核对并出阶段报告，决定 S7 | `docments/STAGE-REPORT.md`：S1–S7 每项有轮次/证据或明确缺口；块 4 汇报（完成/证据/偏差/遗留/S7 代价评估）；用户确认后 complete 块 4 goal；证据 + DEVLOG |
+| R20 | 阶段收尾检查 | 按 S1–S7 阶段结束线逐项核对并做块 4 汇总，决定 S7 | DEVLOG R20 条目含 S1–S7 核对表（每项有轮次/证据或明确缺口）；块 4 汇报（完成/证据/偏差/遗留/S7 代价评估）；用户确认后 complete 块 4 goal；证据入 `evidence/R20-*` + DEVLOG |
 
 **R16 细案（快照与回滚）**
 - 新增 `bridge/snapshots.mjs`，在 25586 MCP server 上加 3 个工具：`snapshot_create {name}`、`snapshot_list`、`snapshot_restore {snapshot, scopes?}`。快照落 `mod/run/.snapshots/<world>/<name>/`：`manifest.json` + `story/story.json` + `ftb/quests/`（`chapters/*.snbt` + `data.snbt`）+ `config/storyweaver-common.toml`；world 名取自 `GET /state` 的 `world`；`name` 白名单 `[A-Za-z0-9_-]{1,64}`，越界/不存在返回错误。
@@ -110,10 +110,11 @@
 - 测试：`bridge/test.mjs`（player_message 唤醒、频率节流、waker 合并间隔）、mod JUnit（频率/前缀解析）、实机（配置界面截图 + 改配置生效 / `!` 对话触发 AI 回应 + 节流拒绝）；证据 + DEVLOG。
 
 **R20 细案（阶段收尾检查）**
-- 新增 `docments/STAGE-REPORT.md`：S1–S7 逐项（内容 / 验收标准 / 证据文件或轮次 / 结论 通过或缺口 / 遗留）；列出未闭环项与风险（世界存档不做在线快照、keepInventory、重复事件噪声已去重、mcbot 自用不占 S、DSH 0.3 engines 范围、AI ADD MODS 未动工）。
+- 不新建独立阶段报告文件（DEVLOG 已是单一记录与证据入口）：S1–S7 核对表（里程碑 / 验收标准 / 对应轮次与证据 / 结论 通过或缺口 / 遗留）直接写进 DEVLOG 的 R20 条目，并同步 PLAN 进度表。
+- 未闭环项与风险列进该条目：世界存档不做在线快照（离线备份文档化）、keepInventory、重复事件噪声已去重、mcbot 自用不占 S、DSH 0.3 engines 范围、AI ADD MODS 未动工。
 - 补缺：核对中发现缺证据/小缺口在本轮补齐或如实列为遗留。
 - 块 4 汇报：完成 / 证据 / 偏差 / 遗留 / 块 5 建议；S7 迁移代价评估（Forge 1.20.1 → NeoForge 1.21.1：Gradle MDK → NeoGradle/ModDevGradle、mappings、FTB 四件套 1.21.1 版本与 DevRemap 重做、mineflayer/项目版本兼容、共享逻辑与 core 的影响面），待用户决定 S7 是否另起块。
-- 验收：`STAGE-REPORT.md` 入库；S1–S7 每项有对应轮次/证据或明确缺口；块 4 全部轮次验收 + 汇报，等用户确认后 complete 块 4 goal；证据 `evidence/R20-*` + DEVLOG + commit。
+- 验收：DEVLOG R20 条目含 S1–S7 逐项核对与证据或明确缺口；块 4 全部轮次验收 + 汇报，等用户确认后 complete 块 4 goal；证据 `evidence/R20-*` + DEVLOG + commit。
 
 **块 4 假设与边界**
 - 不引入新依赖（R19 仅用 Forge 自带配置界面/命令）；R18 若同机第二客户端不可行退化 bot 并记录；S7 迁移不在块 4 实施；快照不含区块/level.dat（离线整体备份文档化）；每轮仍一次只做本轮目标。
