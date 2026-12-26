@@ -1,0 +1,9 @@
+nohup: ignoring input
+[storyweaver-mcp] listening on http://127.0.0.1:25586/mcp (mod http://127.0.0.1:25585)
+[storyweaver-mcp] tool get_state ok
+[storyweaver-mcp] tool get_events ok
+[storyweaver-mcp] tool ftb_list_chapters ok
+[storyweaver-mcp] tool ftb_list_quests ok
+[storyweaver-mcp] tool ftb_get_progress ok
+[storyweaver-mcp] tool title ok
+[storyweaver-mcp] tool say ok

@@ -5,7 +5,7 @@
 //     session/prompt, reuse of the stored sessionId, no wake without new events)
 import http from 'node:http';
 import { startMcpServer } from './mcp-server.mjs';
-import { wakeOnce, buildPrompt } from './waker.mjs';
+import { wakeOnce, buildPrompt, WAKE_TYPES } from './waker.mjs';
 import { DshApi } from './dsh-api.mjs';
 
 let failed = 0;
@@ -22,6 +22,7 @@ const modCalls = [];
 const allEvents = [
   { seq: 1, timeMs: 1, type: 'player_join', data: { player: 'Dev' } },
   { seq: 2, timeMs: 2, type: 'chat', data: { player: 'Dev', message: 'hi' } },
+  { seq: 3, timeMs: 3, type: 'quest_completed', data: { player: 'Dev', questId: 2, code: '0000000000000002', title: 'First Fire', chapterId: 1 } },
 ];
 const modServer = http.createServer(async (req, res) => {
   const body = await readBody(req);
@@ -32,7 +33,7 @@ const modServer = http.createServer(async (req, res) => {
   if (req.method === 'GET' && url.pathname === '/events') {
     const since = Number(url.searchParams.get('since') || 0);
     const limit = Number(url.searchParams.get('limit') || 100);
-    return json(res, 200, { events: allEvents.filter((e) => e.seq > since).slice(0, limit), latestSeq: 2 });
+    return json(res, 200, { events: allEvents.filter((e) => e.seq > since).slice(0, limit), latestSeq: 3 });
   }
   if (req.method === 'POST' && url.pathname === '/tool/say') return json(res, 200, { ok: true, delivered: 1 });
   if (req.method === 'POST' && url.pathname === '/tool/title') return json(res, 200, { ok: true, delivered: 1 });
@@ -84,7 +85,7 @@ const stateCall = await call('get_state');
 check('tools/call get_state hits mod /state with bearer token', JSON.parse(stateCall.json.result.content[0].text).world === 'TestWorld' && modCalls.some((c) => c.method === 'GET' && c.url === '/state' && c.auth === 'Bearer testtoken'), stateCall.text);
 
 const evCall = await call('get_events', { since: 1, limit: 5 });
-check('tools/call get_events forwards since/limit', modCalls.some((c) => c.url.startsWith('/events?since=1&limit=5')) && JSON.parse(evCall.json.result.content[0].text).events.length === 1, evCall.text);
+check('tools/call get_events forwards since/limit', modCalls.some((c) => c.url.startsWith('/events?since=1&limit=5')) && JSON.parse(evCall.json.result.content[0].text).events.length === 2 && JSON.parse(evCall.json.result.content[0].text).events[1].type === 'quest_completed', evCall.text);
 
 const sayCall = await call('say', { message: 'hello players' });
 const sayMod = modCalls.filter((c) => c.url === '/tool/say').pop();
@@ -150,7 +151,7 @@ const dsh = new DshApi('http://127.0.0.1:' + dshPort, { secret: Buffer.from('012
 
 const state = { lastSeq: 0, sessionId: null };
 const r1 = await wakeOnce({ state, modUrl, token: 'testtoken', wakeTypes: ['player_join'], dsh, cwd: 'D:/cwd', preset: 'storyweaver' });
-check('waker wakes on player_join and advances lastSeq past all events', r1.woke === true && state.lastSeq === 2 && state.sessionId === 'sess-test', JSON.stringify({ r1, state }));
+check('waker wakes on player_join and advances lastSeq past all events', r1.woke === true && state.lastSeq === 3 && state.sessionId === 'sess-test', JSON.stringify({ r1, state }));
 const createCall = dshCalls.find((c) => c.url === '/api/session/create');
 check('waker created DSH session with preset + cwd', createCall?.body?.payload?.args?.request?.agentPreset === 'storyweaver' && createCall?.body?.payload?.args?.request?.cwd === 'D:/cwd', JSON.stringify(createCall?.body));
 const promptCall = dshCalls.find((c) => c.url === '/api/session/prompt');
@@ -173,6 +174,13 @@ const state2 = { lastSeq: 0, sessionId: 'existing-session' };
 const r3 = await wakeOnce({ state: state2, modUrl, token: 'testtoken', wakeTypes: ['player_join'], dsh, cwd: 'D:/cwd', preset: 'storyweaver' });
 const promptsNow = dshCalls.filter((c) => c.url === '/api/session/prompt');
 check('existing sessionId is reused (no second session/create)', r3.woke === true && promptsNow.length === 2 && promptsNow[1].body.payload.args.request.sessionId === 'existing-session', JSON.stringify(r3));
+
+check('default wake types include quest_completed', WAKE_TYPES.includes('quest_completed'), WAKE_TYPES.join(','));
+const state4 = { lastSeq: 0, sessionId: 'quest-session' };
+const r4 = await wakeOnce({ state: state4, modUrl, token: 'testtoken', wakeTypes: ['quest_completed'], dsh, cwd: 'D:/cwd', preset: 'storyweaver' });
+const promptsAfter = dshCalls.filter((c) => c.url === '/api/session/prompt');
+const questPrompt = promptsAfter[promptsAfter.length - 1]?.body?.payload?.args?.request?.content?.[0]?.text || '';
+check('waker wakes on quest_completed with the completed quest in the prompt', r4.woke === true && r4.events.length === 1 && r4.events[0].type === 'quest_completed' && /quest_completed/.test(questPrompt) && /First Fire/.test(questPrompt) && r4.sessionId === 'quest-session', JSON.stringify(r4));
 
 await new Promise((r) => mcp.server.close(r));
 await new Promise((r) => modServer.close(r));

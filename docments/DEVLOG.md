@@ -4,6 +4,41 @@
 
 ---
 
+## R8 — FTB 任务完成事件回传：quest_completed → 事件流 → waker（2026-12-26）
+
+**目标**：订阅 FTB Quests 的对象完成事件（`ObjectCompletedEvent.QuestEvent`，经 Architectury `Event` 注册，反射接入、不依赖编译期 classpath），把任务完成写入 `EventStore`（事件类型 `quest_completed`）；`bridge/waker.mjs` 默认唤醒类型加入 `quest_completed`。验收：在游戏内完成一个任务 → `/events` 出现 `quest_completed` → waker 唤醒 DSH 会话并由会话播报；DEVLOG R8 + commit `R8:`。
+**不做**：`story.json` / 预设提示词正式版（R9）；闭环验收与播报设置（R10）；块 3（mcbot 等）、AI ADD MODS。
+
+**改动**
+- `mod/src/main/java/com/storyweaver/ftb/FtbQuests.java`：新增 `hookCompletionEvents(EventStore)`：动态代理 `dev.architectury.event.EventActor` 作为 `ObjectCompletedEvent.QUEST` 监听（`EventResult.pass()` 返回），经导出的 `dev.architectury.event.Event.getMethod("register", Object.class)` 注册（避免从包私有的 `EventFactory$EventImpl` 取方法触发模块访问拒绝）；`act` 时写 `quest_completed` 数据：`questId`、`code`、`title`、`chapterId`、`teamId`、`teamName`、`players`（在线成员）、`timeMs`；幂等，FTB/Architectury 缺失返回 false。
+- `mod/src/main/java/com/storyweaver/StoryWeaverMod.java`：`onServerStarted`（起桥前）调用 `FtbQuests.hookCompletionEvents(EVENTS)`，成功日志 `StoryWeaver hooked FTB Quests quest_completed events`，否则 `FTB Quests completion events not available (FTB Quests not installed?)`。
+- `bridge/waker.mjs`：默认 `WAKE_TYPES` 加 `quest_completed`。
+- `bridge/test.mjs`：stub `/events` 加 `quest_completed`（seq3）；断言更新（get_events / lastSeq）；新增 2 项（默认唤醒类型含 quest_completed；waker 以 quest_completed 唤醒并在 prompt 里带入完成的任务）。
+
+**验收证据**
+- `node bridge/test.mjs` → `all bridge checks passed`（34 PASS，exit 0）。
+- `./gradlew test compileJava --console=plain --no-configuration-cache`（`build25.log`）→ `BUILD SUCCESSFUL in 13s`，8 个 JUnit PASSED。
+- `runClient`（`runclient13.log`，`BUILD SUCCESSFUL in 8m 50s`）进 New World（12:44:06）：`Loaded 1 chapter groups, 3 chapters, 6 quests`、`StoryWeaver hooked FTB Quests quest_completed events`、桥监听 25585、`Dev joined the game`。
+- 游戏内真实完成：`/give @s minecraft:oak_log 4` → 解锁木板/炭配方（advancement ×3）+ 完成 Awakening 的 First Fire（item 任务）→ `/events?since=2` 出现 seq 6 `quest_completed`：`{"questId":2,"code":"0000000000000002","title":"First Fire","chapterId":1940414554505888877,"teamId":"380df991-...","teamName":"Dev#380df991","players":["Dev"],"timeMs":...}`；`/ftb/progress?player=Dev` First Fire `completed=true, relativeProgress=100`。留档 `docments/evidence/R8-events.json`。
+- waker（`STORYWEAVER_DSH_URL=http://127.0.0.1:63013`，poll 3s，状态清空重跑）：`woke session session-5bc7f6ed-1d29-4f2b-8482-48eee1ee5052 for player_join (lastSeq=2)`；再 `woke session ... for advancement, advancement, advancement, quest_completed (lastSeq=6)`。日志 `docments/evidence/R8-waker.log`。
+- DSH 会话（`docments/evidence/R8-dsh-session.log`）：第二轮唤醒后依次调用 `mcp__storyweaver__get_state`、`get_events{since:2}`、`ftb_list_chapters`、`ftb_list_quests`、`ftb_get_progress{player:"Dev"}`、`title{"title":"FIRST FIRE","subtitle":"火已认你，夜才刚刚开始"}`、`say{...}` 全部 `isError=false`；MCP 日志 `tool ... ok`（`R8-mcp.log`）。
+- 游戏日志（`R8-game-log-raw.txt`）12:49:48：`[System] [CHAT] 第一把火应了，Dev。...`（说书人播报，由 say 工具送达）；世界截图 `R8-world.png`。
+
+**失败与回退**
+- 首次 hook 用 `questEvent.getClass().getMethods()` 找 `register` → `IllegalAccessException: class com.storyweaver.ftb.FtbQuests (in module storyweaver) cannot access a member of class dev.architectury.event.EventFactory$EventImpl (in module architectury)`（runclient12.log）→ 改为从导出接口 `dev.architectury.event.Event` 取 `register(Object)` 再 invoke，runclient13 注册成功。
+- 首次唤醒时 DSH 的 MCP 客户端仍是旧断连状态（会话工具列表没有 `mcp__storyweaver__*`，`list_mcp_resources` 返回 `mcp-client(storyweaver): server is disconnected`）→ 对插件 `include:storyweaver-mcp` 做一次 disable→enable 重连（启动 MCP server 25586 后），第二轮唤醒工具可用。该失败保留在 `R8-dsh-session.log` 开头。
+- `/ftbquests change_progress @s complete <code>` 只把进度标成完成，**不触发** `ObjectCompletedEvent`（`/events` 无 `quest_completed`）→ 用真实任务进度（give 4 个 oak_log 完成 ItemTask）触发，事件成功入流。
+
+**偏差与遗留**
+- 本次唤醒还带入 3 条 give 物品解锁配方产生的 `advancement` 事件（与 quest_completed 同一批唤醒，属正常行为）。
+- `player_leave` 仍未在游戏内实测；`quest_completed` 只覆盖 QUEST 事件（CHAPTER/FILE/TASK 未订阅，后续需要可加）。
+- 唤醒依赖 DSH 的 MCP 客户端在服务端在线时已连接：waker 启动前需保证 MCP server 已起；server 后起时要重连（当前手动 disable→enable），后续可配 reconnect 或让 waker 检查工具可用性。
+
+**下一轮候选**：R9 — `story.json` + 预设提示词正式版。
+
+---
+
+
 ## R7 — FTB 写任务：ftb_write_chapter / ftb_reload + 写路径白名单（2026-12-26）
 
 **目标**：只走「生成 `.snbt` + `/ftbquests reload`」写路径（不热改运行中的 FTB 对象），mod 本地 HTTP 桥 + MCP 新增写任务工具（`ftb_write_chapter` / `ftb_reload`），写路径白名单（仅 `config/ftbquests/quests` 下、拒绝 `..` 等越界）。
@@ -278,3 +313,7 @@
 - 2026-12-26 R7：写路径只接受 `[A-Za-z0-9_-]{1,64}` 的 filename，并解析到 `chapters` 目录后校验 parent；已有文件需 `overwrite=true`。
 - 2026-12-26 R7：测试脚本 `D:/JAVA项目/tools/tw/r7_http.py`（urllib 带 token）、`r7_mcp.py`（MCP JSON-RPC）留作后续轮次真机验收工具（不入库）；证据文件 R7-* 入库。
 - 2026-12-26（R7 后）：goal 粒度改为一个五轮块（如块 2 R6–R10），不再一轮一个 goal。R7 的单轮 goal 已 complete；新建块 2 剩余轮次（R8–R10）的块级 goal，块内每轮照常 commit `R#:`，块末验收通过并汇报后才 complete。
+- 2026-12-26 R8：FTB 完成事件走 Architectury 事件总线（`ObjectCompletedEvent.QUEST`）经反射注册（Proxy EventActor，register 从导出接口 `Event` 取方法），不引入编译期依赖；缺失时静默降级。
+- 2026-12-26 R8：`quest_completed` 事件数据字段 = questId/code/title/chapterId/teamId/teamName/players/timeMs；`waker` 默认唤醒类型包含 quest_completed。
+- 2026-12-26 R8：FTB 的 `/ftbquests change_progress complete` 命令不触发完成事件（只写进度），验收必须走真实任务进度（give 物品等）触发；`change_progress` 仍可用于状态回读测试。
+- 2026-12-26 R8：DSH MCP 客户端在 server 不在线时启动会进入断连（工具不注册），server 起来后需对 `include:storyweaver-mcp` disable→enable 重连，会话中工具才会出现在 function list。

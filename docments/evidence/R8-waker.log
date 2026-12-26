@@ -1,0 +1,4 @@
+nohup: ignoring input
+[storyweaver-waker] watching http://127.0.0.1:25585 -> DSH http://127.0.0.1:63013 preset=storyweaver types=player_join,player_leave,player_death,advancement,quest_completed every 3000ms
+[storyweaver-waker] woke session session-5bc7f6ed-1d29-4f2b-8482-48eee1ee5052 for player_join (lastSeq=2)
+[storyweaver-waker] woke session session-5bc7f6ed-1d29-4f2b-8482-48eee1ee5052 for advancement, advancement, advancement, quest_completed (lastSeq=6)

@@ -3,14 +3,18 @@ package com.storyweaver.ftb;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.storyweaver.core.EventStore;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -20,7 +24,9 @@ import java.util.ArrayList;
 import java.lang.reflect.Method;
 import java.util.Collection;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -222,6 +228,120 @@ public final class FtbQuests {
         return o;
     }
 
+    // ---- FTB Quests completion events (Architectury event bus, hooked via reflection) ----
+
+    /**
+     * Subscribes to FTB Quests' Architectury completion event (ObjectCompletedEvent.QUEST) and appends
+     * quest_completed to the shared EventStore. Returns false when FTB Quests / Architectury is absent;
+     * idempotent across server restarts.
+     */
+    public static boolean hookCompletionEvents(EventStore events) {
+        if (completionHookInstalled) {
+            return true;
+        }
+        try {
+            Class<?> actorClass = Class.forName("dev.architectury.event.EventActor");
+            Class<?> completedClass = Class.forName("dev.ftb.mods.ftbquests.events.ObjectCompletedEvent");
+            Class<?> resultClass = Class.forName("dev.architectury.event.EventResult");
+            Method pass = resultClass.getMethod("pass");
+            Object questEvent = completedClass.getField("QUEST").get(null);
+            Object actor = Proxy.newProxyInstance(actorClass.getClassLoader(), new Class<?>[] {actorClass}, (proxy, method, args) -> {
+                if (!"act".equals(method.getName())) {
+                    return defaultValue(method.getReturnType());
+                }
+                try {
+                    events.add("quest_completed", questCompletedData(args[0]));
+                } catch (Throwable t) {
+                    LOGGER.warn("StoryWeaver could not record quest_completed: {}", t.toString());
+                }
+                return pass.invoke(null);
+            });
+            // Look the method up on the exported interface, not the package-private EventFactory$EventImpl:
+            // invoking a Method obtained from the implementation class trips module access checks.
+            Class<?> eventClass = Class.forName("dev.architectury.event.Event");
+            Method register = eventClass.getMethod("register", Object.class);
+            register.invoke(questEvent, actor);
+            completionHook = actor;
+            completionHookInstalled = true;
+            return true;
+        } catch (ClassNotFoundException e) {
+            return false;
+        } catch (Throwable t) {
+            LOGGER.warn("StoryWeaver could not hook FTB Quests completion events: {}", t.toString());
+            return false;
+        }
+    }
+
+    private static Object defaultValue(Class<?> type) {
+        if (type == boolean.class) {
+            return false;
+        }
+        if (type == int.class) {
+            return 0;
+        }
+        if (type == long.class) {
+            return 0L;
+        }
+        if (type == double.class) {
+            return 0.0d;
+        }
+        if (type == float.class) {
+            return 0.0f;
+        }
+        if (type == short.class) {
+            return (short) 0;
+        }
+        if (type == byte.class) {
+            return (byte) 0;
+        }
+        if (type == char.class) {
+            return '\0';
+        }
+        return null;
+    }
+
+    private static Map<String, Object> questCompletedData(Object event) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        Object quest = invoke(event, "getQuest");
+        data.put("questId", id(quest));
+        data.put("code", String.valueOf(invoke(quest, "getCodeString")));
+        data.put("title", title(quest));
+        Object chapter = safeInvoke(quest, "getQuestChapter");
+        if (chapter != null) {
+            data.put("chapterId", id(chapter));
+        }
+        Object teamData = safeInvoke(event, "getData");
+        if (teamData != null) {
+            Object teamId = safeInvoke(teamData, "getTeamId");
+            if (teamId != null) {
+                data.put("teamId", String.valueOf(teamId));
+            }
+            Object teamName = safeInvoke(teamData, "getName");
+            if (teamName != null) {
+                data.put("teamName", String.valueOf(teamName));
+            }
+        }
+        Object members = safeInvoke(event, "getOnlineMembers");
+        if (members instanceof Collection<?> c) {
+            List<String> names = new ArrayList<>();
+            for (Object p : c) {
+                Object name = safeInvoke(p, "getName");
+                Object str = name instanceof Component comp ? comp.getString() : (name instanceof String s ? s : null);
+                if (str == null) {
+                    Object profile = safeInvoke(p, "getGameProfile");
+                    str = safeInvoke(profile, "getName");
+                }
+                if (str != null) {
+                    names.add(String.valueOf(str));
+                }
+            }
+            data.put("players", names);
+        }
+        Object time = safeInvoke(event, "getTime");
+        data.put("timeMs", time instanceof Date d ? d.getTime() : System.currentTimeMillis());
+        return data;
+    }
+
     // ---- reflection plumbing ----
 
     private static Object file() {
@@ -355,6 +475,9 @@ public final class FtbQuests {
     private static final java.util.regex.Pattern CHAPTER_FILENAME = java.util.regex.Pattern.compile("[A-Za-z0-9_-]{1,64}");
     private static final java.util.regex.Pattern ITEM_ID = java.util.regex.Pattern.compile("[a-z0-9_.-]+:[a-z0-9_./-]+");
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final Logger LOGGER = LogManager.getLogger("storyweaver-ftb");
+    private static boolean completionHookInstalled;
+    private static Object completionHook;
 
     public static JsonObject writeChapter(JsonObject req) {
         Object file = file();

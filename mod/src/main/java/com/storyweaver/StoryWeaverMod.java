@@ -2,6 +2,7 @@ package com.storyweaver;
 
 import com.storyweaver.bridge.BridgeServer;
 import com.storyweaver.core.EventStore;
+import com.storyweaver.ftb.FtbQuests;
 import com.storyweaver.game.GameEvents;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.RegisterCommandsEvent;
@@ -38,6 +39,11 @@ public class StoryWeaverMod {
     }
 
     private void onServerStarted(ServerStartedEvent event) {
+        if (FtbQuests.hookCompletionEvents(EVENTS)) {
+            LOGGER.info("StoryWeaver hooked FTB Quests quest_completed events");
+        } else {
+            LOGGER.info("StoryWeaver: FTB Quests completion events not available (FTB Quests not installed?)");
+        }
         try {
             String host = StoryWeaverConfig.BRIDGE_HOST.get();
             int port = StoryWeaverConfig.BRIDGE_PORT.get();

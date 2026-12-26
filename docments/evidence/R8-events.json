@@ -1,0 +1,52 @@
+{
+  "events": [
+    {
+      "seq": 3,
+      "timeMs": 1798260550258,
+      "type": "advancement",
+      "data": {
+        "player": "Dev",
+        "title": "recipes/building_blocks/oak_wood",
+        "advancement": "minecraft:recipes/building_blocks/oak_wood"
+      }
+    },
+    {
+      "seq": 4,
+      "timeMs": 1798260550258,
+      "type": "advancement",
+      "data": {
+        "player": "Dev",
+        "title": "recipes/misc/charcoal",
+        "advancement": "minecraft:recipes/misc/charcoal"
+      }
+    },
+    {
+      "seq": 5,
+      "timeMs": 1798260550258,
+      "type": "advancement",
+      "data": {
+        "player": "Dev",
+        "title": "recipes/building_blocks/oak_planks",
+        "advancement": "minecraft:recipes/building_blocks/oak_planks"
+      }
+    },
+    {
+      "seq": 6,
+      "timeMs": 1798260551302,
+      "type": "quest_completed",
+      "data": {
+        "timeMs": 1798260551298,
+        "players": [
+          "Dev"
+        ],
+        "code": "0000000000000002",
+        "questId": 2,
+        "teamName": "Dev#380df991",
+        "teamId": "380df991-f603-344c-a090-369bad2a924a",
+        "chapterId": 1940414554505888877,
+        "title": "First Fire"
+      }
+    }
+  ],
+  "latestSeq": 6
+}

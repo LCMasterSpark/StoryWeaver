@@ -15,7 +15,7 @@ const DSH_URL = process.env.STORYWEAVER_DSH_URL || 'http://127.0.0.1:56532';
 const CWD = process.env.STORYWEAVER_CWD || REPO;
 const PRESET = process.env.STORYWEAVER_DSH_PRESET || 'storyweaver';
 const POLL_MS = Number(process.env.STORYWEAVER_POLL_MS || 5000);
-export const WAKE_TYPES = (process.env.STORYWEAVER_WAKE_TYPES || 'player_join,player_leave,player_death,advancement')
+export const WAKE_TYPES = (process.env.STORYWEAVER_WAKE_TYPES || 'player_join,player_leave,player_death,advancement,quest_completed')
   .split(',').map((s) => s.trim()).filter(Boolean);
 const STATE_FILE = process.env.STORYWEAVER_WAKER_STATE || path.join(HERE, '.waker-state.json');
 
