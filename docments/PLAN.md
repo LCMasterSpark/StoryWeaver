@@ -60,7 +60,7 @@
 |---|---|---|
 | R11 | **安装 mcbot 插件**：拉取 `yuniko-software/minecraft-mcp-server`（Mineflayer + stdio MCP）并封装为 DSH bundle `dsh-plugin/mcbot-dsh`（`@deepseek-ai/dsh-mcp-client` stdio transport，node 用 DSH runtime 依赖），安装进 DSH | `plugin_manager install_bundle` 应用成功且 enabled；DSH 会话能看到 `mcp__mcbot__*` 工具 |
 | R12 | **mcbot 功能测试**：runClient 世界「Open to LAN」，bot 加入；实测 `get-position` / `find-blocks` / `list-inventory` / `read-chat` / `send-chat` 等核心工具 | bot 真实进入 Forge 1.20.1 LAN 世界；读取类工具返回真实数据、`send-chat` 在玩家聊天栏可见；若 1.20.1 协议/Forge 不兼容（README 测试版本为 1.21.11）则记录错误并改试 AhmadTariq1337 或 Kagurazaka135 的分支，结论写 DEVLOG |
-| R13 | **用 mcbot 试玩 MC**：让 bot 在世界里实际活动一段时间（移动 / 采集 / 合成 / 聊天 / 吃东西等），观察它能做什么、卡在哪、对事件流的影响 | 试玩记录（动作清单、日志、截图）；观察 bot 动作真实触发的 `chat` / `advancement` / `player_death` 等事件进入 `/events`；结论写 DEVLOG |
+| R13 | **用 mcbot 试玩 MC（玩到进入下界）**：让 bot/我单纯玩这个存档，从现有世界一路玩到点燃并进入下界（采集、工具、挖矿、传送门材料、下界传送门）；顺便观察它卡在哪、对事件流的影响 | 真的进入下界并有记录（进度/位置/截图/日志）；试玩观察（能做什么/卡在哪、bot 动作触发的 `chat`/`advancement`/`player_death` 入 `/events`）；结论写 DEVLOG |
 | R14 | **mcbot 驱动真实事件验收**：用 bot 动作（聊天、采集、死亡、进度、任务完成）代替手工 `posttype` 触发 `/events` 与 waker，跑一次会话唤醒与播报 | 事件流出现真实 `chat` / `advancement` / `player_death` / `quest_completed`；waker 唤醒会话并播报；不再依赖手工桌面输入；证据入 DEVLOG |
 | R15 | **mcbot 收尾与评估**：一键启动脚本 / bot 参数与 LAN 端口说明 / 排查记录；评估它对主线验收的接管范围；块 3 汇报 | 启动与排查文档齐备；块汇报并等用户确认块 4 |
 
