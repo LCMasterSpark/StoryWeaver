@@ -52,5 +52,4 @@ R14 已完成（AI FTB 主线实机）：`narration=true`、`language=zh_cn` 重
 
 R15 已完成（mcbot 收尾）：`scripts/start-storyweaver.sh` 一键起 MCP server + waker + driver（`stop-storyweaver.sh` 停），仓库版文件协议驱动脚本入库；`docments/MCBOT.md` 固化 LAN `/publish true survival`、bot 参数、23 工具、vendor 补丁、排查表、接管范围评估；停旧 job 后一键启动实测：bot 重连 (95,32,-16) → player_leave/player_join 唤醒 AI → `get-position` 走脚本队列返回真实数据（证据 `docments/evidence/R15-start-script.txt`）。
 
-下一步：**块 3（R11–R15）全部完成，等待用户确认五轮块 4（R16–R20）**；块 4 草案见 [PLAN.md](PLAN.md)（快照回滚、桥/唤醒器韧性、FTB Teams 双人、S5 遗留、S1–S7 收尾）。
-
+下一步：**块 3（R11–R15）全部完成并已获用户 m06563 确认（块 3 goal 已 complete）**；五轮块 4（R16–R20）详案见 [PLAN.md](PLAN.md)（R16 快照回滚、R17 桥/唤醒器韧性+去重+排查文档、R18 FTB Teams 双人、R19 S5 遗留配置/聊天入口/频率、R20 S1–S7 阶段收尾），待用户确认后建 goal 开工。

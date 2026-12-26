@@ -50,7 +50,7 @@
 | R9 | 剧情书起步：`story.json`（世界观/章节/摘要）+ `story_*` 工具；预设提示词正式版（世界观发展、派任务、写剧情、工具纪律、播报规范） | story.json 落盘可读；连续两段事件推进连贯 |
 | R10 | 闭环验收与播报设置最小集：真实流程「事件 → 剧情 → 新任务 → 完成 → 新剧情」；narration/语言/频道设置 | 游戏内完整走一圈；证据入 DEVLOG + commit |
 
-**进度（截至 2026-12-26）**：R1 ✅ R2 ✅ R3 ✅ R4 ✅ R5 ✅ R6 ✅ R7 ✅ R8 ✅ R9 ✅ **R10 ✅**（闭环「事件→剧情→新任务→完成→新剧情」真机走通；narration/language/channels 三组设置验证：Run A 默认全开、Run B 只留 chat+en_us、Run C narration=false 拒播；`ftb_list_quests` 增加 `code` 修 64 位 id 精度）；**块 2 全部轮次完成并已汇报；块 3（mcbot 接入与试玩，R11–R15）已由用户 m05047 开工**：R11 ✅（mcbot bundle 装入 DSH，`include:mcbot` active，DSH 会话看到并调用 `mcp__mcbot__*`）；**R12 ✅**（bot 真实进 Forge 1.20.1 LAN 世界（`/publish true survival` 端口 51076），`get-position`/`find-blocks`/`list-inventory`/`read-chat` 返回真实数据、`send-chat` 在玩家聊天栏可见，mineflayer 4.39.1 兼容无需换分支），**R13 ✅**（用户 m06058/m06097 调整验收：不追求抵达下界，把现阶段能测的都测了；mcbot vendor 修 craft-raw/furnace smelt-all/use-block/equip 精确匹配；bot 真实玩到钻石镐+钻石×3+铁桶×2+打火石+水桶×2，事件 329 条：advancement 279、quest_completed 9、chat 13、player_join 11、player_leave 9、player_death 7）；**R14 ✅**（narration=true、language=zh_cn 重启 runClient19，`/publish true survival` 端口 54720，启动 mcp-server + waker；bot 真实事件 seq1–13 驱动同一 storyweaver 会话：player_join/quest_completed/advancement(Hot Stuff)/player_death(lava)/player_leave/chat；AI 写章「第二夜」+ ftb_reload（6 章 16 任务）+ 中文 say/title/story 更新；证据 `docments/evidence/R14-*`）；**R15 ✅**（`scripts/start-storyweaver.sh` 一键起 mcp-server+waker+driver、`stop-storyweaver.sh`、仓库版 `mcbot-driver.mjs`/`mcbot-call.py`、`docments/MCBOT.md`（LAN 端口/工具/排查/接管范围），实测重启后 bot 重连并触发 waker 唤醒，证据 `docments/evidence/R15-start-script.txt`）；**块 3（R11–R15）全部完成，已汇报，等待用户确认块 4**。
+**进度（截至 2026-12-26）**：R1 ✅ R2 ✅ R3 ✅ R4 ✅ R5 ✅ R6 ✅ R7 ✅ R8 ✅ R9 ✅ **R10 ✅**（闭环「事件→剧情→新任务→完成→新剧情」真机走通；narration/language/channels 三组设置验证：Run A 默认全开、Run B 只留 chat+en_us、Run C narration=false 拒播；`ftb_list_quests` 增加 `code` 修 64 位 id 精度）；**块 2 全部轮次完成并已汇报；块 3（mcbot 接入与试玩，R11–R15）已由用户 m05047 开工**：R11 ✅（mcbot bundle 装入 DSH，`include:mcbot` active，DSH 会话看到并调用 `mcp__mcbot__*`）；**R12 ✅**（bot 真实进 Forge 1.20.1 LAN 世界（`/publish true survival` 端口 51076），`get-position`/`find-blocks`/`list-inventory`/`read-chat` 返回真实数据、`send-chat` 在玩家聊天栏可见，mineflayer 4.39.1 兼容无需换分支），**R13 ✅**（用户 m06058/m06097 调整验收：不追求抵达下界，把现阶段能测的都测了；mcbot vendor 修 craft-raw/furnace smelt-all/use-block/equip 精确匹配；bot 真实玩到钻石镐+钻石×3+铁桶×2+打火石+水桶×2，事件 329 条：advancement 279、quest_completed 9、chat 13、player_join 11、player_leave 9、player_death 7）；**R14 ✅**（narration=true、language=zh_cn 重启 runClient19，`/publish true survival` 端口 54720，启动 mcp-server + waker；bot 真实事件 seq1–13 驱动同一 storyweaver 会话：player_join/quest_completed/advancement(Hot Stuff)/player_death(lava)/player_leave/chat；AI 写章「第二夜」+ ftb_reload（6 章 16 任务）+ 中文 say/title/story 更新；证据 `docments/evidence/R14-*`）；**R15 ✅**（`scripts/start-storyweaver.sh` 一键起 mcp-server+waker+driver、`stop-storyweaver.sh`、仓库版 `mcbot-driver.mjs`/`mcbot-call.py`、`docments/MCBOT.md`（LAN 端口/工具/排查/接管范围），实测重启后 bot 重连并触发 waker 唤醒，证据 `docments/evidence/R15-start-script.txt`）；**块 3（R11–R15）全部完成并已汇报；用户 m06563 确认完成，块 3 goal 已标 complete（goal-2276c77e rev9）；块 4 详案见下，待确认后建 goal 开工**。
 
 块 2 结束汇报：完成 / 证据 / 偏差 / 遗留 / 下一块建议。**块 2 状态（2026-12-26）**：R6–R10 全部完成并已汇报；块 3 已由用户 m05047 确认开工（goal goal-0b0b9d7e-f01d-4130-a4b0-ba918b1dc208），R11 完成。
 
@@ -66,14 +66,55 @@
 
 块 3 说明：`mcbot` 是自用验收/试玩工具，不占 S1–S7 里程碑。 R13 验收经用户 m06058/m06097 调整：不追求抵达下界，把现阶段能测的都测了；R14 起以 AI FTB 主线测试（开启 narration/language 重启 + mcp-server/waker + bot 真实事件驱动）。
 
-### 五轮块 4（R16–R20）：「主线推进 — 稳定性、联机与阶段收尾」（草案；原块 3 其余轮次顺延，待块 3 结束后按汇报修订）
+### 五轮块 4（R16–R20）：「主线推进 — 稳定性、联机与阶段收尾」（详案 2026-12-26，用户 m06563 确认块 3 完成后给出；待用户确认后建 goal）
 
-| 轮次 | 目标 | 验收标准 |
-|---|---|---|
-| R16 | S6 稳定性 I：配置 / 存档 / 任务书快照与回滚 | 快照 → 破坏 → 回滚验证通过；证据入 DEVLOG |
-| R17 | S6 稳定性 II：桥 / 唤醒器异常处理与重连、日志与排查文档（含 `player_leave` 实测等） | 桥停启 / 游戏重连不丢事件与剧情；故障场景有排查文档 |
-| R18 | S6 联机验收：FTB Teams 双人（房主+好友或第二客户端/bot 模拟）与任务进度归属 | 双人进入世界并各自看到任务进度；一次主线流程跑通；证据入 DEVLOG |
-| R19 | S5 遗留清零：补块 2 遗留的剧情 / 设置项（游戏内配置与聊天入口、播报频率 / 语言 / 频道细化等） | 块 2 遗留清单逐项关闭；证据入 DEVLOG |
-| R20 | 阶段收尾检查：按 S1–S7 清单逐项核对阶段结束线 | S1–S7 逐项有验收证据；决定是否进入 S7（1.21.1 NeoForge 适配）或另起块 |
+块方向：闭合 S6 稳定性（快照回滚、桥/唤醒器韧性、FTB Teams 双人联机）与 S5 遗留（游戏内配置界面/玩家聊天入口/播报频率等），最后按 S1–S7 阶段结束线逐项核对并决定是否进入 S7（1.21.1 NeoForge 适配）。每轮纪律不变：先读 GOAL.md，轮首写 DEVLOG（目标/不做/验收），轮末证据 + DEVLOG + commit `R#:`；块内全部轮次验收通过、用户确认后才 complete 块 4 goal。顺序 R16 → R17 → R18 → R19 → R20（可依实机风险微调顺序，不改范围）。
 
-块 4 说明：待块 3 结束后按汇报再修订，最终以用户确认的版本为准。
+| 轮次 | 子系统 | 目标 | 验收标准 |
+|---|---|---|---|
+| R16 | S6 稳定性 I：快照与回滚 | 剧情书 / 任务书 / 配置 的「快照 → 破坏 → 回滚 → 在线生效」闭环 | 快照/列表/回滚经 MCP 实测；破坏 story.json / 新增章节后 restore + reload 与原状一致、坏 JSON 可恢复；无快照/越界报错；证据入 `evidence/R16-*` + DEVLOG |
+| R17 | S6 稳定性 II：桥 / 唤醒器韧性、去重、排查文档 | 游戏 / 桥 / DSH 任一段停启不丢事件与剧情；重复事件不二次唤醒；排查文档齐备 | mock 与实机验证：seq 纪元重置、>512 分页、quest 去重、会话丢失重建、失败不推进 lastSeq；停启桥/waker/游戏各一次续接正确；`docments/TROUBLESHOOTING.md` 入库；证据 + DEVLOG |
+| R18 | S6 联机验收：FTB Teams 双人 | 两个真实玩家客户端（Dev + Dev2）同 LAN 世界组队，任务进度归属正确，主线流程双人跑通 | 两人进世界、各自看到任务进度与组队共享；Dev 完成任务 → `quest_completed` 带队伍与 players → waker → AI 播报两人可见 + 新章两客户端可见；截图/JSON/DEVLOG 证据 |
+| R19 | S5 遗留清零：游戏内配置 / 聊天入口 / 播报频率 | 关闭块 2 遗留的 S5 设置项 | 游戏内配置界面可用且改动生效；`!` 玩家聊天入口（或 `/storyweaver ask`）→ `player_message` → waker → AI 回应；say/title 频率上限与 waker 最小唤醒间隔生效；language/channels 校验补齐；证据 + DEVLOG |
+| R20 | 阶段收尾检查 | 按 S1–S7 阶段结束线逐项核对并出阶段报告，决定 S7 | `docments/STAGE-REPORT.md`：S1–S7 每项有轮次/证据或明确缺口；块 4 汇报（完成/证据/偏差/遗留/S7 代价评估）；用户确认后 complete 块 4 goal；证据 + DEVLOG |
+
+**R16 细案（快照与回滚）**
+- 新增 `bridge/snapshots.mjs`，在 25586 MCP server 上加 3 个工具：`snapshot_create {name}`、`snapshot_list`、`snapshot_restore {snapshot, scopes?}`。快照落 `mod/run/.snapshots/<world>/<name>/`：`manifest.json` + `story/story.json` + `ftb/quests/`（`chapters/*.snbt` + `data.snbt`）+ `config/storyweaver-common.toml`；world 名取自 `GET /state` 的 `world`；`name` 白名单 `[A-Za-z0-9_-]{1,64}`，越界/不存在返回错误。
+- mod 新增 `POST /story/reload`：`StoryBook` 从磁盘重读（坏 JSON 返回错误且不破坏内存中的旧书）；任务书沿用 `POST /ftb/reload`；配置恢复后需重启 runClient（写入文档）。
+- 不拍 `saves/` 整存档（区块 / level.dat 运行中复制不安全）：文档说明「关游戏后整体备份 `saves/`」。
+- 测试：`bridge/test.mjs` 加快照往返 / 名字越界 / 缺快照；mod JUnit 加 `StoryBook` 重读与坏文件。
+- 验收实机：建快照 `pre-r16` → 写新章 + 改剧情 + `reload` 生效 → 破坏 `story.json`（非法 JSON）→ `snapshot_restore` + reload → `story_get`/`ftb_list_chapters` 与快照前一致；证据 `evidence/R16-*` + DEVLOG + commit；`./gradlew test`、`node bridge/test.mjs` 全绿。
+
+**R17 细案（桥/唤醒器韧性、去重与排查）**
+- `waker.mjs`：
+  1. 事件纪元：`/state` 的 `latestSeq < state.lastSeq`（游戏重启后 EventStore seq 归 1）→ 重置 `lastSeq=0`；state 增 `world` 字段，世界变化时新建会话。
+  2. 分页：`/events` 单次上限 512 → 循环拉页（since 推进到最后一条 seq）直到返回不足 512，再筛 WAKE_TYPES。
+  3. 去重：`quest_completed` 按 `code + 排序后的 players` 记入 state `wokenQuestKeys`（每纪元清空，上限 1000）；FTB reload 重复事件不再二次唤醒并打日志。
+  4. 失败重试：`promptSession` 失败（会话丢失/DSH 错误）→ 清 `sessionId` 重建会话+选模型后重试一次；任何失败都不推进 `lastSeq`（下一 tick 重来）；`saveState` 改原子写（tmp + rename）。
+  5. 日志带时间戳；mod/DSH 不可达只记错不退出；`start-storyweaver.sh` 确认三服务输出落 `scripts/.run/*.log`。
+- 新增 `docments/TROUBLESHOOTING.md`：启动顺序与端口（25585 mod / 25586 MCP / LAN）、进程定位（Win32_Process 命令行匹配）、MCP 工具消失（`include:storyweaver-mcp` disable→enable）、waker 不唤醒/重复唤醒、config 不热重载、seq 归 1、日志与取证路径（`gradle-home/runclient*.log`、`mod/run/logs/`、`scripts/.run/`）、LAN 端口重取；README 加链接。
+- 测试：`bridge/test.mjs` mock 覆盖纪元重置、>512 分页、quest 去重、会话重建、失败不推进、原子 state；实机停启 mcp-server / waker / runClient 各一次验证续接与唤醒正确。
+
+**R18 细案（FTB Teams 双人）**
+- 第二客户端：同机以另一启动方式（`runClient --args '--username Dev2'` 或第二客户端实例，离线用户名 `Dev2`）直连 LAN `127.0.0.1:<LAN端口>`；若同机双客户端受阻，则退化用 bot ClaudeBot 作为第二名玩家验证 teams 归属并在 DEVLOG 记录偏差。
+- FTB Teams：Dev 创建 party（命令树 `/ftbteams ...` 或任务书 Teams 界面，以实机为准）邀请 Dev2，Dev2 接受；核对 `/ftb/progress?player=Dev|Dev2` 同队共享与 `/state players`。
+- 主线一轮：Dev 完成一项任务 → `quest_completed`（带队伍名与 players）→ waker → AI say/title 两人可见、写新章 → 两客户端任务书刷到新章。
+- 证据：两客户端截图（任务书/聊天/标题）、events/ftb 进度 JSON、进度归属结论写入 DEVLOG。
+
+**R19 细案（S5 遗留：配置界面 / 聊天入口 / 频率）**
+- mod 配置新增（`StoryWeaverConfig`）：`narration.cooldownSeconds`（say/title 最小间隔，0=关）、`narration.maxPerMinute`（每分播报上限）、`chat.triggerPrefix`（默认 `!`，玩家对主持人说话前缀）；`/state` 暴露当前值。
+- 游戏内配置：Forge COMMON 配置界面（Mods → StoryWeaver → Config，字段说明/校验）+ 命令 `/storyweaver config reload`（或 `set`）使 narration/language/channels/频率/前缀无需重启生效（若内置界面保存即生效则核对并在 DEVLOG 说明）；`/storyweaver status` 显示语言/频道/频率概览；DEFAULT_PRESET 与 DSH preset 提示词同步更新（新增 player_message/频率说明）。
+- 玩家聊天入口：玩家聊天以 `!` 开头（或 `/storyweaver ask <text>`）→ mod 发 `player_message` 事件 `{player, message}`；默认 `WAKE_TYPES` 加 `player_message`（不把 bot 自说话当唤醒，防自激；普通 `chat` 事件保留）；AI 用 say/title 回应。
+- 播报频率：mod 侧 `/tool/say`、`/tool/title` 超过 `maxPerMinute`/`cooldownSeconds` 时返回 `{ok:false, error:"narration rate limited"}`；waker 侧 `STORYWEAVER_MIN_WAKE_INTERVAL_MS`（默认如 30000）内突发事件攒一批、到点一次唤醒。
+- 语言/频道：非法 `language`（非 zh_cn/en_us）拒绝；`channels` 过滤未知值；`/state` 回读。
+- 测试：`bridge/test.mjs`（player_message 唤醒、频率节流、waker 合并间隔）、mod JUnit（频率/前缀解析）、实机（配置界面截图 + 改配置生效 / `!` 对话触发 AI 回应 + 节流拒绝）；证据 + DEVLOG。
+
+**R20 细案（阶段收尾检查）**
+- 新增 `docments/STAGE-REPORT.md`：S1–S7 逐项（内容 / 验收标准 / 证据文件或轮次 / 结论 通过或缺口 / 遗留）；列出未闭环项与风险（世界存档不做在线快照、keepInventory、重复事件噪声已去重、mcbot 自用不占 S、DSH 0.3 engines 范围、AI ADD MODS 未动工）。
+- 补缺：核对中发现缺证据/小缺口在本轮补齐或如实列为遗留。
+- 块 4 汇报：完成 / 证据 / 偏差 / 遗留 / 块 5 建议；S7 迁移代价评估（Forge 1.20.1 → NeoForge 1.21.1：Gradle MDK → NeoGradle/ModDevGradle、mappings、FTB 四件套 1.21.1 版本与 DevRemap 重做、mineflayer/项目版本兼容、共享逻辑与 core 的影响面），待用户决定 S7 是否另起块。
+- 验收：`STAGE-REPORT.md` 入库；S1–S7 每项有对应轮次/证据或明确缺口；块 4 全部轮次验收 + 汇报，等用户确认后 complete 块 4 goal；证据 `evidence/R20-*` + DEVLOG + commit。
+
+**块 4 假设与边界**
+- 不引入新依赖（R19 仅用 Forge 自带配置界面/命令）；R18 若同机第二客户端不可行退化 bot 并记录；S7 迁移不在块 4 实施；快照不含区块/level.dat（离线整体备份文档化）；每轮仍一次只做本轮目标。
+- 块 4 goal 覆盖 R16–R20；用户确认本详案后 `create_goal`（块 4）开工；全部轮次验收 + 汇报 + 用户确认后 `update_goal complete`。
