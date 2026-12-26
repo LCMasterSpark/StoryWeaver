@@ -119,3 +119,24 @@
 **块 4 假设与边界**
 - 不引入新依赖（R19 仅用 Forge 自带配置界面/命令）；R18 若同机第二客户端不可行退化 bot 并记录；S7 迁移不在块 4 实施；快照不含区块/level.dat（离线整体备份文档化）；每轮仍一次只做本轮目标。
 - 块 4 goal 覆盖 R16–R20；用户确认本详案后 `create_goal`（块 4）开工；全部轮次验收 + 汇报 + 用户确认后 `update_goal complete`。
+
+### 五轮块 5 草案（R21–R25）：「桥并入 DSH 插件（产品化）」（用户 m06648/m06649 提出，2026-12-26 草案；不在块 4 范围内，待块 4 完成后由用户确认）
+
+**动机**：现在 `bridge/` 是独立 Node 进程（MCP server :25586 + waker + dsh-api）加手工启停脚本；「把工具递给 AI」和「盯住事件叫醒 AI」这两件事本质是 DSH 侧职责，最终产品不应多带一个中间层（另开端口、mint DSH cookie、多一套启停/排查）。目标形态只剩两件安装物：**Forge mod**（游戏内核：事件 / FTB / 剧情书 / 播报 / `127.0.0.1:25585` HTTP 契约）＋ **一个 DSH bundle**（`storyweaver` 预设 + 工具 + 唤醒器，全在 DSH 进程或 DSH 拉起的子进程里）。mod 的 loopback HTTP 保留为稳定分界：插件只依赖它，不依赖 DSH 内部；mod 不认识 DSH，DSH 也不需要知道 FTB 细节。
+
+| 轮次 | 子系统 | 目标 | 验收标准 |
+|---|---|---|---|
+| R21 | 架构试探（spike） | 读 DSH 插件文档（`dsh-doc`）并实验两件事：自定义插件能否注册原生工具且只对 `storyweaver` 预设可见；能否在进程内用 DSH 运行时 API 建会话/发消息（取代 dsh-api 的 cookie 路） | 结论二选一：A 原生插件工具（首选）或 B bundle 内 stdio MCP 子进程（DSH 自动拉起，waker 仍进程内）；最小证据（`storyweaver_ping` 调 mod `/state`、事件触发一次真实唤醒）入 `evidence/R21-*` + 决策入 DEVLOG |
+| R22 | 工具层迁进 bundle | 13 个工具（`get_state/get_events/say/title/ftb_*/story_*`）搬进插件（按 R21 选型），共用一份 mod HTTP 客户端；行为与错误语义不动；只对 storyweaver 预设可见 | 插件自测（由 `bridge/test.mjs` 的工具测试迁移，mock mod HTTP）；`storyweaver` 会话手动调用全部工具成功 |
+| R23 | 唤醒器进程内化 | 轮询 `/state` + `/events` 的 waker 进插件；带上 R17 的纪元重置 / 分页 / quest 去重 / 失败重试 / 原子 state、R19 的频率与最小唤醒间隔；状态存插件数据目录；唤醒走运行时 API（无 cookie、无 `dsh-api.mjs`、无 25586） | mock DSH 运行时 + mock mod 的测试覆盖纪元 / 分页 / 去重 / 重建；实机真实事件唤醒一次 |
+| R24 | 退休独立桥 + 打包 | 删 `bridge/` 独立进程入口（git 历史保留；测试与脚本客户端迁入 bundle）；`scripts/` 只留启动 runClient 用或删；bundle 单包装安装（预设 + 工具 + 唤醒器）；mod 地址 / token 来源定案（插件配置或读取 mod 配置）；文档改为产品形态（安装要点 / 端口 / LAN / 排查） | 干净 profile 下 `install_bundle` 一次 + 放 mod 即用；无 25586 端口、无手工 node 进程；README / TROUBLESHOOTING 更新 |
+| R25 | 全链路复验 | 真实游玩事件 → 插件唤醒 → AI 调工具写章节 + reload → 中文 say/title；故障路径（mod 未起、DSH 中途重启、LAN 端口变更）；块 5 汇报 | 证据 `evidence/R25-*`；与 R14/R15 同等验收；块 5 汇报等用户确认 |
+
+- 不做：不动 mod 的 HTTP 契约（S7 迁移时插件零改动）；不引入 npm 新依赖（除 DSH 插件本身所需）；不把 DSH 会话 / LLM 逻辑塞进 mod（mod 保持纯游戏侧，控制逻辑归 DSH）。
+- 假设：DSH 0.3 插件 API 支持上述能力（R21 验证；失败则退 B 方案并记录）；`core/` 已是纯 Java 不动；插件区分：`storyweaver-dsh` 是**产品插件**，`mcbot-dsh` 是**我下场玩 MC 的脚手架插件**（不进产品安装物，不并入产品 bundle）。
+
+## 更远期规划（未定，块 5 草案之后）
+
+- **块 6（R26–R30）S7 适配：1.20.1 Forge → 1.21.1 NeoForge**：只换 mod 壳（NeoForge、FTB 1.21.1 四件套、DevRemap / 映射重做、mixin），`core/` 与 HTTP 契约不动；DSH bundle 预期零改动（或仅调配置 / 端口），顺带验证「桥已并入插件」的分界质量；验收：1.21.1 实例进世界、事件 / FTB / 播报 / 唤醒主线跑通；迁移代价在 R20 评估后决定是否立项。
+- **块 7+（第二阶段，不排期）：AI ADD MODS**：如上方描述（Modrinth 官方 API 搜索 / 计划 / 确认 / 暂存 → 下载依赖 + 哈希校验 + 快照回滚 → 启动失败自动回滚 → 新 mod 内容读取与剧情引导）；第一阶段验收 + 用户确认后立项。
+- **不占轮次的备选 / 遗留**：bot 工具层是否换 `whale-craft` / `dsh-mc-agent`（已调研，不整体换；待块 6 后再看）；mcbot 可在 R18 双人客户端跑通后退为纯调试插件；专用服务器（现在明确不做；若做则 mod 端需改造：服务端事件 / 命令与 HTTP 去向）。
