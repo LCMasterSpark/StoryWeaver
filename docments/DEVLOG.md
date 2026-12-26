@@ -4,6 +4,30 @@
 
 ---
 
+## R15 — mcbot 收尾：一键启动脚本、LAN/排查文档、接管范围评估（2026-12-26）
+
+**目标**：把 R12–R14 的实机经验固化为可重复的一键启动脚本与文档（`docments/MCBOT.md`），评估 mcbot 对主线验收的接管范围；块 3 汇报（R11–R15 收尾）。
+**不做**：新功能、AI ADD MODS、下界。
+
+**改动**
+- 新增 `scripts/start-storyweaver.sh`：一次起 `bridge/mcp-server.mjs`（:25586）+ `bridge/waker.mjs` + mcbot driver（LAN 端口默认读 `dsh-plugin/mcbot-dsh/cordis.patch.yml` 的 `--port`，或显式传参；node 参数经 `cygpath -m` 转 Windows 路径；PID/日志/队列在 `scripts/.run/`）。
+- 新增 `scripts/stop-storyweaver.sh`：按 PID 停三个服务，不动 runClient/游戏。
+- 新增 `scripts/mcbot-driver.mjs`、`scripts/mcbot-call.py`：仓库版文件协议 driver/调用器（原在 `D:/JAVA项目/tools/tw/`；队列目录默认 `scripts/.run`，`MCBOT_TMP`/`MCBOT_VENDOR` 可覆盖）。
+- 新增 `docments/MCBOT.md`：组成、一键启动、游戏侧 `/publish true survival`（端口每次随机）、bot 参数、文件协议调用、23 个工具清单与关键参数（`outputItem`、place-block 用手持方块、equip 精确名、smelt-all、use-block）、vendor 补丁、排查对照表（12 条实测）、对主线验收的接管范围评估、证据索引；README 文档清单加链接。
+- `.gitignore` 加 `scripts/.run/`。
+
+**验收证据**（`docments/evidence/R15-start-script.txt`）
+- 停掉旧的 mcp-server/waker/driver 三个 job 后 `bash scripts/start-storyweaver.sh 54720` 一次起三服务：`[storyweaver-mcp] listening on http://127.0.0.1:25586/mcp (mod http://127.0.0.1:25585)`；waker 对 seq14 player_leave、seq16 player_join 各唤醒同一 storyweaver 会话（`session-46a233a1-8916-42aa-a375-7ca168c7cf3a`），AI 完成一轮 get_state / get_events / say / story_add_summary（mcp-server.log 可见工具调用）；driver 重连 bot 到 (95,32,-16)（events seq15 player_join、seq16 chat 开场）。
+- `python scripts/mcbot-call.py get-position '{}'` → `Current position: (95, 32, -16)` `[ok=True 1ms]`（走 `scripts/.run` 队列）。
+- `/state`：latestSeq 16、narration true、language zh_cn、channels ["chat","title"]、playerCount 2（Dev + ClaudeBot）。
+- 实机踩坑：首版脚本用 MSYS 路径 `/d/...` 传给 node.exe 被转成 `D:\d\...` 导致 MODULE_NOT_FOUND → 改用 `cygpath -m` 得到 `D:/...` 后正常；`nohup` 后台启动后 PID 文件/日志均落 `scripts/.run/`。
+- 实机踩坑 2：本机 MSYS bash 的 `$!`/`kill` 不是 Windows PID，`stop-storyweaver.sh` 首版按 PID 文件 kill 后 25586 仍在监听 → 改用 PowerShell `Get-CimInstance Win32_Process -Filter "Name='node.exe'"` 按 `CommandLine` 匹配脚本路径 + `Stop-Process`；`start-storyweaver.sh` 也按此判断「已在运行」。二次 stop→start 验证：25586 释放再监听、driver 重连 bot、waker 对 seq17 player_leave / seq19 player_join 唤醒 AI（mcp-server.log 又有 get_state/get_events/say 调用），`mcbot-call.py get-position` → `(95, 32, -16)`；证据已追加 `R15-start-script.txt`。
+
+**偏差与遗留**
+- 无 mod/Java/JS 逻辑改动；新增 scripts 与文档。
+- 块 3（R11–R15）全部完成：R11 mcbot 接入、R12 功能测试、R13 真实试玩 + 工具补丁 + 事件数据、R14 AI FTB 主线实机验收、R15 收尾脚本/文档/评估。
+- 遗留（块 4 候选）：重复 quest_completed 噪声去重；桥/waker 异常重连与排查文档；快照/回滚；FTB Teams 双人；S5 遗留；S7 1.21.1 NeoForge 适配；AI ADD MODS 未动工。块 3 汇报后等待用户确认块 4，再对当前目标 update_goal complete。
+
 ## R14 — AI FTB 主线实机：bot 真实事件 → waker → storyweaver 会话 → 播报/写章/任务书（2026-12-26）
 
 **目标**：开启 narration/language=zh_cn 重启 runClient，启动 mcp-server 与 waker，用 bot 真实事件（chat/advancement/player_death/quest_completed/player_join/player_leave）驱动 AI FTB 闭环并收集数据（用户 m06058/m06097：不追求下界，把现阶段能测的都测了）。
@@ -541,3 +565,4 @@
 - 2026-12-26 R13：熔炉 smelt-item 改为全烧循环；一次 9/7/3 粗铁全出锭。
 - 2026-12-26 R13：用户 m06058/m06097 调整 R13 验收：不追求抵达下界，把现阶段能测的都测了；bot 真实事件已入 /events（advancement 279、quest_completed 9、chat 13、death 7）。
 - 2026-12-26 R13：AI FTB 未工作根因 = config `narration=false` + waker/mcp-server 未运行（R10 Run C 残留）→ R14 处理。
+- 2026-12-26 R15：启动/文档脚本入库 `scripts/start-storyweaver.sh` / `stop-storyweaver.sh` / `mcbot-driver.mjs` / `mcbot-call.py`，文档 `docments/MCBOT.md`；R12–R15 实机工具经验固化；MSYS 路径传 node.exe 需 `cygpath -m`（否则 `/d/...` 被转 `D:\d\...`）；本机 MSYS `$!`/`kill` 不是 Windows PID，停 node.exe 用 PowerShell Win32_Process 命令行匹配 + Stop-Process。

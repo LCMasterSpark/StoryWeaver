@@ -1,0 +1,37 @@
+== start via scripts/start-storyweaver.sh 54720 (after killing old jobs)
+nohup: ignoring input
+[storyweaver-mcp] listening on http://127.0.0.1:25586/mcp (mod http://127.0.0.1:25585)
+[storyweaver-mcp] tool get_state ok
+[storyweaver-mcp] tool get_events ok
+[storyweaver-mcp] tool say ok
+[storyweaver-mcp] tool story_add_summary ok
+[storyweaver-mcp] tool get_state ok
+[storyweaver-mcp] tool get_events ok
+nohup: ignoring input
+[storyweaver-waker] watching http://127.0.0.1:25585 -> DSH http://127.0.0.1:54209 preset=storyweaver types=player_join,player_leave,player_death,advancement,quest_completed every 5000ms
+[storyweaver-waker] woke session session-46a233a1-8916-42aa-a375-7ca168c7cf3a for player_leave (lastSeq=14)
+[storyweaver-waker] woke session session-46a233a1-8916-42aa-a375-7ca168c7cf3a for player_join (lastSeq=16)
+
+== mcbot-call get-position
+Current position: (95, 32, -16)
+[ok=True 1ms]
+== waker state
+{
+  "lastSeq": 16,
+  "sessionId": "session-46a233a1-8916-42aa-a375-7ca168c7cf3a"
+}
+== /state
+{"world":"New World","difficulty":"normal","dayTime":1416,"gameTime":273828,"ticks":53692,"playerCount":2,"latestSeq":16,"bufferedEvents":16,"narration":true,"language":"zh_cn","channels":["chat","title"],"players":[{"name":"Dev","uuid":"380df991-f603-344c-a090-369bad2a924a","dimension":"minecraft:overworld","x":107.18,"y":32.0,"z":-10.7,"health":20.0,"maxHealth":20.0,"food":20,"xpLevel":1,"gameMode":"survival"},{"name":"ClaudeBot","uuid":"313c66c6-e732-3e25-9fbc-ee84b2e331bc","dimension":"minecraft:overworld","x":95.5,"y":32.0,"z":-15.7,"health":20.0,"maxHealth":20.0,"food":20,"xpLevel":1,"gameMode":"survival"}]}
+== events since 13
+{"events":[{"seq":14,"timeMs":1798288503687,"type":"player_leave","data":{"uuid":"313c66c6-e732-3e25-9fbc-ee84b2e331bc","player":"ClaudeBot"}},{"seq":15,"timeMs":1798288562194,"type":"player_join","data":{"uuid":"313c66c6-e732-3e25-9fbc-ee84b2e331bc","player":"ClaudeBot"}},{"seq":16,"timeMs":1798288562821,"type":"chat","data":{"message":"LLM-powered bot ready to receive instructions!","player":"ClaudeBot"}}],"latestSeq":16}
+
+== round 2: stop-storyweaver.sh then start-storyweaver.sh 54720 (fixed Windows-PID stop)
+stop output: stopped mcbot-driver/waker/mcp-server (winpid 45456/11928/44108); 25586 stopped
+[storyweaver-waker] watching http://127.0.0.1:25585 -> DSH http://127.0.0.1:54209 preset=storyweaver types=player_join,player_leave,player_death,advancement,quest_completed every 5000ms
+[storyweaver-waker] woke session session-46a233a1-8916-42aa-a375-7ca168c7cf3a for player_leave (lastSeq=17)
+[storyweaver-waker] woke session session-46a233a1-8916-42aa-a375-7ca168c7cf3a for player_join (lastSeq=19)
+2026-12-26T12:41:36.286Z [minecraft] [mcp-server] [info] Bot spawned in world
+2026-12-26T12:41:36.288Z [minecraft] [mcp-server] [info] Bot connected successfully. Username: ClaudeBot, Server: 127.0.0.1:54720
+Current position: (95, 32, -16)
+[ok=True 1ms]
+mcp-server tool calls so far: 6

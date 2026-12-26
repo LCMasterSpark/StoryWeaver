@@ -25,10 +25,11 @@ MC mod (Forge 1.20.1 → 1.21.1 NeoForge)  ←HTTP 127.0.0.1+token→  bridge (N
 - [COMPUTER-USE.md](COMPUTER-USE.md) —— 电脑操控纪律（桌面 + 浏览器）
 - [DEVLOG.md](DEVLOG.md) —— 开发日记（每轮记录 + 决策日志）
 - [PLAN.md](PLAN.md) —— 五轮计划
+- [MCBOT.md](MCBOT.md) —— mcbot 自用验收/试玩工具（一键启动、LAN 端口、工具、排查、接管范围）
 
 ## 当前状态
 
-R1–R14 已完成（块 1：S1–S3 地基与最小骨架；块 2 方向一 R6：FTB 只读接入；R7：FTB 写任务；R8：任务完成事件回传；R9：剧情书起步；R10：闭环验收与播报设置最小集）：仓库/流程文档；PCL 1.20.1 Forge 实例 + FTB 三件套；`mod/` Forge 脚手架（modid `storyweaver`）；本地 HTTP 桥（127.0.0.1:25585 + Bearer token，`/state`、`/events`、`/tool/say`、`/tool/title`）、事件采集（join/leave/death/advancement/chat）、core JUnit 测试；`bridge/` Node MCP server + 事件唤醒器；`dsh-plugin/storyweaver-dsh`（`storyweaver` preset + `mcp__storyweaver__*` 工具）。端到端已验证：加入世界/进度事件唤醒 DSH 会话，宿主调用工具并向游戏内 say/title（见 [DEVLOG.md](DEVLOG.md)）。
+R1–R15 已完成（块 1：S1–S3 地基与最小骨架；块 2 方向一 R6：FTB 只读接入；R7：FTB 写任务；R8：任务完成事件回传；R9：剧情书起步；R10：闭环验收与播报设置最小集）：仓库/流程文档；PCL 1.20.1 Forge 实例 + FTB 三件套；`mod/` Forge 脚手架（modid `storyweaver`）；本地 HTTP 桥（127.0.0.1:25585 + Bearer token，`/state`、`/events`、`/tool/say`、`/tool/title`）、事件采集（join/leave/death/advancement/chat）、core JUnit 测试；`bridge/` Node MCP server + 事件唤醒器；`dsh-plugin/storyweaver-dsh`（`storyweaver` preset + `mcp__storyweaver__*` 工具）。端到端已验证：加入世界/进度事件唤醒 DSH 会话，宿主调用工具并向游戏内 say/title（见 [DEVLOG.md](DEVLOG.md)）。
 
 R6 已完成：FTB Quests 只读工具 `ftb_list_chapters` / `ftb_list_quests` / `ftb_get_progress`（mod 侧 `GET /ftb/*` + MCP 工具，Bearer 鉴权），runClient 加载 FTB 四件套读真实任务书（实测 7 mods）。
 
@@ -49,5 +50,7 @@ R13 已完成（用户 m06058/m06097 调整验收：不追求抵达下界，把�
 
 R14 已完成（AI FTB 主线实机）：`narration=true`、`language=zh_cn` 重启 runClient19，`/publish true survival`（端口 54720），启动 `bridge/mcp-server.mjs`（:25586）与 `bridge/waker.mjs`；bot 真实事件驱动同一 storyweaver 会话（`session-46a233a1-8916-42aa-a375-7ca168c7cf3a`，47 次 tool/call）：player_join / quest_completed（护住这点火、种下第一垄）/ advancement（Hot Stuff）/ player_death（lava）/ player_leave 全部唤醒并中文播报；seq7 当轮 AI 经 MCP 写新章「第二夜」+ `ftb_reload`（6 章 16 任务）+ 改剧情（story.json），游戏内任务书可见；chat 入 /events（默认不唤醒）。证据 `docments/evidence/R14-*`（events、会话解码、日志、聊天截图、任务书截图、chapters/story/waker 状态）。
 
-下一步：块 3 进行中——R13/R14 已完成，下一步 R15（mcbot 一键启动脚本 / LAN 端口与排查文档 / 接管范围评估 / 块 3 汇报）。
+R15 已完成（mcbot 收尾）：`scripts/start-storyweaver.sh` 一键起 MCP server + waker + driver（`stop-storyweaver.sh` 停），仓库版文件协议驱动脚本入库；`docments/MCBOT.md` 固化 LAN `/publish true survival`、bot 参数、23 工具、vendor 补丁、排查表、接管范围评估；停旧 job 后一键启动实测：bot 重连 (95,32,-16) → player_leave/player_join 唤醒 AI → `get-position` 走脚本队列返回真实数据（证据 `docments/evidence/R15-start-script.txt`）。
+
+下一步：**块 3（R11–R15）全部完成，等待用户确认五轮块 4（R16–R20）**；块 4 草案见 [PLAN.md](PLAN.md)（快照回滚、桥/唤醒器韧性、FTB Teams 双人、S5 遗留、S1–S7 收尾）。
 
