@@ -8,6 +8,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.storyweaver.StoryWeaverConfig;
 import com.storyweaver.core.Auth;
+import com.storyweaver.story.StoryBook;
 import com.storyweaver.ftb.FtbQuests;
 import com.storyweaver.core.EventStore;
 import com.storyweaver.core.StoryEvent;
@@ -52,10 +53,11 @@ public final class BridgeServer {
     private final ExecutorService executor;
     private final MinecraftServer server;
     private final EventStore events;
+    private final StoryBook story;
     private final String host;
     private final String token;
 
-    private BridgeServer(String host, int port, String token, MinecraftServer server, EventStore events) throws IOException {
+    private BridgeServer(String host, int port, String token, MinecraftServer server, EventStore events, StoryBook story) throws IOException {
         if (!InetAddress.getByName(host).isLoopbackAddress()) {
             throw new IllegalArgumentException("bridge host must be loopback (127.0.0.1 / localhost / ::1): " + host);
         }
@@ -63,6 +65,7 @@ public final class BridgeServer {
         this.token = token;
         this.server = server;
         this.events = events;
+        this.story = story;
         this.http = HttpServer.create(new InetSocketAddress(host, port), 0);
         this.executor = Executors.newFixedThreadPool(4, r -> {
             Thread t = new Thread(r, "storyweaver-bridge");
@@ -74,8 +77,8 @@ public final class BridgeServer {
         this.http.start();
     }
 
-    public static BridgeServer start(String host, int port, String token, MinecraftServer server, EventStore events) throws IOException {
-        BridgeServer b = new BridgeServer(host, port, token, server, events);
+    public static BridgeServer start(String host, int port, String token, MinecraftServer server, EventStore events, StoryBook story) throws IOException {
+        BridgeServer b = new BridgeServer(host, port, token, server, events, story);
         LOGGER.info("StoryWeaver bridge bound to http://{}:{}", b.host(), b.port());
         return b;
     }
@@ -121,6 +124,17 @@ public final class BridgeServer {
                 send(ex, 200, onServer(() -> FtbQuests.writeChapter(request)));
             } else if ("POST".equals(method) && "/ftb/reload".equals(path)) {
                 send(ex, 200, onServer(() -> FtbQuests.reload(server)));
+            } else if ("GET".equals(method) && "/story".equals(path)) {
+                send(ex, 200, onServer(story::get));
+            } else if ("POST".equals(method) && "/story/worldview".equals(path)) {
+                JsonObject request = readJsonBody(ex);
+                send(ex, 200, onServer(() -> story.setWorldview(stringField(request, "worldview"), stringField(request, "tone"))));
+            } else if ("POST".equals(method) && "/story/chapter".equals(path)) {
+                JsonObject request = readJsonBody(ex);
+                send(ex, 200, onServer(() -> story.openChapter(stringField(request, "title"), stringField(request, "summary"))));
+            } else if ("POST".equals(method) && "/story/summary".equals(path)) {
+                JsonObject request = readJsonBody(ex);
+                send(ex, 200, onServer(() -> story.addSummary(stringField(request, "text"))));
             } else if ("POST".equals(method) && path.startsWith("/tool/")) {
                 handleTool(ex, path.substring("/tool/".length()));
             } else {
@@ -130,6 +144,8 @@ public final class BridgeServer {
             send(ex, 400, error(e.getMessage()));
         } catch (FtbQuests.Unavailable e) {
             send(ex, 503, error(e.getMessage()));
+        } catch (StoryBook.Invalid e) {
+            send(ex, 400, error(e.getMessage()));
         } catch (BadRequest e) {
             send(ex, 400, error(e.getMessage()));
         } catch (Exception e) {

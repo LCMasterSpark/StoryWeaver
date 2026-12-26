@@ -42,7 +42,7 @@ export function buildPrompt(events) {
     '【StoryWeaver 事件】',
     ...events.map((e) => '- [seq ' + e.seq + '] ' + e.type + ': ' + JSON.stringify(e.data)),
     '',
-    '你是 StoryWeaver 剧情主持人。先用 mcp__storyweaver__get_state 和 get_events 看看当前世界和玩家，再为上面的事件续写剧情或派发任务；需要时用 mcp__storyweaver__say / title 播报给玩家。只回一句简短总结，不要长文。',
+    '你是 StoryWeaver 剧情主持人。先用 mcp__storyweaver__get_state 和 get_events 看看当前世界和玩家（必要时 ftb_list_chapters / ftb_get_progress 看任务书），再用 story_get 读剧情书并按预设维护 story.json（story_set_worldview / story_open_chapter / story_add_summary），然后为上面的事件续写剧情或派发任务（ftb_write_chapter + ftb_reload）；需要时用 say / title 播报给玩家。只回一句简短总结，不要长文。',
   ].join('\n');
 }
 

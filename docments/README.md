@@ -28,7 +28,7 @@ MC mod (Forge 1.20.1 → 1.21.1 NeoForge)  ←HTTP 127.0.0.1+token→  bridge (N
 
 ## 当前状态
 
-R1–R8 已完成（块 1：S1–S3 地基与最小骨架；块 2 方向一 R6：FTB 只读接入；R7：FTB 写任务；R8：任务完成事件回传）：仓库/流程文档；PCL 1.20.1 Forge 实例 + FTB 三件套；`mod/` Forge 脚手架（modid `storyweaver`）；本地 HTTP 桥（127.0.0.1:25585 + Bearer token，`/state`、`/events`、`/tool/say`、`/tool/title`）、事件采集（join/leave/death/advancement/chat）、core JUnit 测试；`bridge/` Node MCP server + 事件唤醒器；`dsh-plugin/storyweaver-dsh`（`storyweaver` preset + `mcp__storyweaver__*` 工具）。端到端已验证：加入世界/进度事件唤醒 DSH 会话，宿主调用工具并向游戏内 say/title（见 [DEVLOG.md](DEVLOG.md)）。
+R1–R9 已完成（块 1：S1–S3 地基与最小骨架；块 2 方向一 R6：FTB 只读接入；R7：FTB 写任务；R8：任务完成事件回传）：仓库/流程文档；PCL 1.20.1 Forge 实例 + FTB 三件套；`mod/` Forge 脚手架（modid `storyweaver`）；本地 HTTP 桥（127.0.0.1:25585 + Bearer token，`/state`、`/events`、`/tool/say`、`/tool/title`）、事件采集（join/leave/death/advancement/chat）、core JUnit 测试；`bridge/` Node MCP server + 事件唤醒器；`dsh-plugin/storyweaver-dsh`（`storyweaver` preset + `mcp__storyweaver__*` 工具）。端到端已验证：加入世界/进度事件唤醒 DSH 会话，宿主调用工具并向游戏内 say/title（见 [DEVLOG.md](DEVLOG.md)）。
 
 R6 已完成：FTB Quests 只读工具 `ftb_list_chapters` / `ftb_list_quests` / `ftb_get_progress`（mod 侧 `GET /ftb/*` + MCP 工具，Bearer 鉴权），runClient 加载 FTB 四件套读真实任务书（实测 7 mods）。
 
@@ -36,4 +36,6 @@ R7 已完成：写任务工具 `ftb_write_chapter`（只落盘 `chapters/<filena
 
 R8 已完成：`ObjectCompletedEvent.QUEST` 经 Architectury 反射注册（`hookCompletionEvents`）→ 客户端 `quest_completed` 事件入流；waker 默认唤醒类型含 `quest_completed`，真机 give 4 个橡木完成 First Fire → 事件流 → 唤醒 DSH → MCP 工具调用与 say/title 播报（见 [DEVLOG.md](DEVLOG.md)）。
 
-下一步：R9 — `story.json` + 预设提示词正式版（`story_*` 工具、提示词正式版）。
+R9 已完成：逐世界剧情书 `story.json` 与 `story_*` 工具（`story_get` / `story_set_worldview` / `story_open_chapter` / `story_add_summary`）；真机两段事件（player_join → quest_completed）由 DSH 会话写入世界观、开启章节、生成新任务书并连续推进摘要；预设提示词正式版写入 mod 默认配置与 DSH persona。
+
+下一步：R10 — 闭环验收与播报设置最小集（真实流程「事件 → 剧情 → 新任务 → 完成 → 新剧情」；narration / 语言 / 频道设置）。

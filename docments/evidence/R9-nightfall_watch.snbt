@@ -1,0 +1,6 @@
+{ id: "40DE2E6D4C91C153", group: "", order_index: 0, filename: "nightfall_watch", title: "Nightfall", subtitle: ["守夜者的三件事"], quests: [
+    { id: "20387D7A5B3A3F0A", title: "护住这点火", subtitle: "夜已经压下来了", description: ["别让余烬灭在风里。给这堆火攒够今夜的口粮。"], x: 0.0d, y: 0.0d, tasks: [{ id: "43D038931EEEE1C5", type: "item", title: "备好木柴", item: "minecraft:oak_log", count: 16L }] },
+    { id: "092F48904B5BE2E9", title: "守夜的墙", subtitle: "石头比木头硬", description: ["夜色里有什么在走。垒起一圈石头，把自己围在里面。"], x: 2.0d, y: 0.0d, tasks: [{ id: "556E54003587DF70", type: "item", title: "拾取圆石", item: "minecraft:cobblestone", count: 16L }] },
+    { id: "7CB4454884F35200", title: "给暗处一点光", subtitle: "光能守住人", description: ["在脚边插上几支火把，让夜认得你。"], x: 4.0d, y: 0.0d, tasks: [{ id: "34CF52948862DCB4", type: "item", title: "点亮火把", item: "minecraft:torch", count: 8L }] }
+  ]
+}

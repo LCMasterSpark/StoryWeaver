@@ -1,0 +1,15 @@
+[2612月2026 12:58:29.004] [main/INFO] [mixin/]: SpongePowered MIXIN Subsystem Version=0.8.5 Source=union:/D:/Tools/gradle-home/caches/modules-2/files-2.1/org.spongepowered/mixin/0.8.5/9d1c0c3a304ae6697ecd477218fa61b850bf57fc/mixin-0.8.5.jar%23178!/ Service=ModLauncher Env=CLIENT
+[2612月2026 12:58:37.763] [modloading-worker-0/INFO] [storyweaver/]: StoryWeaver 0.1.0 loaded
+[2612月2026 13:00:13.578] [Server thread/INFO] [FTB Quests/]: Loading quests from D:\JAVA项目\拼好整合包\mod\run\config\ftbquests\quests
+[2612月2026 13:00:13.592] [Server thread/INFO] [FTB Quests/]: Loaded 1 chapter groups, 3 chapters, 6 quests, 0 reward tables
+[2612月2026 13:00:13.611] [Server thread/INFO] [storyweaver/]: StoryWeaver hooked FTB Quests quest_completed events
+[2612月2026 13:00:13.623] [Server thread/INFO] [storyweaver-bridge/]: StoryWeaver bridge bound to http://127.0.0.1:25585
+[2612月2026 13:00:13.624] [Server thread/INFO] [storyweaver/]: StoryWeaver bridge listening on http://127.0.0.1:25585
+[2612月2026 13:00:13.896] [Render thread/WARN] [io.netty.util.internal.SystemPropertyUtil/]: Unable to parse the boolean system property 'java.net.preferIPv6Addresses':system - using the default value: false
+[2612月2026 13:00:15.083] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Dev joined the game
+[2612月2026 13:01:31.694] [Server thread/INFO] [FTB Quests/]: Loading quests from D:\JAVA项目\拼好整合包\mod\run\config\ftbquests\quests
+[2612月2026 13:01:31.703] [Server thread/INFO] [FTB Quests/]: Loaded 1 chapter groups, 4 chapters, 9 quests, 0 reward tables
+[2612月2026 13:01:39.475] [Render thread/INFO] [net.minecraft.client.gui.components.ChatComponent/]: [System] [CHAT] 天光已经收尽，新世界的夜比你来得早。火在，就还算有得商量——先去备柴，再垒石头，最后插一支火把在脚边。夜认得光，也认得住守光的人。
+[2612月2026 13:02:01.408] [Render thread/INFO] [net.minecraft.client.gui.components.ChatComponent/]: [System] [CHAT] Gave 4 [Oak Log] to Dev
+[2612月2026 13:02:47.074] [Render thread/INFO] [net.minecraft.client.gui.components.ChatComponent/]: [System] [CHAT] Gave 3 [Stone] to Dev
+[2612月2026 13:03:08.809] [Render thread/INFO] [net.minecraft.client.gui.components.ChatComponent/]: [System] [CHAT] 木柴够了。石头的脾气你也摸清了，石砖、石阶、石墙都等着你去砌。夜还长——去攒十六块圆石，把那一圈墙垒起来，再插一支火把。别让这条命露在黑暗里。

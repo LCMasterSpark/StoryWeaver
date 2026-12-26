@@ -13,7 +13,7 @@ export const DEFAULT_MOD_URL = 'http://127.0.0.1:25585';
 export const DEFAULT_PORT = 25586;
 const PROTOCOLS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05', '2024-10-07'];
 const SERVER_INFO = { name: 'storyweaver', version: '0.1.0' };
-const INSTRUCTIONS = 'StoryWeaver host tools for a modded Minecraft world: read state and recent game events, broadcast chat with say, announce with title, read the FTB Quests book with ftb_list_chapters / ftb_list_quests / ftb_get_progress, and add new quest chapters with ftb_write_chapter + ftb_reload (files on disk only; the mod validates every field).';
+const INSTRUCTIONS = 'StoryWeaver host tools for a modded Minecraft world: read state and recent game events, broadcast chat with say, announce with title, read and edit the per-world story book (story.json) with story_get / story_set_worldview / story_open_chapter / story_add_summary, read the FTB Quests book with ftb_list_chapters / ftb_list_quests / ftb_get_progress, and add new quest chapters with ftb_write_chapter + ftb_reload (files on disk only; the mod validates every field).';
 
 // Returns STORYWEAVER_TOKEN, or the bearer token the mod wrote into its config file.
 export function readModToken() {
@@ -146,6 +146,47 @@ const TOOLS = [
     description: 'Reload the FTB Quests book from disk by running the ftbquests reload command on the server, then report the resulting chapter and quest counts. Use after ftb_write_chapter.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   },
+  {
+    name: 'story_get',
+    description: 'Read the StoryWeaver story book (story.json) of the current world: worldview, tone, chapters (id, title, summary, status, times), summaries (timeMs, text), lastEventSeq, updatedAt. Read-only.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    name: 'story_set_worldview',
+    description: 'Set the story book worldview (and optional tone). Writes story.json on the server immediately and returns the updated book.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        worldview: { type: 'string', minLength: 1, maxLength: 4000 },
+        tone: { type: 'string', maxLength: 400 },
+      },
+      required: ['worldview'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'story_open_chapter',
+    description: 'Open a new story chapter in story.json (the previous active chapter is marked finished). Writes story.json immediately and returns the updated book.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        title: { type: 'string', minLength: 1, maxLength: 200 },
+        summary: { type: 'string', maxLength: 2000 },
+      },
+      required: ['title'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'story_add_summary',
+    description: 'Append a short summary of what just happened to the story book (keeps the latest 100 summaries). Writes story.json immediately and returns the updated book.',
+    inputSchema: {
+      type: 'object',
+      properties: { text: { type: 'string', minLength: 1, maxLength: 2000 } },
+      required: ['text'],
+      additionalProperties: false,
+    },
+  },
 ];
 
 async function callMod(ctx, method, urlPath, body) {
@@ -187,6 +228,23 @@ async function callTool(ctx, name, args) {
     for (const k of ['fadeIn', 'stay', 'fadeOut']) if (Number.isInteger(a[k])) body[k] = a[k];
     if (!body.title && !body.subtitle) throw new Error('title or subtitle is required');
     return await callMod(ctx, 'POST', '/tool/title', body);
+  }
+  if (name === 'story_get') return await callMod(ctx, 'GET', '/story');
+  if (name === 'story_set_worldview') {
+    if (typeof a.worldview !== 'string' || !a.worldview) throw new Error('worldview must be a non-empty string');
+    const body = { worldview: a.worldview };
+    if (typeof a.tone === 'string') body.tone = a.tone;
+    return await callMod(ctx, 'POST', '/story/worldview', body);
+  }
+  if (name === 'story_open_chapter') {
+    if (typeof a.title !== 'string' || !a.title) throw new Error('title must be a non-empty string');
+    const body = { title: a.title };
+    if (typeof a.summary === 'string') body.summary = a.summary;
+    return await callMod(ctx, 'POST', '/story/chapter', body);
+  }
+  if (name === 'story_add_summary') {
+    if (typeof a.text !== 'string' || !a.text) throw new Error('text must be a non-empty string');
+    return await callMod(ctx, 'POST', '/story/summary', { text: a.text });
   }
   if (name === 'ftb_list_chapters') return await callMod(ctx, 'GET', '/ftb/chapters');
   if (name === 'ftb_list_quests') {

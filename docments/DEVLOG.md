@@ -4,6 +4,44 @@
 
 ---
 
+## R9 — 剧情书起步：story.json + story_* 工具 + 预设提示词正式版（2026-12-26）
+
+**目标**：新增逐世界剧情书 `story.json`（worldview / tone / chapters / summaries / lastEventSeq）与 4 个 MCP 工具 `story_get` / `story_set_worldview` / `story_open_chapter` / `story_add_summary`（经 mod 本地 HTTP `/story*` + Bearer）；把预设提示词写成正式版（写入 mod 配置 `story.preset` 默认值与 DSH preset persona）。验收：story.json 落盘可读；连续两段事件推进连贯；`./gradlew test compileJava` 与 `node bridge/test.mjs` 通过；DEVLOG R9 + commit `R9:`。
+**不做**：R10 闭环验收与播报设置最小集；块 3（mcbot 等）；AI ADD MODS。
+
+**改动**
+- `mod/src/main/java/com/storyweaver/story/StoryBook.java`（新）：每世界 `<worldDir>/storyweaver/story.json`（`saves/<world>/storyweaver/story.json`）；字段 `version/worldview/tone/chapters[]/summaries[]/nextChapterId/lastEventSeq/updatedAt`；`get()` 深拷贝；`setWorldview(worldview, tone)`（worldview 必填 ≤4000，tone ≤400）；`openChapter(title, summary)`（先关闭旧 active 章节为 finished + closedAtMs，再追加新 active 章节）；`addSummary(text)`（≤2000 字，最多 100 条，超出丢最旧）；每次变更写 `lastEventSeq = events.latestSeq()`，临时文件 + move 原子写；`Invalid` 映射 HTTP 400。
+- `mod/src/main/java/com/storyweaver/StoryWeaverMod.java`：`onServerStarted` 用 `server.getWorldPath(LevelResource.ROOT).resolve("storyweaver/story.json")` 建 StoryBook（FMLPaths 不在 Forge 运行时 jar 内），传入 `BridgeServer.start(...)`；`onServerStopping` 置空；新增 `StoryBook story()`。
+- `mod/src/main/java/com/storyweaver/bridge/BridgeServer.java`：新增 `GET /story`、`POST /story/worldview`、`POST /story/chapter`、`POST /story/summary`；`StoryBook.Invalid` → 400。
+- `mod/src/main/java/com/storyweaver/StoryWeaverConfig.java`：新增 `DEFAULT_PRESET` 正式版中文提示词（工作循环 / 剧情书 / 派任务 / 播报与交流 / 纪律，含 story_*、ftb_*、say/title 用法），`PRESET` 默认值改用 `DEFAULT_PRESET`。
+- `bridge/mcp-server.mjs`：新增 4 个工具（`story_get`、`story_set_worldview{worldview,tone}`、`story_open_chapter{title,summary}`、`story_add_summary{text}`）及 callTool 路由、INSTRUCTIONS 更新。
+- `bridge/waker.mjs`：wake prompt 提到 `story_get` 与维护 story.json 的三个写工具、`ftb_write_chapter` + `ftb_reload`、`say`/`title`。
+- `dsh-plugin/storyweaver-dsh/cordis.patch.yml`：persona prefix 换成正式版提示词；suffix 改为只经 `mcp__storyweaver__` 工具观察/改世界；description 更新。
+- `bridge/test.mjs`：stub mod 增加 story 端点；tools/list 断言 13 个工具；新增 5 项 story 用例（读/写世界观/开章节/加摘要/空参 isError）。
+
+**验收证据**
+- `node bridge/test.mjs` → `all bridge checks passed`（39 PASS，exit 0）。
+- `./gradlew test compileJava --console=plain --no-configuration-cache`（`build26.log`）→ `BUILD SUCCESSFUL in 6s`，8 个 JUnit PASSED（AuthTest 4 + EventStoreTest 4）。
+- DSH API 检查（`dsh_ping.mjs`）：`http://127.0.0.1:63013` 200；默认模型 `commandcode/deepseek/deepseek-v4.1-flash`（reasoningEffort high）。
+- `runClient`（`runclient14.log`，退出码 0）进 New World（13:00:13–15）：`Loaded 1 chapter groups, 3 chapters, 6 quests`、`StoryWeaver hooked FTB Quests quest_completed events`、桥监听 25585、`Dev joined the game`。7 mods + 桥存活（沿用 R6–R8 环境）。MCP server 25586 与 waker 启动前对 `include:storyweaver-mcp`、`include:preset-storyweaver` 做 disable→enable 重连/重载。
+- 第一段事件（`player_join`，lastSeq=2）：waker `woke session session-1304f7a9-0eb3-4c85-be39-d432bb801fe7 for player_join (lastSeq=2)`；DSH 会话依次调用 `get_state`、`get_events`、`story_get`、`ftb_list_chapters`、`ftb_get_progress`、`story_set_worldview`、`story_open_chapter`、`ftb_write_chapter`、`ftb_reload`、`story_add_summary`、`title`、`say` 全部 `isError=false`（`R9-dsh-session.log`）。`story.json` 生成（1130B，`R9-story.json`）：世界观「一方名为「新世界」的荒原：白日短暂，长夜提前降临…」、tone、第一章「第一章·夜落之前」active、摘要 1；新任务书 `chapters/nightfall_watch.snbt`（护住这点火 oak_log 16、守夜的墙 cobblestone 16、给暗处一点光 torch 8；`R9-nightfall_watch.snbt`）经 `ftb_reload` 生效（`Loaded 1 chapter groups, 4 chapters, 9 quests`）；13:01:39 游戏内 CHAT「天光已经收尽…夜认得光，也认得住守光的人。」（`R9-game-log.txt`）。
+- 第二段事件（给石头完成 Dawn 的采集任务）：`/give @s minecraft:stone 3`（13:02:47）→ waker `woke session session-1304f7a9-… for advancement ×14, quest_completed ×2 (lastSeq=18)`；DSH 调用 `get_state`、`get_events`、`ftb_get_progress`、`story_get`、`story_add_summary`、`title`、`say`（`R9-mcp.log` 全部 ok）；`story.json` summaries 新增第 2 条「Dev 备齐了十六根木柴，又凿下三块石头…守夜的第一件事成了，第二件还差一圈圆石。」，`lastEventSeq=18`（`R9-story.json`）；13:03:08 CHAT「木柴够了。石头的脾气你也摸清了…去攒十六块圆石，把那一圈墙垒起来，再插一支火把。」——两段摘要/播报前后承接第一段任务 → 验收达成。
+
+**失败与回退**
+- 第一次 `posttype` 给 `minecraft:oak_log 4` 没有产生新事件：First Fire 在该存档早先（R8）已完成并持久化 → 改给 `minecraft:stone 3` 触发 Dawn 的 item 任务，事件正常入流（`quest_completed ×2`）。
+- `FMLPaths` 不在 Forge 1.20.1 运行时 jar 中 → 改用 `MinecraftServer.getWorldPath(LevelResource.ROOT)`。
+- wincu 点击 MC 窗口前需 `activate_window`，否则被 DSH 窗口遮挡报 `HOST_INPUT_DENIED`/`POINT_COVERED`。
+- 收尾用 `job_kill` 停 MCP server 与 waker（上轮宽泛 powershell 匹配曾误杀 DSH 子进程）。
+
+**偏差与遗留**
+- `mod/run/config/storyweaver-common.toml` 中已经生成的旧 `story.preset` 不会随新默认值自动更新（仅新配置生效；DSH preset 的 persona 已用正式版平文并通过 toggle 重载）。
+- 本轮真机验收仍由手工 `posttype` 命令触发事件（R8 方式）；块 3 的 mcbot（R11–R12）计划替代手工输入。
+- `player_leave` 未在游戏内实测；narration 关闭行为待 R10 设置验收。
+
+**下一轮候选**：R10 — 闭环验收与播报设置最小集（真实流程「事件 → 剧情 → 新任务 → 完成 → 新剧情」；narration / 语言 / 频道设置）。
+
+---
+
 ## R8 — FTB 任务完成事件回传：quest_completed → 事件流 → waker（2026-12-26）
 
 **目标**：订阅 FTB Quests 的对象完成事件（`ObjectCompletedEvent.QuestEvent`，经 Architectury `Event` 注册，反射接入、不依赖编译期 classpath），把任务完成写入 `EventStore`（事件类型 `quest_completed`）；`bridge/waker.mjs` 默认唤醒类型加入 `quest_completed`。验收：在游戏内完成一个任务 → `/events` 出现 `quest_completed` → waker 唤醒 DSH 会话并由会话播报；DEVLOG R8 + commit `R8:`。
@@ -317,3 +355,7 @@
 - 2026-12-26 R8：`quest_completed` 事件数据字段 = questId/code/title/chapterId/teamId/teamName/players/timeMs；`waker` 默认唤醒类型包含 quest_completed。
 - 2026-12-26 R8：FTB 的 `/ftbquests change_progress complete` 命令不触发完成事件（只写进度），验收必须走真实任务进度（give 物品等）触发；`change_progress` 仍可用于状态回读测试。
 - 2026-12-26 R8：DSH MCP 客户端在 server 不在线时启动会进入断连（工具不注册），server 起来后需对 `include:storyweaver-mcp` disable→enable 重连，会话中工具才会出现在 function list。
+- 2026-12-26 R9：`story.json` 放存档内 `saves/<world>/storyweaver/story.json`，随世界存档保存/复制；用 `MinecraftServer.getWorldPath(LevelResource.ROOT)` 定位（FMLPaths 不在 Forge 运行时 jar）。
+- 2026-12-26 R9：story_* 每次变更 `lastEventSeq = events.latestSeq()`，临时文件+move 原子写；addSummary 上限 100 条丢最旧；openChapter 先关闭旧 active 章节。
+- 2026-12-26 R9：预设提示词放两处同一文本：mod 配置 `story.preset` 默认值（DEFAULT_PRESET）与 DSH preset persona；已生成的旧 `storyweaver-common.toml` 不自动覆盖。
+- 2026-12-26 R9：真机验收触发真实任务完成仍用 `posttype` 给物品（R8 路线）；MCP server 与 waker 用后台 job 管理、验收后 `job_kill`。

@@ -19,6 +19,7 @@ const json = (res, status, obj) => { res.writeHead(status, { 'Content-Type': 'ap
 
 // ---------- stub mod HTTP bridge ----------
 const modCalls = [];
+let storyBook = { version: 1, worldview: '', tone: '', chapters: [], summaries: [], nextChapterId: 1, lastEventSeq: 3, updatedAt: 0 };
 const allEvents = [
   { seq: 1, timeMs: 1, type: 'player_join', data: { player: 'Dev' } },
   { seq: 2, timeMs: 2, type: 'chat', data: { player: 'Dev', message: 'hi' } },
@@ -51,6 +52,26 @@ const modServer = http.createServer(async (req, res) => {
     if (b.fail) return json(res, 500, { ok: false, error: 'ftbquests reload failed (result=0, success=false)' });
     return json(res, 200, { ok: true, command: 'ftbquests reload', result: 1, chapters: 2, quests: 5 });
   }
+  if (req.method === 'GET' && url.pathname === '/story') return json(res, 200, storyBook);
+  if (req.method === 'POST' && url.pathname === '/story/worldview') {
+    const b = JSON.parse(body || '{}');
+    storyBook = { ...storyBook, worldview: b.worldview || '', tone: b.tone ?? storyBook.tone };
+    return json(res, 200, storyBook);
+  }
+  if (req.method === 'POST' && url.pathname === '/story/chapter') {
+    const b = JSON.parse(body || '{}');
+    if (!b.title) return json(res, 400, { ok: false, error: 'missing non-empty string field: title' });
+    const chapters = storyBook.chapters.map((c) => c.status === 'active' ? { ...c, status: 'finished' } : c);
+    chapters.push({ id: storyBook.nextChapterId, title: b.title, summary: b.summary || '', status: 'active', openedAtMs: 7 });
+    storyBook = { ...storyBook, chapters, nextChapterId: storyBook.nextChapterId + 1 };
+    return json(res, 200, storyBook);
+  }
+  if (req.method === 'POST' && url.pathname === '/story/summary') {
+    const b = JSON.parse(body || '{}');
+    if (!b.text) return json(res, 400, { ok: false, error: 'missing non-empty string field: text' });
+    storyBook = { ...storyBook, summaries: [...storyBook.summaries, { timeMs: 9, text: b.text }] };
+    return json(res, 200, storyBook);
+  }
   return json(res, 404, { ok: false, error: 'not found' });
 });
 const modPort = await listen(modServer);
@@ -77,7 +98,7 @@ check('notification gets 202 with empty body', note.status === 202 && note.text 
 
 const listed = await rpc({ jsonrpc: '2.0', id: id(), method: 'tools/list' });
 const toolNames = (listed.json?.result?.tools || []).map((t) => t.name).sort().join(',');
-check('tools/list exposes state/events/say/title + FTB read/write/reload tools', toolNames === 'ftb_get_progress,ftb_list_chapters,ftb_list_quests,ftb_reload,ftb_write_chapter,get_events,get_state,say,title', toolNames);
+check('tools/list exposes state/events/say/title + story + FTB read/write/reload tools', toolNames === 'ftb_get_progress,ftb_list_chapters,ftb_list_quests,ftb_reload,ftb_write_chapter,get_events,get_state,say,story_add_summary,story_get,story_open_chapter,story_set_worldview,title', toolNames);
 check('every tool has an inputSchema', (listed.json?.result?.tools || []).every((t) => t.inputSchema?.type === 'object'));
 
 const call = (name, args) => rpc({ jsonrpc: '2.0', id: id(), method: 'tools/call', params: { name, arguments: args ?? {} } });
@@ -122,6 +143,20 @@ check('ftb_reload failure comes back as a tool error', reloadBad.json.result.isE
 const badSay = await call('say', {});
 check('tools/call say without message returns isError', badSay.json.result.isError === true && /non-empty/.test(badSay.json.result.content[0].text), badSay.text);
 
+
+const storyCall = await call('story_get');
+check('tools/call story_get hits GET /story', JSON.parse(storyCall.json.result.content[0].text).version === 1 && modCalls.some((c) => c.method === 'GET' && c.url === '/story' && c.auth === 'Bearer testtoken'), storyCall.text);
+const wvCall = await call('story_set_worldview', { worldview: 'A world where stories write themselves.', tone: 'mythic' });
+const wvReq = modCalls.filter((c) => c.url === '/story/worldview').pop();
+check('tools/call story_set_worldview posts worldview + tone', wvCall.json.result.isError === false && JSON.parse(wvCall.json.result.content[0].text).worldview === 'A world where stories write themselves.' && JSON.parse(wvReq.body).tone === 'mythic', wvCall.text);
+const chCall = await call('story_open_chapter', { title: 'The Awakening', summary: 'Dev woke up.' });
+const chReq = modCalls.filter((c) => c.url === '/story/chapter').pop();
+check('tools/call story_open_chapter posts title + summary', chCall.json.result.isError === false && JSON.parse(chReq.body).title === 'The Awakening' && JSON.parse(chReq.body).summary === 'Dev woke up.' && JSON.parse(chCall.json.result.content[0].text).chapters.length === 1, chCall.text);
+const sumCall = await call('story_add_summary', { text: 'First Fire was completed.' });
+const sumReq = modCalls.filter((c) => c.url === '/story/summary').pop();
+check('tools/call story_add_summary posts text and returns summaries', sumCall.json.result.isError === false && JSON.parse(sumReq.body).text === 'First Fire was completed.' && JSON.parse(sumCall.json.result.content[0].text).summaries.length === 1, sumCall.text);
+const sumBad = await call('story_add_summary', {});
+check('story_add_summary without text returns isError', sumBad.json.result.isError === true && /text/.test(sumBad.json.result.content[0].text), sumBad.text);
 const unknown = await call('nope');
 check('tools/call unknown tool returns isError', unknown.json.result.isError === true, unknown.text);
 
