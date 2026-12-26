@@ -74,9 +74,10 @@ export class DshApi {
     return await this.call('session/prompt', { args: { request } });
   }
 
-  // session/modelCatalog gives the default provider/model/reasoningEffort for new sessions.
+  // models/catalog gives the default provider/model/reasoningEffort for new sessions.
+  // DSH 0.3 moved this from session/modelCatalog to the models namespace.
   async modelCatalog() {
-    return await this.call('session/modelCatalog', { args: {} });
+    return await this.call('models/catalog', { args: {} });
   }
 
   // API-created sessions have no model until selectModel is called; without it a turn ends with no LLM call.

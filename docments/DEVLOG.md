@@ -402,3 +402,4 @@
 - 2026-12-26 R10：Forge COMMON 配置不热重载——改 narration/language/channels 后必须重启 runClient 生效；R10 的 Run A/B/C 因此各重启一次。
 - 2026-12-26 R10：`ftb_list_quests` 新增字符串 `code`（16 位 hex）优先于数字 `chapter`；FTB 加载重分配的 64 位 id 经 LLM/JS number 会被舍入（2077408720298912914 → ...913000 报 unknown chapter），此坑记入决策日志。
 - 2026-12-26 R10：轮转日志 `run/logs/2026-12-26-*.log.gz` 保存了 Run A/B 的 CHAT 行（MSYS 无 zcat/gzip，用 python gzip 解压）；latest.log 仅留 Run C。
+- 2026-12-26 DSH 0.3.0-rc.5 更新：`session/modelCatalog` → `models/catalog`（dsh-api.mjs 已改，实测可用）；`waker.mjs` 默认 URL 改为 `STORYWEAVER_DSH_URL || DSH_WEB_URL || 旧56532`；storyweaver 两插件行仍 enabled/active。桌面操控现分 CUWin 插件与 DSH 官方（自动电脑操作/cua_run_code）两引擎且同会话互斥，纪律已写入 COMPUTER-USE.md §1/§7。

@@ -11,7 +11,8 @@ import { readModToken } from './mcp-server.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..');
 const MOD_URL = (process.env.STORYWEAVER_MOD_URL || 'http://127.0.0.1:25585').replace(/\/+$/, '');
-const DSH_URL = process.env.STORYWEAVER_DSH_URL || 'http://127.0.0.1:56532';
+// DSH exports DSH_WEB_URL to tools it spawns; the GUI port is not stable across launches.
+const DSH_URL = process.env.STORYWEAVER_DSH_URL || process.env.DSH_WEB_URL || 'http://127.0.0.1:56532';
 const CWD = process.env.STORYWEAVER_CWD || REPO;
 const PRESET = process.env.STORYWEAVER_DSH_PRESET || 'storyweaver';
 const POLL_MS = Number(process.env.STORYWEAVER_POLL_MS || 5000);

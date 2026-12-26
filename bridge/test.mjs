@@ -179,7 +179,7 @@ const dshServer = http.createServer(async (req, res) => {
   if (!String(req.headers.cookie || '').startsWith('dsh-auth-')) return json(res, 401, { error: 'unauthorized' });
   const ok = (value) => json(res, 200, { type: 'server-response', rpcId: body.rpcId, result: { ok: true, value } });
   if (req.url === '/api/session/create') return ok({ sessionId: 'sess-test' });
-  if (req.url === '/api/session/modelCatalog') return ok({ default: { provider: 'stub-provider', model: 'stub-model', reasoningEffort: 'high' } });
+  if (req.url === '/api/models/catalog') return ok({ default: { provider: 'stub-provider', model: 'stub-model', reasoningEffort: 'high' } });
   if (req.url === '/api/session/selectModel') return ok({ selected: body.payload?.args?.request });
   if (req.url === '/api/session/prompt') return ok({ accepted: true });
   return json(res, 404, { error: 'not found' });
@@ -195,8 +195,8 @@ check('waker created DSH session with preset + cwd', createCall?.body?.payload?.
 const promptCall = dshCalls.find((c) => c.url === '/api/session/prompt');
 const promptReq = promptCall?.body?.payload?.args?.request;
 check('waker prompts that session with the events', promptReq?.sessionId === 'sess-test' && /player_join/.test(promptReq?.content?.[0]?.text || '') && /Dev/.test(promptReq?.content?.[0]?.text || ''), JSON.stringify(promptCall?.body));
-const catalogCall = dshCalls.find((c) => c.url === '/api/session/modelCatalog');
-check('waker reads session/modelCatalog default', catalogCall?.body?.payload?.args !== undefined, JSON.stringify(catalogCall?.body));
+const catalogCall = dshCalls.find((c) => c.url === '/api/models/catalog');
+check('waker reads models/catalog default', catalogCall?.body?.payload?.args !== undefined, JSON.stringify(catalogCall?.body));
 const selectCall = dshCalls.find((c) => c.url === '/api/session/selectModel');
 const selectReq = selectCall?.body?.payload?.args?.request;
 check('waker selects a model on the new session', selectReq?.sessionId === 'sess-test' && selectReq?.provider === 'stub-provider' && selectReq?.model === 'stub-model' && selectReq?.reasoningEffort === 'high', JSON.stringify(selectCall?.body));
