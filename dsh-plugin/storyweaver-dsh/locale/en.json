@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "StoryWeaver",
+    "description": "Runs the StoryWeaver AI narrative host for a modded Minecraft world: 16 storyweaver_* native tools, an in-process event waker, a config page, and a storyweaver agent preset. Requires the StoryWeaver Forge mod and its local HTTP bridge (127.0.0.1:25585)."
+  }
+}

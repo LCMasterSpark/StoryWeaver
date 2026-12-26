@@ -4,6 +4,33 @@
 
 ---
 
+## R23 — 退休独立桥 + 打包分发（2026-12-27）
+
+**目标**：退休独立 `bridge/`（MCP server :25586 + 独立 waker + dsh-api），`storyweaver-dsh` 成为唯一 DSH 侧安装物（工具 + waker + 配置页 + 预设）；清理旧启停脚本；mod 地址/token 来源定案；文档改为产品形态。验收：干净/重装 `install_bundle` 一次 + 放 mod 即用；无 :25586、无手工 node 进程；README / TROUBLESHOOTING 更新；证据。
+
+**不做**：不改 mod HTTP 契约；不引新 npm 依赖；不做 FTB Teams 双人（R24）；不把 DSH/LLM 逻辑塞进 mod；mcbot 不并入产品插件（保留自用脚本）。
+
+**改动**：
+- 删除 `bridge/` 全部（`git rm -r bridge`：dsh-api.mjs、mcp-server.mjs、package.json、snapshots.mjs、waker.mjs、test.mjs；测试已由 R22 `dsh-plugin/storyweaver-dsh/test/test.mjs` 47 checks 承接）。
+- 删除 `scripts/start-storyweaver.sh`、`scripts/stop-storyweaver.sh`（旧 mcp-server+waker+mcbot 三合一）；新增 `scripts/run-client.sh`（只起 Forge runClient，日志 `scripts/.run/runclient.log`）；保留 mcbot 自用 `scripts/mcbot-driver.mjs`、`scripts/mcbot-call.py`。
+- `dsh-plugin/storyweaver-dsh/cordis.patch.yml`：移除 legacy `storyweaver-mcp`（@deepseek-ai/dsh-mcp-client，:25586）行；只留 `storyweaver` 产品行 + `preset-storyweaver` 预设行；头部注释同步。
+- `dsh-plugin/storyweaver-dsh/package.json` description 去掉 legacy 字样；新增 `locale/en.json`、`locale/zh.json`（`meta.title` / `meta.description`，Plugins 页显示元数据）。
+- **mod 地址/token 来源定案**：地址 = 插件 settings `modUrl`（默认 `http://127.0.0.1:25585`，即时生效）；token = 插件 settings `token`（只写不读，响应恒回空）→ 留空则环境 `STORYWEAVER_TOKEN` → 再留空读 `mod/run/config/storyweaver-common.toml` 的 `token`。人格/预设提示词单源 = `cordis.patch.yml` 的 agent preset persona（mod `story.preset` 仅兼容留档）。
+- 文档产品化：`docments/TROUBLESHOOTING.md` 重写（安装与启动顺序、无独立 node 进程、`storyweaver_*` 工具、waker 设置与状态文件 `$DSH_HOME/storyweaver/waker-state.json`、配置重载、事件 seq、日志取证、LAN 端口、报错速查）；`docments/MCBOT.md` 去掉 bridge/一键脚本描述、改 `run-client.sh` + `mcbot-driver.mjs`；`docments/README.md` 架构改「两件安装物」。
+
+**验收证据**（`docments/evidence/R23-reinstall-wake.txt`）：
+- `node dsh-plugin/storyweaver-dsh/test/test.mjs` → 47 checks passed。
+- `plugin_manager remove_bundle @local/storyweaver-dsh`（applied）→ `install_bundle` 指向绝对目录 `D:\JAVA项目\拼好整合包\dsh-plugin\storyweaver-dsh` → changed true / application applied / bundle `@local/storyweaver-dsh` 0.1.0（pnpm link；此前对已安装 spec 返回 `already-installed` 符合文档）。
+- 重装后 `POST /api/storyweaver/describe` 200（revision 12，token ""）、`/test` 200（world New World, playerCount 1, latestSeq 8, narration true, zh_cn, channels chat/title）。
+- 无 MCP 行 + 重装后现场 `!R23 no-mcp wake test` 与 `!R23 reinstall wake test`：`/events` seq5/6、seq7/8 `player_message`+`chat`；waker state 推进 lastSeq 6 → 8（lastWakeMs 1798307958668）；解码同一 storyweaver 会话显示原生工具调用（storyweaver_get_state / get_events / story_get / story_add_summary / say delivered 1），**无任何 mcp__storyweaver__ 工具**。
+- 端口 `netstat` 仅 `127.0.0.1:25585`（游戏 mod pid 45512）；无 :25586；node.exe 进程（除无关 qq-bridge 三个）为空 → 无手工 node 进程。
+- 打包覆盖检查：package.json `files` 覆盖全部运行文件（lib/*.js 5 个 + cordis.patch.yml + locale/*.json + icon.svg），lib 内相对 import 仅 ./modtools.js ./snapshots.js ./waker.js（全在包内）。
+
+**偏差与遗留**：
+- 「干净 profile」首次安装：未能在不打断运行中桌面会话/不新建第二 DSH 实例的前提下建立空白 profile；以当前 profile 的 **remove_bundle → install_bundle 绝对目录一次** 验证安装路径（applied），并把新建 profile 复验列为遗留（R25 或用户醒后若需）。
+- R21 遗留的 DSH Web 设置页截图仍因 CUA `APP_ACCESS_TIMED_OUT` 未补拍（不重试；待用户授权）。
+- 旧 `tools/` 目录里的临时脚本仍有少量引用 `bridge/`（不在仓库内，不影响产品）。
+
 ## R22 — 工具层与 waker 迁入插件（进程内，无 25586 / 无 cookie）（2026-12-27）
 
 **目标**：把 13 个 mod 工具 + 3 个快照工具搬入 `@local/storyweaver-dsh` 原生工具（`storyweaver_*`），waker 进程内化：每 tick 轮询 mod `/events`（带 R18/R19 的纪元重置、512 分页、quest 去重、失败重建重试、最小唤醒间隔合并、`player_message`），唤醒走 DSH 运行时 `sessionController`（建会话/选默认模型/prompt），不再需要 `bridge/mcp-server.mjs` 的 :25586 与 cookie；状态存插件数据目录。
@@ -807,3 +834,7 @@
 - 2026-12-27 R22：进程内 waker 用 DSH `sessionController`（`create({cwd,agentPreset:'storyweaver'})` / `agentDefaultModel.currentSelection()` / `selectModel` / `prompt({mode:'queue', requestId}, AbortSignal.timeout(120000))`），状态存 `$DSH_HOME/storyweaver/waker-state.json`（与旧 bridge state 文件区分），每 tick 读 settings 实时值（wakerEnabled/wakeTypes/pollMs/minWakeIntervalMs/modUrl/token）；不再需要 :25586 与 cookie。
 - 2026-12-27 R22：`cordis.patch.yml` 预设中 `mcp__storyweaver__*` 全部换为 `storyweaver_*`；`storyweaver-mcp` row 标 legacy，留 R23 退休；`test/test.mjs` 用 plain node（无依赖）+ mock mod HTTP + mock DSH client，`npm test` = `node test/test.mjs`。
 - 2026-12-27 R22：CUA 对 java.exe 窗口按压 Escape 关闭 F9 配置页成功（Minecraft 窗口 1510824）；`!` 聊天由 `tools/tw/posttype.py` 注入，触发 `player_message` 现场唤醒。
+- 2026-12-27 R23：退休独立 bridge/ 与 :25586/旧启停脚本；scripts/ 只留 run-client.sh（起 runClient）与 mcbot 自用 driver/call。
+- 2026-12-27 R23：mod 地址/token 来源定案：settings modUrl；token（只写不读）→ STORYWEAVER_TOKEN → mod TOML token；人格提示词单源 cordis.patch.yml agent preset。
+- 2026-12-27 R23：干净 profile 未实测（避免破坏运行中 DSH profile 或另起实例）：以当前 profile remove_bundle→install_bundle 绝对目录验证安装路径（applied），记遗留。
+- 2026-12-27 R23：为插件显示补 locale/en.json、locale/zh.json（meta.title/description），package files 已含 locale/*.json（此前声明但缺文件）。

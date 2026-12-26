@@ -1,97 +1,88 @@
 # StoryWeaver 排查手册（TROUBLESHOOTING）
 
-面向本地单机/小型局域网：Forge 1.20.1 `runClient` + mod HTTP 桥（25585）+ Node MCP server（25586）+ waker + DSH 预设 `storyweaver`。
+面向本地单机/小型局域网：Forge 1.20.1 模组（mod HTTP 127.0.0.1:25585）+ DSH 桌面版 + `storyweaver-dsh` 插件（16 个 `storyweaver_*` 原生工具、进程内 waker、配置页、agent 预设）。
+R23 起不再有独立 `bridge/` Node 进程、:25586 端口或手工启停脚本。
 
-## 1. 端口与启动顺序
+## 1. 安装与启动顺序
+
+两件安装物：
+
+1. **StoryWeaver mod**：把 mod jar 放进游戏的 `mods/`（开发环境 `mod/run/mods/` 或 Forge 实例的 `mods/`，FTB Quests 四件套照常安装）。
+2. **`dsh-plugin/storyweaver-dsh` DSH bundle**：DSH 里 **Plugins → Add plugin** 选该目录，或在有 `plugin_manager` 时 `install_bundle` 指向绝对目录。装一次即可（本机已安装于 profile `desktop`）。
+
+启动顺序：进入世界 → mod 在 `127.0.0.1:25585` 起 HTTP 桥（日志 `StoryWeaver bridge bound to http://127.0.0.1:25585`）→ DSH 插件内的 waker 每 tick 轮询 mod `/events`，命中唤醒类型时创建/复用 `storyweaver` 会话并调用 `storyweaver_*` 工具。**不需要另开任何 Node 进程，也没有 :25586。**
 
 | 端口 | 服务 | 谁拉起 | 说明 |
 |---|---|---|---|
-| 25585 | mod HTTP 桥（Bearer token） | 游戏内 mod（进世界后） | 日志 `StoryWeaver bridge bound to http://127.0.0.1:25585`；`/state` `/events` `/story` `/ftb/*` `/tool/*` |
-| 25586 | MCP server（streamable-http `/mcp`） | DSH 插件 `include:storyweaver-mcp`（`storyweaver-dsh` bundle）或 `scripts/start-storyweaver.sh` | 给 AI 会话提供 `mcp__storyweaver__*` 工具 |
-| 随机 | 局域网 LAN（`/publish true survival`） | 游戏暂停菜单/命令 | 只给 mcbot 自用；AI FTB 产品链路不需要（见 MCBOT.md） |
+| 25585 | mod HTTP 桥（Bearer token） | 游戏内 mod（进世界后） | `/state` `/events` `/story` `/ftb/*` `/tool/*`；只监听回环 |
+| 随机 | 局域网 LAN（`/publish true survival`） | 游戏内命令 | 只给 mcbot 自用（见 MCBOT.md）；产品链路不需要 |
 
-启动顺序：runClient 进世界（25585 起来）→ mcp-server（25586）→ 在 DSH 里把 `include:storyweaver-mcp` disable 再 enable（让 MCP client 重连 25586）→ waker（轮询 `/events` 唤醒 DSH 预设会话）。
-
-快捷：`bash scripts/start-storyweaver.sh [LAN 端口]` 起 mcp-server + waker + mcbot driver（日志在 `scripts/.run/*.log`）；`bash scripts/stop-storyweaver.sh` 停。仅 AI FTB 链路可只起前两个（脚本不传 LAN 端口时只起 mcp-server + waker）。
+开发环境启动游戏：`bash scripts/run-client.sh`（脚本只起 Forge `runClient`，日志在 `scripts/.run/runclient.log`）。
 
 ## 2. 进程定位（Windows）
 
-MSYS 的 `$!` / `kill` 不是 Windows PID；用 PowerShell 命令行匹配：
+- 游戏：`Get-CimInstance Win32_Process -Filter "Name='java.exe'"`；窗口标题 `Minecraft* Forge 1.20.1 ...`（单人 `- Singleplayer`，LAN `- Multiplayer (LAN)`）。
+- 产品链路**没有**独立 `node.exe`；工具与 waker 都跑在 DSH 宿主进程内。监听端口应只有 `127.0.0.1:25585`（`netstat -ano | findstr :25585`）。
+- 如果还能看到命令行含 `bridge/mcp-server.mjs` 或 `bridge/waker.mjs` 的 `node.exe`，那个进程来自 R23 之前的旧版（目录已退休）；关掉它即可，新链路不依赖它。
+- 自用脚手架 mcbot（可选）：`scripts/mcbot-driver.mjs` 或 vendor `minecraft-mcp-server/dist/main.js`。
 
-```bash
-powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | Where-Object { \$_.CommandLine -like '*bridge/waker.mjs*' } | Select-Object ProcessId,CommandLine"
-```
+## 3. `storyweaver_*` 工具消失 / 调用失败
 
-- MCP server：命令行含 `bridge/mcp-server.mjs`
-- waker：命令行含 `bridge/waker.mjs`
-- mcbot driver（自用）：`scripts/mcbot-driver.mjs` 或 vendor `minecraft-mcp-server/dist/main.js`
-- 游戏：`Get-CimInstance Win32_Process -Filter "Name='java.exe'"`；窗口标题 `Minecraft* Forge 1.20.1 ...`（单一世界时 `- Singleplayer`，LAN 时 `- Multiplayer (LAN)`）
-
-## 3. MCP 工具消失 / `mcp__storyweaver__*` 调用失败
-
-- 现象：DSH 会话里没有 `mcp__storyweaver__*` → 查 `netstat -ano | findstr :25586` 与 `scripts/.run/mcp-server.log`（独立 mcp-server 时）。
-- 修复：`plugin_manager set_plugin include:storyweaver-mcp enabled=false`，再 `enabled=true`（MCP client 重连）。注意别误操作 `include:mcbot`。
-- `mod bridge HTTP 401: unauthorized`：token 不一致。核对 `mod/run/config/storyweaver-common.toml` 的 `token`（或 `STORYWEAVER_TOKEN` / `STORYWEAVER_CONFIG` 指向的 TOML）。
-- `fetch failed` / `ECONNREFUSED 127.0.0.1:25585`：mod 没起来（未进世界/世界还在加载）。先进世界，等日志 `bridge bound to ...`。
-- 插件列表里 `better-sidebar` 的 import 报错与本项目无关，可忽略。
+- 现象：DSH 会话里没有 `storyweaver_*` 工具 → 确认 `storyweaver-dsh` bundle 已安装且 row `storyweaver` 处于 active（Plugins 页，或 `plugin_manager list_plugins` 查 `include:storyweaver`）。改过磁盘文件后需重载：Plugins 里把它失效→启用，或 `plugin_manager set_bundle @local/storyweaver-dsh enabled=false→true`（触发 profile recomposition；新行为请用**新会话**验证）。
+- 工具名是 `storyweaver_<name>`（如 `storyweaver_get_state`）；`mcp__storyweaver__*` 属于 R23 移除的旧 MCP 行，若还出现说明装的是旧版 patch，重载/重装 bundle。
+- `mod bridge HTTP 401: unauthorized`：token 不一致。插件设置里的 token 只写不读（响应恒为空）；留空时回退读 `mod/run/config/storyweaver-common.toml` 的 `token`，其次环境变量 `STORYWEAVER_TOKEN`。核对并统一。
+- `fetch failed` / `ECONNREFUSED 127.0.0.1:25585`：mod 还没进世界，或 TOML 的桥接 host/port 改过但游戏未重启。进世界后等日志 `bridge bound to ...`；插件设置的 `modUrl` 默认 `http://127.0.0.1:25585`。
+- 插件配置页 API：`POST /api/storyweaver/{describe,mutate,test}`；`/test` 就是“测试连接”，会调 mod `/state`。
 
 ## 4. waker 不唤醒 / 重复唤醒
 
-不唤醒，按顺序查：
-
-1. 看 waker 日志（`scripts/.run/waker.log` 或后台 job 输出）：带时间戳 `[ISO] [storyweaver-waker] ...`；失败会打 `tick failed: ...`（mod/DSH 不可达只记错不退出）。
-2. state 文件 `bridge/.waker-state.json`（`STORYWEAVER_WAKER_STATE` 可改路径）：`world`、`lastSeq`、`sessionId`、`wokenQuestKeys`。`lastSeq` 已到 `/state` 的 `latestSeq` 且没有新事件 → 本来就不会唤醒。
-3. 唤醒类型：`STORYWEAVER_WAKE_TYPES` 默认 `player_join,player_leave,player_death,advancement,quest_completed`；`chat` 不在默认内（聊天对话入口见 R19 的 `player_message`）。
-4. DSH 地址：waker 用 `STORYWEAVER_DSH_URL || DSH_WEB_URL || http://127.0.0.1:56532`。DSH 0.3 的 GUI 端口每次启动会变，务必让 waker 从 DSH 环境继承 `DSH_WEB_URL`（或显式设 `STORYWEAVER_DSH_URL`）。
-5. 会话 prompt 失败：自动清 `sessionId` 重建会话 + 选模型后重试一次（日志 `prompt failed (...); recreating session and retrying once`）；两次都失败则抛错，**不推进 `lastSeq`**，下一 tick 重来。
-6. 事件分页：`/events` 单次最多 512 条，waker 会自动翻页到返回不足 512 条；不用手工改 limit。
-
-重复唤醒：
-
-- `quest_completed` 按 `code + 排序后的 players` 去重（state `wokenQuestKeys`，上限 1000，纪元重置时清空）；重复事件不再唤醒并打日志 `ignored duplicate quest_completed: ...`。不同 code/players 属于新事件，正常唤醒。
-- 游戏重启/换世界：`/state` 的 `latestSeq < state.lastSeq` → 纪元重置（`lastSeq=0`、quest keys 清空）；世界名变化还会清空 `sessionId`（下次唤醒新建会话）。若重启后 `latestSeq` 恰好等于旧 `lastSeq`（事件数刚好一样且无新事件），不会触发重置/唤醒；等新事件即可，需要立刻重放就停 waker、删 state 文件再启动。
-- 不要同时跑两个 waker（两个进程共用一个 state 会重复唤醒）。
+- 设置来源：Plugins → **StoryWeaver** 行配置（或设置的 StoryWeaver 节）。字段：`modUrl`、`token`、`wakerEnabled`、`wakeTypes`（默认 `player_join,player_leave,player_death,advancement,quest_completed,player_message`）、`pollMs`（默认 5000）、`minWakeIntervalMs`（默认 30000）、`persona`。保存即生效（`.volatile()`，waker 每 tick 读取）。
+- 状态文件：`$DSH_HOME/storyweaver/waker-state.json`（`lastSeq`/`sessionId`/`world`/`wokenQuestKeys`/`lastWakeMs`）。删除后从 `lastSeq=0` 重新处理当前纪元事件，可能重复唤醒一次。
+- 常见原因：
+  - `wakerEnabled` 关；或事件类型不在 `wakeTypes`。`chat` 默认只采集不唤醒；`!` 前缀聊天（`chat.triggerPrefix`，默认 `!`）或 `/storyweaver ask` 会产生 `player_message`，默认唤醒。
+  - 在 `minWakeIntervalMs` 窗口内：新事件不推进 `lastSeq`，延后到窗口结束后合并一次唤醒（日志 `deferring N event(s)`）。
+  - 游戏重启后事件 `seq` 从 1 重新开始：waker 检测 `latestSeq < lastSeq` 自动纪元重置；世界变化会新开会话。
+  - `prompt` 失败会清 `sessionId` 重建并重试一次；两次失败抛错且不推进 `lastSeq`，下一 tick 重试。
+- 重复唤醒：`quest_completed` 按 `code + 排序后的 players` 去重（state `wokenQuestKeys`，上限 1000）；若仍重复，检查是否删过状态文件或还跑着旧版 waker。
 
 ## 5. 配置不热重载
 
-- 手工改 `mod/run/config/storyweaver-common.toml` **不会**热重载。
-- 桥接三项（`bridge.host` / `bridge.port` / `bridge.token`）：改后需重启 runClient；独立 mcp-server 需重启 + DSH 里 `include:storyweaver-mcp` disable→enable；waker 也要重启（重新读 token）。
-- `settings.narration` / `settings.channels` / `settings.language` / `collectChat`：在游戏内按 **F9** 打开 StoryWeaver 配置页保存，写回 TOML 并即时生效（`/state` 立刻回读新值）。R19 起另有 `/storyweaver config reload`（本阶段手工改 TOML 仍需 F9 保存或重启）。
-- 快照 `snapshot_restore` 的 `config` 域：只写回 TOML，不热生效（返回的 `notes` 会提示重启 runClient）。
-- 预设/人格文案：在 `dsh-plugin/storyweaver-dsh/cordis.patch.yml`（DSH 侧单源）；改后重载/重启 DSH 插件。mod TOML 的 `story.preset` 是遗留兼容字段（dead）。
+- 游戏内 F9 配置页保存是即时的：写回运行时 + `storyweaver-common.toml`，`/state` 同步。
+- `/storyweaver config reload` 用 nightconfig `TomlParser` 从磁盘重载 narration/language/channels/cooldown/prefix 等；非法值被拒并保留旧值（日志 `StoryWeaver config reload failed: ...`）。
+- 桥接三项（`bridge.host` / `bridge.port` / `bridge.token`）改动仍需**重启 runClient** 重新监听；插件里的 `modUrl` 设置可即时改。
+- 游戏设置 vs 插件设置：mod 设置管游戏内行为（播报开关、频道、语言、collectChat、聊天触发前缀、播报频率、F9 配置页）；插件的 `storyweaver` settings 管 mod 地址/token / waker / persona。人格与预设提示词归 `dsh-plugin/storyweaver-dsh/cordis.patch.yml` 的 agent preset；mod 的 `story.preset` 仅兼容留档（dead config）。
 
 ## 6. 事件 seq 归 1 与事件历史
 
-- mod 的 EventStore 只在内存（ring 512 条），每次进世界/重启服务器 seq 从 1 重新计数；重启前的旧事件消失。
-- `/state` 的 `latestSeq` 是当前最高 seq；`/events?since=<seq>&limit=512` 只返回 `seq > since` 的内存事件（需 Bearer token）。
-- waker 的纪元重置（上节）是应对 seq 归 1 的机制；排障时别手工把 `lastSeq` 改成未来值。
+- mod `EventStore` 的 `nextSeq` 在每个服务器实例启动时从 1 重新计数（内存 ring 512 条）；`/state.latestSeq` 与 `/events?since=` 都以当前纪元为准。waker 通过 `latestSeq < lastSeq` 识别纪元重置。
+- 每页上限 512；waker 自动分页（`MAX_PAGES=40`）。人工排查：`curl -H "Authorization: Bearer <token>" "http://127.0.0.1:25585/events?since=0&limit=512"`。
 
 ## 7. 日志与取证路径
 
-- runClient / Gradle 日志：`D:/JAVA项目/tools/gradle-home/runclient*.log`（取编号最大的最新一份）；游戏日志 `mod/run/logs/latest.log`（含 `StoryWeaver bridge ...`、`StoryWeaver hooked FTB Quests ...`、`StoryWeaver reloaded story book ...`）。
-- 一键脚本日志：`scripts/.run/{mcp-server,waker,mcbot-driver}.log`。
-- 剧情书：`mod/run/saves/<world>/storyweaver/story.json`；任务书章节：`mod/run/config/ftbquests/quests/chapters/*.snbt`（`/ftb_reload` 后重载）；快照：`mod/run/.snapshots/<world>/<name>/`（`manifest.json` + `story/` + `ftb/quests/` + `config/`）。
-- DSH 会话转录（查 AI 到底调了什么工具）：`C:/Users/lenovo/.dsh/sessions/--D-JAVA~9879~76EE-~62FC~597D~6574~5408~5305--/<sessionId>/session.v4.jsonl.zstd`，用 `tools/tw/sessionlog.mjs <zstd> <out>` 解码。
-- 截图（CUA）：`C:/Users/lenovo/.dsh/attachments/v1/objects/<sha2>/<sha256>`；证据统一复制到 `docments/evidence/R*-*`。
-- 记录入口：`docments/DEVLOG.md`（每轮条目 + 决策日志）。
+- 游戏日志：开发环境 `mod/run/logs/latest.log`（`StoryWeaver ...` 行）；`runClient` 控制台日志 `scripts/.run/runclient.log`（或历史 `/d/JAVA项目/tools/gradle-home/runclient*.log`）。
+- 插件日志：DSH 宿主日志里 `[storyweaver-dsh]` 前缀行（host plugin ready、waker 唤醒/defer、失败重建重试等）。
+- waker 状态文件：`$DSH_HOME/storyweaver/waker-state.json`（本机 `C:/Users/lenovo/.dsh/storyweaver/waker-state.json`）。
+- DSH 会话记录：`$DSH_HOME/sessions/<workspace>/<sessionId>/session.v4.jsonl.zstd`（可用 `tools/tw/sessionlog.mjs` 解码）。
+- 快照与会话数据：`mod/run/.snapshots/<world>/<name>/`（`manifest.json` + `story/story.json` + `ftb/quests/` + `config/storyweaver-common.toml`）；游戏存档的离线整备份请在退出世界后直接复制 `saves/<world>/`（运行中不拍整存档）。
 
 ## 8. LAN 端口重取（mcbot 自用）
 
-- 每次进世界后在玩家聊天框发 `/publish true survival`（世界需 cheats/允许命令；第一参必须是 boolean，第二参是 gamemode）。成功后日志出现 `Started serving on <port>`，聊天栏出现 `Local game hosted on port [<port>]`。
-- 把新端口写进 `dsh-plugin/mcbot-dsh/cordis.patch.yml` 的 `--port`（DSH mcp client 引用的 mcbot 配置），或 `bash scripts/start-storyweaver.sh <port>` 重启 driver。详见 MCBOT.md。
-- 本机发聊天/命令可用 `tools/tw/posttype.py <hwnd> '<text>'`（PostMessage，无需前台）。
+- 每次 `/publish true survival` 的端口随机；看聊天栏 `[Dev: Local game hosted on port [N]]` 或日志 `Started serving on N`。
+- 把 N 传给 `node scripts/mcbot-driver.mjs N`（文件协议 driver 直接连 `127.0.0.1:N`，见 MCBOT.md）。与产品链路（mod 25585 + DSH 插件）无关，不需要改插件配置。
 
 ## 9. 常见报错速查
 
-| 报错 / 现象 | 原因 | 处理 |
+| 现象/报错 | 原因 | 处理 |
 |---|---|---|
-| `mod bridge HTTP 401: unauthorized` | token 不一致（TOML / `STORYWEAVER_TOKEN`） | 核对并统一 token；重启 mcp-server/waker |
-| `fetch failed` / `ECONNREFUSED 127.0.0.1:25585` | mod 未进世界或桥未绑定 | 进世界，等日志 `bridge bound` |
-| `mod bridge HTTP 503` | FTB Quests 未就绪/不可用 | 等世界加载完再试 |
-| `mod bridge HTTP 400: story book is unreadable: ...` | `POST /story/reload` 时磁盘 story.json 坏 | 内存旧书仍保留；修文件或 `snapshot_restore` 回滚后再 reload |
-| `snapshot not found: <name>` / `snapshot name must match` | 名字不存在或不符 `[A-Za-z0-9_-]{1,64}` | 先 `snapshot_list`，用合法名 |
-| `story files restored, but the mod story reload failed` | restore 写回后 mod reload 失败（mod 不在线/旧接口） | 看 mod 日志，`/story/reload` 或重启 runClient |
-| `DSH session/create returned no sessionId` / DSH 401 | DSH 未运行/未登录、`DSH_WEB_URL` 不对、`~/.dsh/.credentials.yaml` 缺 browser-session | 确认 DSH GUI 可访问；设对 `DSH_WEB_URL`/`STORYWEAVER_DSH_URL` |
-| `both prompt attempts failing`（`tick failed: DSH session/prompt failed: ...`） | DSH 回合失败/会话丢失 | waker 下 tick 自动重建会话重试；查 DSH 是否在运行 |
-| MCP 工具报 `Unknown tool` | mcp-server 是旧进程（无 snapshot 工具） | 重启 mcp-server，DSH disable→enable `include:storyweaver-mcp` |
-| F9 没反应 | 焦点不在游戏 / 被其他 Screen 占用 | 先 Esc 回 HUD 再按 F9；按键绑定在 Options → Controls → Key Binds 的 StoryWeaver 分类 |
+| `mod bridge HTTP 401: unauthorized` | token 不一致 | 核对 mod TOML 的 `token` / 插件设置 token / `STORYWEAVER_TOKEN` |
+| `mod bridge HTTP ...` / `ECONNREFUSED` | 25585 未监听或 modUrl 不对 | 进世界；`netstat -ano | findstr :25585`；核对插件 `modUrl` |
+| `storyweaver_*` 工具不存在 | bundle 未启用 / 旧会话 / 旧版 patch | 重载 bundle；新开会话 |
+| waker 不唤醒 | 见 §4 | 检查设置、唤醒类型、`minWakeIntervalMs`、状态文件 |
+| `narration rate limited` | say/title 触发 mod 频率限制 | 等冷却；在游戏 F9 配置页调 cooldown / maxPerMinute |
+| 配置页打不开 | 按键冲突或被改键 | Options → Controls → Key Binds → StoryWeaver → Open Storyweaver Config（默认 F9） |
+| 配置保存红字 | 端口须 1024-65535 / host 仅回环 / token 非空 | 按提示改 |
+| `snapshot already exists` | 同名快照 | 换名，或清理 `mod/run/.snapshots/<world>/<name>/` |
+| `snapshot not found` / `scopes must be ...` | 参数错 | 对照工具 schema |
+| 新任务不显示 | 只写盘未 reload | 调 `storyweaver_ftb_reload` |
+| 插件重装返回 `already-installed` | 同 spec 已安装 | 直接重载（enabled false→true）；要重装先 `remove_bundle` 再 `install_bundle` |
+| 插件设置保存后无变化 | waker 已停 / 设置服务问题 | 看 `[storyweaver-dsh]` 日志与 `/api/storyweaver/describe` 返回值 |

@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "main": "lib/index.js",
-  "description": "StoryWeaver DSH plugin: host config schema, config web page, 16 native storyweaver_* tools, in-process waker, a StoryWeaver agent preset, and the legacy bridge MCP client row",
+  "description": "StoryWeaver DSH plugin: host config schema, config web page, 16 native storyweaver_* tools, in-process waker, and a StoryWeaver agent preset",
   "exports": {
     ".": "./lib/index.js",
     "./client": "./lib/client.js",

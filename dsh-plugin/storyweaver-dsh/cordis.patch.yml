@@ -1,9 +1,7 @@
 # StoryWeaver DSH bundle:
 #  1) storyweaver: the product plugin row (host config schema, config web page, 16 native
-#     storyweaver_* tools, in-process waker; R21 config page, R22 native tools + waker)
-#  2) a legacy MCP client row for the old local bridge (node bridge/mcp-server.mjs,
-#     default http://127.0.0.1:25586/mcp) -> tools mcp__storyweaver__*; retired in R23
-#  3) a "storyweaver" agent preset: a narrative host with no shell/file tools.
+#     storyweaver_* tools, in-process waker; no standalone bridge, no :25586)
+#  2) a "storyweaver" agent preset: a narrative host with no shell/file tools.
 - insert:
     - id: storyweaver
       name: '@local/storyweaver-dsh'
@@ -21,13 +19,6 @@
         pollMs: 5000
         minWakeIntervalMs: 30000
         persona: ''
-    - id: storyweaver-mcp
-      name: '@deepseek-ai/dsh-mcp-client'
-      config:
-        serverName: storyweaver
-        transport: streamable-http
-        url: http://127.0.0.1:25586/mcp
-        failOnStartupError: false
     - id: preset-storyweaver
       name: '@deepseek-ai/dsh-agent-preset'
       config:

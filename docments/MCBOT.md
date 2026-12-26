@@ -10,34 +10,34 @@
 | vendor（Mineflayer + stdio MCP） | `dsh-plugin/mcbot-dsh/vendor/minecraft-mcp-server/` | `yuniko-software/minecraft-mcp-server` v2.0.4，pnpm 装依赖、DSH runtime node 编译 `dist/`；含 1.20.1 实测补丁（见下） |
 | DSH bundle | `dsh-plugin/mcbot-dsh/` | `include:mcbot`（`@deepseek-ai/dsh-mcp-client` stdio）→ 工具名 `mcp__mcbot__<tool>` |
 | 文件协议驱动 | `scripts/mcbot-driver.mjs` + `scripts/mcbot-call.py` | 脚本化调用 bot（R12–R15 实机用的方式） |
-| 一键启动/停止 | `scripts/start-storyweaver.sh` / `scripts/stop-storyweaver.sh` | 起 MCP server（:25586）+ waker + mcbot driver |
+| 启动游戏 | `scripts/run-client.sh` | 只起 Forge runClient（不进任何 Node 服务） |
 
-## 一键启动（推荐）
+## 启动（自用）
 
 ```bash
-bash scripts/start-storyweaver.sh              # LAN 端口默认读 cordis.patch.yml 的 --port
-bash scripts/start-storyweaver.sh 54720        # 或显式传当前 LAN 端口
+bash scripts/run-client.sh                 # 只起 Forge runClient（日志 scripts/.run/runclient.log）
+node scripts/mcbot-driver.mjs 54720        # 另开终端：连 LAN 127.0.0.1:54720 的 ClaudeBot driver
 python scripts/mcbot-call.py get-position '{}'
-bash scripts/stop-storyweaver.sh               # 只停三个服务，不动 runClient/游戏
 ```
 
-- 日志 / 文件队列在 `scripts/.run/`（gitignore）：`mcp-server.log`、`waker.log`、`mcbot-driver.log`、`mcbot_driver.log`（mineflayer 日志）。
-- 环境变量：`NODE_BIN`（默认 DSH runtime node）、`DSH_WEB_URL`（默认 `http://127.0.0.1:54209`）、`MCBOT_TMP`（默认 `scripts/.run`）、`STORYWEAVER_*` 透传。
-- 前提：`mod/run/config/storyweaver-common.toml` 的 `bridge` 开启、`narration=true`、`language=zh_cn`；游戏内世界已进、cheats 开。
-- 已在运行的服务会跳过；`stop-storyweaver.sh` 用 PowerShell 按 `node.exe` 命令行路径匹配停掉三服务（含 driver 的 vendor 子进程），不动游戏。本机 MSYS bash 的 `$!`/`kill` 不是 Windows PID，不能用来停 node.exe。
+- 日志 / 文件队列在 `scripts/.run/`（gitignore）：`runclient.log`、`mcbot-driver.log`、`mcbot_driver.log`（mineflayer 日志）。
+- 环境变量：`NODE_BIN`（默认 DSH runtime node）、`MCBOT_TMP`（默认 `scripts/.run`）、`MCBOT_VENDOR`。
+- 产品链路（16 个 `storyweaver_*` 工具 + 进程内 waker）已在 DSH 插件 `storyweaver-dsh` 内，不需要 mcp-server / waker 进程，也没有 :25586（R23 已退休独立 `bridge/`）。
+- 前提：`mod/run/config/storyweaver-common.toml` 的桥接开启、`narration=true`、`language=zh_cn`；游戏内世界已进、cheats 开。
+- 停 driver：用 PowerShell `Get-CimInstance Win32_Process -Filter "Name='node.exe'"` 按命令行含 `scripts/mcbot-driver.mjs` 或 vendor `minecraft-mcp-server/dist/main.js` 查 PID 后 `Stop-Process`（MSYS `$!`/`kill` 不是 Windows PID）。
 
 ## 游戏侧准备（每次重启 runClient 后）
 
 1. 进世界（Singleplayer → New World → Play Selected World）。
 2. 以 Dev 在游戏内执行 `/publish true survival`（1.20.1 语法 `publish [<allowCommands>] [<gameMode>]`；`/publish 25565`、`/publish true 25565` 都会报错）。聊天栏显示 `[Dev: Local game hosted on port [N]]`、日志 `Started serving on N`。
-3. 把 N 传给 `start-storyweaver.sh`（driver 直接连 `127.0.0.1:N`）。若改走 DSH 内建 `include:mcbot`：改 `cordis.patch.yml` 的 `--port` 为 N，然后 `plugin_manager set_plugin include:mcbot enabled=false` → `enabled=true` 重连。
+3. 把 N 传给 driver：`node scripts/mcbot-driver.mjs N`（连 `127.0.0.1:N`）。若改走 DSH 内建 `include:mcbot`：改 `dsh-plugin/mcbot-dsh/cordis.patch.yml` 的 `--port` 为 N，然后 `plugin_manager set_plugin include:mcbot enabled=false` → `enabled=true` 重连。
 4. 集成服务器是离线模式，bot `ClaudeBot` 不需要正版会话。夜间与刷怪控制：`/time set day`、`/gamerule doDaylightCycle false`、`/gamerule doMobSpawning false`（旧世界已持久开启）；`keepInventory` 也是开的。
 
 ## bot 参数
 
 - host `127.0.0.1`，port = LAN 端口，username `ClaudeBot`（写死在脚本与 `cordis.patch.yml` 里，改用户名两边一起改）。
 - 协议：mineflayer 4.39.1 实测兼容 Forge 1.20.1 集成服务器（上游 README 的 1.21.11 只是其测试版本）。
-- 同一时间只能有一个 `ClaudeBot` 在线：要么 DSH 内建 `include:mcbot`，要么文件协议 driver；切换前先 `plugin_manager set_plugin include:mcbot enabled=false` 或 `stop-storyweaver.sh`。
+- 同一时间只能有一个 `ClaudeBot` 在线：要么 DSH 内建 `include:mcbot`，要么文件协议 driver；切换前先 `plugin_manager set_plugin include:mcbot enabled=false` 或结束之前的 driver 进程。
 
 ## 文件协议调用
 

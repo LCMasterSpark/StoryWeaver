@@ -1,0 +1,51 @@
+StoryWeaver R23 evidence (2026-12-27 02:01:38)
+
+== retirement ==
+git rm -r bridge scripts/start-storyweaver.sh scripts/stop-storyweaver.sh; added scripts/run-client.sh
+git rm bridge files: bridge/dsh-api.mjs bridge/mcp-server.mjs bridge/package.json bridge/snapshots.mjs bridge/test.mjs bridge/waker.mjs scripts/start-storyweaver.sh scripts/stop-storyweaver.sh 
+cordis.patch.yml now inserts only rows:     - id: storyweaver     - id: preset-storyweaver           - id: persona           - id: compaction               - id: compaction-basic               - id: command-compact 
+
+== bundle tests ==
+
+47 checks passed
+
+== clean reinstall in profile desktop (plugin_manager) ==
+remove_bundle @local/storyweaver-dsh -> changed:true application:applied (pnpm removed link)
+install_bundle target='D:\JAVA项目\拼好整合包\dsh-plugin\storyweaver-dsh' -> stage enable, enabled true, changed true, application applied, bundle @local/storyweaver-dsh version 0.1.0, pnpm linked D:/JAVA项目/拼好整合包/dsh-plugin/storyweaver-dsh
+
+== plugin API after reinstall ==
+HTTP 200
+{"ok":true,"ns":"storyweaver","value":{"modUrl":"http://127.0.0.1:25585","token":"","wakerEnabled":true,"wakeTypes":["player_join","player_leave","player_death","advancement","quest_completed","player_message"],"pollMs":5000,"minWakeIntervalMs":30000,"persona":""},"revision":12}
+HTTP 200
+{"ok":true,"mod":"http://127.0.0.1:25585","world":"New World","difficulty":"normal","dayTime":1416,"playerCount":1,"latestSeq":8,"narration":true,"language":"zh_cn","channels":["chat","title"],"players":["Dev"]}
+
+== live events + in-process waker without MCP/25586 ==
+{"events":[{"seq":5,"timeMs":1798307824938,"type":"player_message","data":{"message":"R23 no-mcp wake test","player":"Dev"}},{"seq":6,"timeMs":1798307824938,"type":"chat","data":{"message":"!R23 no-mcp wake test","player":"Dev"}},{"seq":7,"timeMs":1798307955513,"type":"player_message","data":{"message":"R23 reinstall wake test","player":"Dev"}},{"seq":8,"timeMs":1798307955513,"type":"chat","data":{"message":"!R23 reinstall wake test","player":"Dev"}}],"latestSeq":8}
+waker-state:
+{
+  "lastSeq": 8,
+  "sessionId": "session-b9f6a57b-0fc4-4d39-b442-0e1a984151b1",
+  "world": "New World",
+  "wokenQuestKeys": [],
+  "lastWakeMs": 1798307958668
+}
+
+== decoded storyweaver session tail (after R23 wake test) ==
+[tool/call] name=storyweaver_story_get args="{}"
+[tool/call] name=storyweaver_story_add_summary args="{\"text\":\"Dev 在火边连敲了两次唤醒的铃（R22、R23），守夜人两次�
+[tool/call] name=storyweaver_say args="{\"message\":\"第二声也听见了，Dev。炉火不认暗号，只认敲铃的人——R23 的回�
+[assistant] 已回应 Dev 的 R23 测试：守夜人听见了第二次铃声，炉火依旧，铁镐与「第二夜」的旧账仍在等他�
+[turn/end] reason={"kind":"completed"}
+[tool/call] name=storyweaver_get_state args="{}"
+[tool/call] name=storyweaver_get_events args="{\"since\":6}"
+[tool/call] name=storyweaver_story_get args="{}"
+[tool/call] name=storyweaver_story_add_summary args="{\"text\":\"炉膛重砌之后，Dev 又敲了一次 R23 的铃，守夜人照旧应声
+[tool/call] name=storyweaver_say args="{\"message\":\"炉膛重砌过，火还认得原来的地方。Dev，你这一敲，铃声稳稳落�
+[assistant]  已回应 Dev 重装后的 R23 试铃：新砌的炉膛照样接住了铃声，守夜人在听，接下来的旧账仍等他亲
+[turn/end] reason={"kind":"completed"}
+
+== listeners ==
+  TCP    127.0.0.1:25585        0.0.0.0:0              LISTENING       45512
+
+== node processes (excluding unrelated qq-bridge MCP servers) ==
+(empty above = no manual node process)

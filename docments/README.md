@@ -4,21 +4,19 @@ AI 驱动 FTB 的故事主持人：你正常玩 Minecraft 整合包，本机 DSH
 
 面向个人玩家与小规模联机（局域网/好友房），不做专用服务器。
 
-## 架构（三部件）
+## 架构（两件安装物）
 
 ```
-MC mod (Forge 1.20.1 → 1.21.1 NeoForge)  ←HTTP 127.0.0.1+token→  bridge (Node)  ↔  DSH 桌面版
-采集/执行/FTB/播报/设置                 MCP server + 事件唤醒器     storyweaver preset + MCP client
+MC mod (Forge 1.20.1 → 1.21.1 NeoForge)  ←HTTP 127.0.0.1:25585 + token→  DSH 桌面版 + storyweaver-dsh 插件
+采集/执行/FTB/播报/设置/游戏内配置页                                 16 个 storyweaver_* 原生工具 + 进程内 waker + 配置页 + 预设
 ```
 
-- `mod/`：Forge/NeoForge 模组。采集事件与玩家进度；本地 HTTP API；经白名单工具读/改 FTB Quests、播报、聊天；播报/交流行为做进模组设置；游戏内自绘全屏配置页（默认 F9 快捷键，不挂 Mods 菜单；哥特中世纪 × Metro 风格）。
+- `mod/`：Forge/NeoForge 模组（游戏内核）。采集事件与玩家进度；本地 HTTP API（`127.0.0.1:25585` + Bearer token）；经白名单工具读/改 FTB Quests、剧情书、播报、聊天；播报/交流行为做进模组设置；游戏内自绘全屏配置页（默认 F9 快捷键，不挂 Mods 菜单；哥特中世纪 × Metro 风格）。
 - `core/`：纯 Java 内核（无 MC 依赖，便于 1.21.1 移植）。
-- `bridge/`：独立 Node 进程，MCP server + 唤醒 DSH 会话。
-- `dsh-plugin/storyweaver-dsh/`：**产品插件**（DSH bundle：`storyweaver` agent preset + MCP client）。
+- `dsh-plugin/storyweaver-dsh/`：**产品插件**（DSH host/client bundle，row `storyweaver`）：16 个 `storyweaver_*` 原生工具、进程内事件唤醒器（每 tick 轮询 `/events`，经 DSH `sessionController` 唤醒 `storyweaver` 会话）、配置页（`/api/storyweaver/{describe,mutate,test}` + `./client` 的 settings/row/bundle 三槽）、`Config` schema 与 `storyweaver` agent preset。
 - `dsh-plugin/mcbot-dsh/`：**脚手架测试插件**（mineflayer MCP，给我下场玩 MC、验收用；不并入产品插件）。
 - 只走 DSH，不做 API 模式。
-
-目标形态（块 5 规划，见 [PLAN.md](PLAN.md)）：`bridge/` 的 MCP 工具层与 waker 并入 `dsh-plugin/`（一个 DSH bundle：预设 + 工具 + 插件配置页 + 进程内唤醒器），删独立端口 25586 与手工启停；mod 的 loopback HTTP（127.0.0.1+token）是两边唯一的契约。最终只需安装 mod + 一个 DSH bundle。
+- **安装**：游戏侧放入 mod jar（开发环境 `mod/run/mods/`）；DSH 侧 Plugins → Add plugin 选 `dsh-plugin/storyweaver-dsh` 目录（或 `plugin_manager install_bundle` 指向该绝对目录）。只此两件；没有独立 Node 进程、没有 :25586、没有手工启停脚本。mod 的 loopback HTTP 是两边唯一契约。详见 [TROUBLESHOOTING.md](TROUBLESHOOTING.md)。
 
 ## 文档
 
@@ -28,12 +26,12 @@ MC mod (Forge 1.20.1 → 1.21.1 NeoForge)  ←HTTP 127.0.0.1+token→  bridge (N
 - [COMPUTER-USE.md](COMPUTER-USE.md) —— 电脑操控纪律（桌面 + 浏览器）
 - [DEVLOG.md](DEVLOG.md) —— 开发日记（每轮记录 + 决策日志）
 - [PLAN.md](PLAN.md) —— 五轮计划
-- [MCBOT.md](MCBOT.md) —— mcbot 自用验收/试玩工具（一键启动、LAN 端口、工具、排查、接管范围）
-- [TROUBLESHOOTING.md](TROUBLESHOOTING.md) —— 排查手册（端口与启动顺序、进程定位、MCP 工具消失、waker 不唤醒/重复唤醒、配置不热重载、seq 归 1、日志与取证路径、LAN 端口重取）
+- [MCBOT.md](MCBOT.md) —— mcbot 自用验收/试玩工具（启动、LAN 端口、工具、排查、接管范围）
+- [TROUBLESHOOTING.md](TROUBLESHOOTING.md) —— 排查手册（安装与启动、无独立 node 进程、`storyweaver_*` 工具、waker 设置与状态、配置重载、事件 seq、日志与取证、LAN 端口、报错速查）
 
 ## 当前状态
 
-R1–R21 已完成（块 1：S1–S3 地基与最小骨架；块 2 方向一 R6：FTB 只读接入；R7：FTB 写任务；R8：任务完成事件回传；R9：剧情书起步；R10：闭环验收与播报设置最小集）：仓库/流程文档；PCL 1.20.1 Forge 实例 + FTB 三件套；`mod/` Forge 脚手架（modid `storyweaver`）；本地 HTTP 桥（127.0.0.1:25585 + Bearer token，`/state`、`/events`、`/tool/say`、`/tool/title`）、事件采集（join/leave/death/advancement/chat）、core JUnit 测试；`bridge/` Node MCP server + 事件唤醒器；`dsh-plugin/storyweaver-dsh`（`storyweaver` preset + `mcp__storyweaver__*` 工具）。端到端已验证：加入世界/进度事件唤醒 DSH 会话，宿主调用工具并向游戏内 say/title（见 [DEVLOG.md](DEVLOG.md)）。
+R1–R23 已完成（块 1：S1–S3 地基与最小骨架；块 2 方向一 R6：FTB 只读接入；R7：FTB 写任务；R8：任务完成事件回传；R9：剧情书起步；R10：闭环验收与播报设置最小集）：仓库/流程文档；PCL 1.20.1 Forge 实例 + FTB 三件套；`mod/` Forge 脚手架（modid `storyweaver`）；本地 HTTP 桥（127.0.0.1:25585 + Bearer token，`/state`、`/events`、`/tool/say`、`/tool/title`）、事件采集（join/leave/death/advancement/chat）、core JUnit 测试；`bridge/` Node MCP server + 事件唤醒器；`dsh-plugin/storyweaver-dsh`（`storyweaver` preset + `mcp__storyweaver__*` 工具）。端到端已验证：加入世界/进度事件唤醒 DSH 会话，宿主调用工具并向游戏内 say/title（见 [DEVLOG.md](DEVLOG.md)）。
 
 R6 已完成：FTB Quests 只读工具 `ftb_list_chapters` / `ftb_list_quests` / `ftb_get_progress`（mod 侧 `GET /ftb/*` + MCP 工具，Bearer 鉴权），runClient 加载 FTB 四件套读真实任务书（实测 7 mods）。
 
@@ -70,6 +68,8 @@ R21 已完成（插件产品化 + 插件配置页）：`dsh-plugin/storyweaver-d
 
 R22 已完成（工具层与 waker 迁入插件）：`@local/storyweaver-dsh` 原生提供 16 个 `storyweaver_*` 工具（13 mod 工具 + 3 快照工具，参数校验与原 MCP 版一致），进程内 waker 每 tick 轮询 mod `/events` 并带纪元重置/512 分页/quest 去重/失败重建重试/最小唤醒间隔合并/`player_message`；唤醒经 DSH `sessionController.create({cwd, agentPreset:'storyweaver'})` + `agentDefaultModel.currentSelection()` + `selectModel` + `prompt`，不再需要 :25586 MCP 与 cookie；状态存 `$DSH_HOME/storyweaver/waker-state.json`；`cordis.patch.yml` 预设提示词工具名改为 `storyweaver_*`。自测 `node dsh-plugin/storyweaver-dsh/test/test.mjs` 47 checks；实机重载 bundle 后自动因 `player_join` 唤醒新会话并用原生工具播报，随后 `!R22 wake test` 现场 `player_message` 唤醒同一会话回应；手动 standard 会话按序调用 16 个工具全 isError=false 且 `snapshot_restore r22-check` 回滚世界与任务书；证据 `docments/evidence/R22-*`。
 
-下一步：**块 4（R16–R20）已完成并汇报**（R16 配置页…R20 阶段核对，详见 [DEVLOG.md](DEVLOG.md)）。用户 m07598 预先授权继续块 5（R21–R25，详案见 [PLAN.md](PLAN.md)）：R21 插件产品化+插件配置页 ✅、R22 工具+waker 迁入 bundle ✅、R23 退休 bridge+打包（进行中）、R24 FTB Teams 双人、R25 全链路复验+块汇报。
+R23 已完成（退休独立桥 + 打包分发）：删除 `bridge/`（dsh-api/mcp-server/snapshots/waker/test）与旧启停脚本 `scripts/start-storyweaver.sh`/`stop-storyweaver.sh`，新增 `scripts/run-client.sh`（只起 runClient）；`storyweaver-dsh` 的 `cordis.patch.yml` 移除 legacy `storyweaver-mcp`（:25586）行，只剩产品 row `storyweaver` + `preset-storyweaver`；package description 更新，新增 `locale/en.json`、`locale/zh.json` 显示元数据；mod 地址/token 来源定案（settings `modUrl`；token 只写不读 → `STORYWEAVER_TOKEN` → mod TOML）；TROUBLESHOOTING/MCBOT/README 改产品形态。实机验证：`test/test.mjs` 47 checks；当前 profile 中 `remove_bundle` → `install_bundle`（绝对目录）一次 applied；重装后 `/api/storyweaver/{describe,test}` 200，`!R23 reinstall wake test` 现场唤醒同一会话并以原生工具回应；监听仅 `127.0.0.1:25585`，无 :25586、无独立 node 进程。证据 `docments/evidence/R23-reinstall-wake.txt`。
+
+下一步：**块 4（R16–R20）已完成并汇报**（R16 配置页…R20 阶段核对，详见 [DEVLOG.md](DEVLOG.md)）。用户 m07598 预先授权继续块 5（R21–R25，详案见 [PLAN.md](PLAN.md)）：R21 插件产品化+插件配置页 ✅、R22 工具+waker 迁入 bundle ✅、R23 退休 bridge+打包 ✅、R24 FTB Teams 双人（进行中）、R25 全链路复验+块汇报。
 
 中远期规划（见 [PLAN.md](PLAN.md)）：块 5（R21–R25）把桥并入 DSH 插件并退休独立 `bridge/`（R21 插件产品化+插件配置页（DSH 主流 settings）、R22 工具/waker 迁入、R23 退休 bridge+打包、R24 FTB Teams 双人、R25 全链路复验+块汇报）；块 6（R26–R30）S7 迁移到 1.21.1 NeoForge（DSH 侧预期零改动）；块 7+ 第二阶段 AI ADD MODS（不排期）；以及 bot 工具层 / mcbot / 专用服务器等不占轮次的备选。
