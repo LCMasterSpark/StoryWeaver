@@ -97,13 +97,25 @@ export function registerFurnaceTools(factory: ToolFactory, getBot: () => minefla
           );
         }
 
-        const output = await waitForOutput(furnace, timeoutMs);
-        if (!output) {
+        // smelt-all: keep waiting and taking outputs until the input slot is empty
+        let totalTaken = 0;
+        let takenName = input.name;
+        for (;;) {
+          let output: Item | null = furnace.outputItem();
+          if (!output) {
+            if (!furnace.inputItem()) break;
+            output = await waitForOutput(furnace, timeoutMs);
+          }
+          if (!output) break;
+          const taken = await furnace.takeOutput();
+          totalTaken += taken.count;
+          takenName = taken.name;
+          if (!furnace.inputItem() && !furnace.outputItem()) break;
+        }
+        if (totalTaken === 0) {
           return factory.createResponse(`No output after ${timeoutMs}ms`);
         }
-
-        const taken = await furnace.takeOutput();
-        return factory.createResponse(`Smelted ${taken.count} ${taken.name}`);
+        return factory.createResponse(`Smelted ${totalTaken} ${takenName}`);
       } finally {
         cleanup();
       }

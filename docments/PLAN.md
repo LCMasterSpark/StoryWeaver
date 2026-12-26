@@ -50,7 +50,7 @@
 | R9 | 剧情书起步：`story.json`（世界观/章节/摘要）+ `story_*` 工具；预设提示词正式版（世界观发展、派任务、写剧情、工具纪律、播报规范） | story.json 落盘可读；连续两段事件推进连贯 |
 | R10 | 闭环验收与播报设置最小集：真实流程「事件 → 剧情 → 新任务 → 完成 → 新剧情」；narration/语言/频道设置 | 游戏内完整走一圈；证据入 DEVLOG + commit |
 
-**进度（截至 2026-12-26）**：R1 ✅ R2 ✅ R3 ✅ R4 ✅ R5 ✅ R6 ✅ R7 ✅ R8 ✅ R9 ✅ **R10 ✅**（闭环「事件→剧情→新任务→完成→新剧情」真机走通；narration/language/channels 三组设置验证：Run A 默认全开、Run B 只留 chat+en_us、Run C narration=false 拒播；`ftb_list_quests` 增加 `code` 修 64 位 id 精度）；**块 2 全部轮次完成并已汇报；块 3（mcbot 接入与试玩，R11–R15）已由用户 m05047 开工**：R11 ✅（mcbot bundle 装入 DSH，`include:mcbot` active，DSH 会话看到并调用 `mcp__mcbot__*`）；**R12 ✅**（bot 真实进 Forge 1.20.1 LAN 世界（`/publish true survival` 端口 51076），`get-position`/`find-blocks`/`list-inventory`/`read-chat` 返回真实数据、`send-chat` 在玩家聊天栏可见，mineflayer 4.39.1 兼容无需换分支），下一步 R13。
+**进度（截至 2026-12-26）**：R1 ✅ R2 ✅ R3 ✅ R4 ✅ R5 ✅ R6 ✅ R7 ✅ R8 ✅ R9 ✅ **R10 ✅**（闭环「事件→剧情→新任务→完成→新剧情」真机走通；narration/language/channels 三组设置验证：Run A 默认全开、Run B 只留 chat+en_us、Run C narration=false 拒播；`ftb_list_quests` 增加 `code` 修 64 位 id 精度）；**块 2 全部轮次完成并已汇报；块 3（mcbot 接入与试玩，R11–R15）已由用户 m05047 开工**：R11 ✅（mcbot bundle 装入 DSH，`include:mcbot` active，DSH 会话看到并调用 `mcp__mcbot__*`）；**R12 ✅**（bot 真实进 Forge 1.20.1 LAN 世界（`/publish true survival` 端口 51076），`get-position`/`find-blocks`/`list-inventory`/`read-chat` 返回真实数据、`send-chat` 在玩家聊天栏可见，mineflayer 4.39.1 兼容无需换分支），**R13 ✅**（用户 m06058/m06097 调整验收：不追求抵达下界，把现阶段能测的都测了；mcbot vendor 修 craft-raw/furnace smelt-all/use-block/equip 精确匹配；bot 真实玩到钻石镐+钻石×3+铁桶×2+打火石+水桶×2，事件 329 条：advancement 279、quest_completed 9、chat 13、player_join 11、player_leave 9、player_death 7）；下一步 R14（AI FTB 主线：开启 narration/language=zh_cn 重启 runClient + 启动 mcp-server/waker + bot 真实事件驱动闭环）。
 
 块 2 结束汇报：完成 / 证据 / 偏差 / 遗留 / 下一块建议。**块 2 状态（2026-12-26）**：R6–R10 全部完成并已汇报；块 3 已由用户 m05047 确认开工（goal goal-0b0b9d7e-f01d-4130-a4b0-ba918b1dc208），R11 完成。
 
@@ -60,11 +60,11 @@
 |---|---|---|
 | R11 | **安装 mcbot 插件**：拉取 `yuniko-software/minecraft-mcp-server`（Mineflayer + stdio MCP）并封装为 DSH bundle `dsh-plugin/mcbot-dsh`（`@deepseek-ai/dsh-mcp-client` stdio transport，node 用 DSH runtime 依赖），安装进 DSH | `plugin_manager install_bundle` 应用成功且 enabled；DSH 会话能看到 `mcp__mcbot__*` 工具 |
 | R12 | **mcbot 功能测试**：runClient 世界「Open to LAN」，bot 加入；实测 `get-position` / `find-blocks` / `list-inventory` / `read-chat` / `send-chat` 等核心工具 | bot 真实进入 Forge 1.20.1 LAN 世界；读取类工具返回真实数据、`send-chat` 在玩家聊天栏可见；若 1.20.1 协议/Forge 不兼容（README 测试版本为 1.21.11）则记录错误并改试 AhmadTariq1337 或 Kagurazaka135 的分支，结论写 DEVLOG |
-| R13 | **用 mcbot 试玩 MC（玩到进入下界）**：让 bot/我单纯玩这个存档，从现有世界一路玩到点燃并进入下界（采集、工具、挖矿、传送门材料、下界传送门）；顺便观察它卡在哪、对事件流的影响 | 真的进入下界并有记录（进度/位置/截图/日志）；试玩观察（能做什么/卡在哪、bot 动作触发的 `chat`/`advancement`/`player_death` 入 `/events`）；结论写 DEVLOG |
+| R13 | **用 mcbot 试玩 MC（用户 m06058/m06097 调整：不追求下界，把现阶段能测的都测了）**：让 bot/我单纯玩这个存档，从现有世界一路玩到点燃并进入下界（采集、工具、挖矿、传送门材料、下界传送门）；顺便观察它卡在哪、对事件流的影响 | 真实游玩有记录（进度/位置/日志；进下界不再要求）；试玩观察（能做什么/卡在哪、bot 动作触发的 `chat`/`advancement`/`player_death` 入 `/events`）；结论写 DEVLOG |
 | R14 | **mcbot 驱动真实事件验收**：用 bot 动作（聊天、采集、死亡、进度、任务完成）代替手工 `posttype` 触发 `/events` 与 waker，跑一次会话唤醒与播报 | 事件流出现真实 `chat` / `advancement` / `player_death` / `quest_completed`；waker 唤醒会话并播报；不再依赖手工桌面输入；证据入 DEVLOG |
 | R15 | **mcbot 收尾与评估**：一键启动脚本 / bot 参数与 LAN 端口说明 / 排查记录；评估它对主线验收的接管范围；块 3 汇报 | 启动与排查文档齐备；块汇报并等用户确认块 4 |
 
-块 3 说明：`mcbot` 是自用验收/试玩工具，不占 S1–S7 里程碑。
+块 3 说明：`mcbot` 是自用验收/试玩工具，不占 S1–S7 里程碑。 R13 验收经用户 m06058/m06097 调整：不追求抵达下界，把现阶段能测的都测了；R14 起以 AI FTB 主线测试（开启 narration/language 重启 + mcp-server/waker + bot 真实事件驱动）。
 
 ### 五轮块 4（R16–R20）：「主线推进 — 稳定性、联机与阶段收尾」（草案；原块 3 其余轮次顺延，待块 3 结束后按汇报修订）
 

@@ -3,6 +3,7 @@ import mineflayer from 'mineflayer';
 import minecraftData from 'minecraft-data';
 import { ToolFactory } from '../tool-factory.js';
 import { log } from '../logger.js';
+import { craftRaw } from './craft-raw.js';
 
 interface RecipeIngredient {
   name: string;
@@ -444,11 +445,12 @@ export function registerCraftingTools(factory: ToolFactory, getBot: () => minefl
           }
 
           try {
-            if (candidate.craftingTable) {
-              await bot.craft(candidate.recipe as Parameters<typeof bot.craft>[0], 1, candidate.craftingTable as Parameters<typeof bot.craft>[2]);
-            } else {
-              await bot.craft(candidate.recipe as Parameters<typeof bot.craft>[0], 1);
-            }
+            await craftRaw(
+              bot,
+              candidate.recipe as Parameters<typeof bot.craft>[0],
+              1,
+              (candidate.craftingTable ?? null) as Parameters<typeof bot.craft>[2]
+            );
             craftedCount++;
             craftedThisAttempt = true;
             log('info', `Crafted ${candidate.resultName}`);

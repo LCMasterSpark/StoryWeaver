@@ -4,6 +4,39 @@
 
 ---
 
+## R13 — mcbot 试玩：真实游玩 + 工具补丁 + 事件数据（2026-12-26）
+
+**目标**：用 mcbot 实际游玩存档并收集真实事件数据。**用户调整（m06058/m06097）**：不追求抵达下界，把现阶段能测的都测了；玩到哪算哪，重点记录 bot 行为、卡点与事件流。
+**不做**：下界传送门/进下界；R14 的 DSH 唤醒与 AI FTB 闭环（下一轮）。
+
+**改动**
+- vendor `dsh-plugin/mcbot-dsh/vendor/minecraft-mcp-server/src/`（dist 本地 tsc 编译，不入库）：
+  - 新增 `tools/craft-raw.ts`（`craftRaw(bot, recipe, count, tableBlock)`）：raw `window_click`（stateId 跟踪 + `bot._syncWindow` 重同步 + 左键取料/右键放 1/结果槽 shift-click），修 mineflayer 4.39.1 在 1.20.1 上「放第二块原料时服务器不回 set_slot 0 → `waitForWindowUpdate` 等 `updateSlot:0` 20s 超时、丢物品/产出错（birch_button）」的多格配方 bug。
+  - `tools/crafting-tools.ts`：craft-item 改调 `craftRaw`；缺料返回 `Missing: - stick x2`（参数名 `outputItem`）。
+  - `tools/furnace-tools.ts`：smelt-item 改为全烧循环（循环 outputItem/waitForOutput/takeOutput 直到无输入无输出）。
+  - 新增 `tools/use-tools.ts`（`use-block {x,y,z,face}`）：右键方块/流体交互；water/lava 分支 lookAt(源)+`activateItem` 装桶，3 次重试（200/600ms），带 props/meta 诊断。
+  - `tools/inventory-tools.ts`：equip-item 精确名优先、再 includes（修 `bucket` 先命中 water_bucket）。
+  - `main.ts`：注册 `registerUseTools`。
+
+**验收证据**（`docments/evidence/R13-mcbot-play.txt`；日志 `mod/run/logs/latest.log`；事件 329 条）
+- 游玩里程碑：橡木/白桦采集→工作台→木板/木棍→木镐→圆石→石镐/熔炉→铁镐→铁矿/煤→熔炉炼 9/7/3 铁锭→铁桶×2→砂砾 22 块出 1 燧石→打火石→钻石 x3→钻石镐→水桶×2；旧楼梯/矿道 (51,92,-11)↔(118,26,-11)↔(133,10,-11)；y32 隧道掘进至 (101.6,32,-11)（原计划熔岩湖黑曜石，按用户指示停止）。
+- 事件数据（截至 latestSeq 329）：advancement 279（ClaudeBot 174 / Dev 105）、chat 13（ClaudeBot 12）、player_join 11、player_leave 9、quest_completed 9（ClaudeBot 8、Dev 1）、player_death 7（ClaudeBot 6×arrow 骷髅射杀 + 1×player Dev 击杀测试 seq139）、server_started 1。
+- ClaudeBot 完成 AI 任务 8 次：seq14 First Fire、seq82 凿开铁矿、seq83 First Ember、seq112 把铁烧红、seq113 守夜的墙、seq117 打一把铁镐、seq220 给暗处一点光、seq235 Gather stone（真实任务书进度，非 change_progress）。
+- `chat` 由 bot 自身动作产生（自动开场 + `test place`）；`player_death` cause arrow/player 入流；`/state` players 显示 Dev 与 ClaudeBot 均在 minecraft:overworld；narration=false、language=en_us、channels=[]（effective，因 narration 关）。
+- 结论：mcbot + 补丁可完成真实采集合成/熔炼/采矿/死亡/任务完成全链路；bot 事件真实进入 /events。
+
+**失败与回退（卡点）**
+- craft 多格配方 20s 超时丢 12 木板 → 定位 waitForWindowUpdate 等 updateSlot:0 → craftRaw 修复并验证。
+- place-block 用**当前手持**物品：持镐放工作台报 still air / No suitable reference block found → equip 方块后成功；dig 后立即离开漏捡掉落（(104,10,-11) 工作台丢失）。
+- 铁镐耐久 250 ~190+ 格后耗尽（到钻石层前）；掉落物需走近 1–2s 拾取；夜间骷髅射杀 6 次 → Dev `/time set day` + `/gamerule doDaylightCycle false` + `/gamerule doMobSpawning false`。
+- equip-item 'bucket' 先命中 water_bucket → 精确匹配修复；`_genericPlace` 对流体无效 → use-block 用 use_item 射线装水。
+- runClient 各次重启后 bot 重登到保存滞后位置 (90,8,-11)；`shot.ps1` 被 PowerShell 执行策略拒（UnauthorizedAccess）→ 截图改用 DSH CUA（R14 补）。
+
+**偏差与遗留**
+- 下界传送门未做（用户 m06058/m06097 决定）；材料已备（钻石镐、水桶×2、打火石、钻石×3、铁锭）。
+- 发现 AI FTB 未工作根因：config `narration=false`（R10 Run C 残留）+ language=en_us + waker/mcp-server 未运行（用户 m06053 观察）→ R14 处理（改 config 需重启 runClient，Forge common config 不热重载）。
+- 下一步 R14。
+
 ## R12 — mcbot 功能测试（LAN 世界真实 bot 连接 + 核心工具）（2026-12-26）
 
 **目标**：runClient 世界「Open to LAN」，bot（ClaudeBot）加入；实测 `get-position` / `find-blocks` / `list-inventory` / `read-chat` / `send-chat` 等核心工具。验收：bot 真实进入 Forge 1.20.1 LAN 世界；读取类工具返回真实数据；`send-chat` 在玩家聊天栏可见。
@@ -470,3 +503,10 @@
 - 2026-12-26 R12：改 mcbot 目标端口需改 `dsh-plugin/mcbot-dsh/cordis.patch.yml` 的 `--port` 后对 `include:mcbot` 执行 disable→enable（重启 `@deepseek-ai/dsh-mcp-client` 子进程）；R15 做自动读取端口的启动脚本/文档。
 - 2026-12-26 R12：真机验证 mineflayer 4.39.1 对 Forge 1.20.1 LAN 兼容（无协议报错），无需换上游分支；bot 自动发的开场 chat、player_join、advancement 已真实进 mod `/events`（R14 可直接用）。
 - 2026-12-26 R12：电脑操控统一走 DSH 官方 CUA（`win.getScreenshot()` 返回 858×527 窗口图；`win.click([x,y])` 为截图坐标；`win.pressKey('Escape')` 有效），聊天命令注入仍用 `posttype.py`；截图/点击脚本必须 DPI-aware。
+
+- 2026-12-26 R13：mineflayer 4.39.1 的 `bot.craft` 在 Forge 1.20.1 多格配方有 bug（放入第二块原料后 result 空→空，服务器不回 `set_slot 0`，`waitForWindowUpdate` 等 `updateSlot:0` 20s 超时并吞/错放物品；单格配方没事）→ vendor 新增 `craft-raw.ts` 用 raw `window_click` + `_syncWindow` 重同步替代，`crafting-tools.ts` 改调它。
+- 2026-12-26 R13：`place-block` 放的是当前手持物品（不是参数里的方块名）；放前先 equip-item 方块。挖掘掉落需走近 1–2s 才拾取。
+- 2026-12-26 R13：`equip-item` 原按 `name.includes` 先命中 `water_bucket` → 改精确名优先；装水/倒水靠 `use_item` 射线（`use-tools.ts` use-block：lookAt 源 + activateItem，带重试），`_genericPlace` 对流体无效。
+- 2026-12-26 R13：熔炉 smelt-item 改为全烧循环；一次 9/7/3 粗铁全出锭。
+- 2026-12-26 R13：用户 m06058/m06097 调整 R13 验收：不追求抵达下界，把现阶段能测的都测了；bot 真实事件已入 /events（advancement 279、quest_completed 9、chat 13、death 7）。
+- 2026-12-26 R13：AI FTB 未工作根因 = config `narration=false` + waker/mcp-server 未运行（R10 Run C 残留）→ R14 处理。

@@ -28,7 +28,7 @@ MC mod (Forge 1.20.1 → 1.21.1 NeoForge)  ←HTTP 127.0.0.1+token→  bridge (N
 
 ## 当前状态
 
-R1–R12 已完成（块 1：S1–S3 地基与最小骨架；块 2 方向一 R6：FTB 只读接入；R7：FTB 写任务；R8：任务完成事件回传；R9：剧情书起步；R10：闭环验收与播报设置最小集）：仓库/流程文档；PCL 1.20.1 Forge 实例 + FTB 三件套；`mod/` Forge 脚手架（modid `storyweaver`）；本地 HTTP 桥（127.0.0.1:25585 + Bearer token，`/state`、`/events`、`/tool/say`、`/tool/title`）、事件采集（join/leave/death/advancement/chat）、core JUnit 测试；`bridge/` Node MCP server + 事件唤醒器；`dsh-plugin/storyweaver-dsh`（`storyweaver` preset + `mcp__storyweaver__*` 工具）。端到端已验证：加入世界/进度事件唤醒 DSH 会话，宿主调用工具并向游戏内 say/title（见 [DEVLOG.md](DEVLOG.md)）。
+R1–R13 已完成（块 1：S1–S3 地基与最小骨架；块 2 方向一 R6：FTB 只读接入；R7：FTB 写任务；R8：任务完成事件回传；R9：剧情书起步；R10：闭环验收与播报设置最小集）：仓库/流程文档；PCL 1.20.1 Forge 实例 + FTB 三件套；`mod/` Forge 脚手架（modid `storyweaver`）；本地 HTTP 桥（127.0.0.1:25585 + Bearer token，`/state`、`/events`、`/tool/say`、`/tool/title`）、事件采集（join/leave/death/advancement/chat）、core JUnit 测试；`bridge/` Node MCP server + 事件唤醒器；`dsh-plugin/storyweaver-dsh`（`storyweaver` preset + `mcp__storyweaver__*` 工具）。端到端已验证：加入世界/进度事件唤醒 DSH 会话，宿主调用工具并向游戏内 say/title（见 [DEVLOG.md](DEVLOG.md)）。
 
 R6 已完成：FTB Quests 只读工具 `ftb_list_chapters` / `ftb_list_quests` / `ftb_get_progress`（mod 侧 `GET /ftb/*` + MCP 工具，Bearer 鉴权），runClient 加载 FTB 四件套读真实任务书（实测 7 mods）。
 
@@ -44,4 +44,8 @@ R11 已完成：mcbot 接入——把 `yuniko-software/minecraft-mcp-server` v2.
 
 R12 已完成：runClient 世界 `/publish true survival` 开 LAN（端口 51076，1.20.1 语法 `publish [<allowCommands>] [<gameMode>]`，端口随机），ClaudeBot 真实进入 Forge 1.20.1 LAN 世界（integrated server 离线模式）；DSH `standard` 会话通过 `mcp__mcbot__*` 调 `get-position` → `(0, 90, -5)`、`find-blocks oak_log` → 5 个原木、`list-inventory` → 空、`read-chat` 读到 Dev 聊天、`send-chat` 消息出现在玩家聊天栏与 mod 事件流（seq3 player_join / seq4 advancement / seq5–7 chat）。mineflayer 4.39.1 兼容 1.20.1，无需换分支。
 
-下一步：块 3 进行中——R12 已完成；下一步 R13（用 mcbot 试玩到点燃并进入下界，记录进度/位置/截图/日志/卡点）。
+
+R13 已完成（用户 m06058/m06097 调整验收：不追求抵达下界，把现阶段能测的都测了）：mcbot vendor 修 4 处（`craft-raw.ts` raw window_click 合成修 1.20.1 上 mineflayer 多格配方 updateSlot:0 超时/丢物品；smelt-item 全烧循环；`use-block` 装水/右键）；bot 真实游玩伐木→工作台→木/石/铁/钻石镐、铁桶×2、水桶×2、打火石、钻石×3；事件累计 329 条（advancement 279、chat 13、player_join 11、player_leave 9、quest_completed 9、player_death 7），ClaudeBot 完成 AI 任务 8 次。详见 [DEVLOG.md](DEVLOG.md)。
+
+下一步：块 3 进行中——R13 已完成（范围经用户 m06058/m06097 调整），下一步 R14（AI FTB 主线测试：开启 narration/language=zh_cn 重启 runClient，启动 mcp-server 与 waker，用 bot 真实事件驱动 AI FTB 闭环并收集数据）。
+

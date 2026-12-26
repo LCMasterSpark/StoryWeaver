@@ -66,8 +66,10 @@ export function registerInventoryTools(factory: ToolFactory, getBot: () => minef
     async ({ itemName, destination = 'hand' }) => {
       const bot = getBot();
       const items = bot.inventory.items();
-      const item = items.find((item) =>
-        item.name.includes(itemName.toLowerCase())
+      // prefer an exact name match (e.g. 'bucket' should pick the empty bucket, not water_bucket)
+      const wanted = itemName.toLowerCase();
+      const item = items.find((item) => item.name === wanted) ?? items.find((item) =>
+        item.name.includes(wanted)
       );
 
       if (!item) {

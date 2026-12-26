@@ -1,0 +1,38 @@
+R13 — mcbot 试玩：真实游玩记录 + 工具补丁 + 事件数据（2026-12-26）
+
+范围调整（用户 m06058：「不要纠结怎么去下界了。回到主线工作上，继续玩，然后收集数据以测试 ai ftb」；m06097：「不追求抵达下界，把现阶段能测的都测了就行」）：
+原验收「玩到进入下界」取消；改为真实游玩 + 事件数据收集 + 卡点观察；世界与 runClient18（port 51076）保持运行给 R14 用。
+
+一、vendor 工具补丁（dsh-plugin/mcbot-dsh/vendor/minecraft-mcp-server/src/，dist 本地编译不入库）
+- tools/craft-raw.ts（新增）：craftRaw(bot, recipe, count, tableBlock)。根因：mineflayer 4.39.1 的 craft 在 Forge 1.20.1 对多格配方有 bug——放入第二块原料时 result 槽空→空，服务器不回 set_slot 0 → waitForWindowUpdate 的 once('updateSlot:0') 等 20s 超时（报 "Event updateSlot:0 did not fire within timeout of 20000ms"），期间吞物品/产错（birch_button）；单格配方（木板/工作台/铁桶）因 result 改变所以能成。实现：stateId 跟踪（window_items/set_slot listener）+ bot._syncWindow 重同步 + raw window_click（左键取料、右键放 1、shift-click 结果槽）+ 清格 + 关窗。已在 2x2 / 3x3、单格/多格验证：birch_planks、stick、wooden_pickaxe、iron_pickaxe、diamond_pickaxe、bucket、flint_and_steel、furnace、stone_pickaxe。
+- tools/crafting-tools.ts：craft-item 调 craftRaw；参数名 outputItem（不是 item）；缺料返回如 "Failed: Cannot craft diamond_pickaxe. Missing:\n- stick x2"。
+- tools/furnace-tools.ts：smelt-item 改为全烧循环（循环 outputItem/waitForOutput/takeOutput 直到无输入无输出）。实测 (51,91,-11) 熔炉 9 raw_iron/coal 2 → Smelted 9 iron_ingot；7 raw_iron/coal 1 → Smelted 7 iron_ingot (71s)；(51,94,-11) 3 raw_iron → Smelted 3 iron_ingot (40.7s)。
+- tools/use-tools.ts（新增）：工具 use-block {x,y,z,face}。流体（water/lava）分支 lookAt 源流体中心 + bot.activateItem() 装桶，3 次重试（200/600ms，heldItem 名变即停）；返回含 props/meta 诊断。用于空桶对水源装水（如 (82,7,-11) level=0）。
+- tools/inventory-tools.ts：equip-item 先精确名匹配、再 includes（修 'bucket' 先命中 water_bucket）。
+- main.ts：注册 registerUseTools。
+- 编译：/c/Users/lenovo/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node.exe node_modules/typescript/bin/tsc -p tsconfig.build.json。
+
+二、真实游玩里程碑（bot=ClaudeBot，世界 New World，1.20.1 LAN 51076）
+- 采集橡木/白桦 → 工作台 → 木板/木棍 → 木镐 → 圆石 → 石镐/熔炉 → 铁镐 → 铁矿/煤 → 熔炉炼铁 → 铁桶×2 → 砂砾 22 块出 1 燧石 → 打火石 → 钻石×3（(102,9..11,-8..-9) 簇）→ 钻石镐 → 水桶×2。
+- 通道：旧楼梯 (51,92,-11)↔(58,86,-11)↔(118,26,-11)↔(133,10,-11)（pathfinder 可上下 1x1 楼梯）；y10 隧道 (104..133,-11)；y32 隧道掘进到 (101.6,32,-11)（原计划去熔岩湖取黑曜石，按用户指示停止）。
+- 位置：ClaudeBot (101.6,32,-11) minecraft:overworld；Dev (107.44,?,?) overworld。
+
+三、事件数据（GET /events?since=0&limit=512，截至 latestSeq 329；/state: dayTime 1416, playerCount 2, narration=false, language=en_us, channels=[]）
+- 类型计数：advancement 279（ClaudeBot 174 / Dev 105）、chat 13（ClaudeBot 12：11 次自动开场「LLM-powered bot ready to receive instructions!」+ seq295 "test place"）、player_join 11、player_leave 9、quest_completed 9、player_death 7、server_started 1。
+- ClaudeBot 完成任务（真实 FTB 任务进度触发）：seq14 First Fire；seq82 凿开铁矿；seq83 First Ember；seq112 把铁烧红；seq113 守夜的墙；seq117 打一把铁镐；seq220 给暗处一点光；seq235 Gather stone。（另 seq201 Dev 完成 把铁烧红）
+- ClaudeBot 死亡：seq30/32/33/34/35/36 cause=arrow（夜间骷髅射杀 6 次，17:51–17:54 等，日志 "ClaudeBot was shot by Skeleton"）；seq139 cause=player（Dev 击杀测试，18:45:04 日志 "ClaudeBot was slain by Dev"；物品由 Dev 归还 m05771）。
+- bot 动作产生的其它事件：chat 由 bot 自己发；advancement 174 条（采集/合成解锁的配方与进度）。
+
+四、卡点记录
+- mineflayer craft 多格配方 bug（已修，见上）。
+- place-block 使用当前手持物品：持镐放工作台报「Server refused to place ... the block is still air」/「No suitable reference block found」；equip-item 方块后可放（(104,10,-11) 成功）。
+- 挖掘掉落物需走近 1–2s 才拾取；dig 后立即离开会漏（(104,10,-11) 工作台丢失）。
+- 铁镐 250 耐久：约 190+ 次石类挖掘后坏掉（在到达钻石层前）。
+- 夜间骷髅 5–6 次射杀；用 Dev 聊天命令（世界有 cheats）`/time set day`、`/gamerule doDaylightCycle false`、`/gamerule doMobSpawning false` 处理后白天无地表怪。
+- 树坑 1x1 低洼 pathfinder 会卡/绕路；矿道 / 1x1 楼梯可走但 narrow corridor 寻路偶发 timeout。
+- `_genericPlace` 对流体无效，装水需 use_item 射线（use-block 已加）。
+- `shot.ps1` 被 PowerShell 执行策略拒绝（UnauthorizedAccess）→ 截图改用 DSH CUA（R14 补）。
+- 日志摘录（mod/run/logs/latest.log）：17:54:51 ClaudeBot was shot by Skeleton；17:55:26 [Dev: Set the time to 1000]；18:09:16/18:30:11/19:20:04/19:24:24/19:26:08/19:28:32/19:30:56 ClaudeBot joined the game；18:45:04 ClaudeBot was slain by Dev。
+
+五、当前背包/进度快照（19:35 左右，供 R14 使用）
+配置：mod/run/config/storyweaver-common.toml 当前 narration=false, language=en_us, channels=["chat","title"]；bridge/.waker-state.json 不存在；25586 无监听（mcp-server 未起）、waker 未起；runClient job bash-ebff7c228e36455b running；driver job bash-223175c00f0d4306 running（port 51076）。
