@@ -19,9 +19,11 @@ const DSH_URL = process.env.STORYWEAVER_DSH_URL || process.env.DSH_WEB_URL || 'h
 const CWD = process.env.STORYWEAVER_CWD || REPO;
 const PRESET = process.env.STORYWEAVER_DSH_PRESET || 'storyweaver';
 const POLL_MS = Number(process.env.STORYWEAVER_POLL_MS || 5000);
-export const WAKE_TYPES = (process.env.STORYWEAVER_WAKE_TYPES || 'player_join,player_leave,player_death,advancement,quest_completed')
+export const WAKE_TYPES = (process.env.STORYWEAVER_WAKE_TYPES || 'player_join,player_leave,player_death,advancement,quest_completed,player_message')
   .split(',').map((s) => s.trim()).filter(Boolean);
 const STATE_FILE = process.env.STORYWEAVER_WAKER_STATE || path.join(HERE, '.waker-state.json');
+// R19: merge wakes that arrive within this window (default 30s); 0 disables the coalescing.
+export const MIN_WAKE_INTERVAL_MS = Number(process.env.STORYWEAVER_MIN_WAKE_INTERVAL_MS ?? 30000);
 
 const PAGE_LIMIT = 512;
 const MAX_PAGES = 40; // ponytail: 40 pages = ~20k events per tick; raise only if a tick ever starves the 512-event ring
@@ -40,9 +42,10 @@ export function loadState(file) {
       sessionId: typeof s.sessionId === 'string' && s.sessionId ? s.sessionId : null,
       world: typeof s.world === 'string' && s.world ? s.world : null,
       wokenQuestKeys: Array.isArray(s.wokenQuestKeys) ? s.wokenQuestKeys.filter((k) => typeof k === 'string') : [],
+      lastWakeMs: Number.isFinite(s.lastWakeMs) ? s.lastWakeMs : 0,
     };
   } catch {
-    return { lastSeq: 0, sessionId: null, world: null, wokenQuestKeys: [] };
+    return { lastSeq: 0, sessionId: null, world: null, wokenQuestKeys: [], lastWakeMs: 0 };
   }
 }
 
@@ -102,6 +105,7 @@ export function buildPrompt(events, state = {}) {
     '',
     '语言设置：' + language + '。请用该语言写作、写任务与播报。' + channelText,
     '你是 StoryWeaver 剧情主持人。先用 mcp__storyweaver__get_state 和 get_events 看看当前世界和玩家（必要时 ftb_list_chapters / ftb_get_progress 看任务书），再用 story_get 读剧情书并按预设维护 story.json（story_set_worldview / story_open_chapter / story_add_summary），然后为上面的事件续写剧情或派发任务（ftb_write_chapter + ftb_reload）；需要时用 say / title 播报给玩家。只回一句简短总结，不要长文。',
+    'player_message 是玩家直接对你说话（聊天前缀开头或 /storyweaver ask），优先回应。若 say / title 返回 narration rate limited，不要重试，等下一条事件再播报。',
   ].join('\n');
 }
 
@@ -160,6 +164,12 @@ export async function wakeOnce(opts) {
     hits.push(e);
   }
   if (!hits.length) { state.lastSeq = latest; return { woke: false, events: [], notes }; }
+  const now = opts.now ?? Date.now();
+  const minInterval = opts.minWakeIntervalMs ?? MIN_WAKE_INTERVAL_MS;
+  if (minInterval > 0 && state.lastWakeMs && now - state.lastWakeMs < minInterval) {
+    if (!quiet) log(`deferring ${hits.length} event(s): min wake interval ${minInterval}ms (last wake ${now - state.lastWakeMs}ms ago)`);
+    return { woke: false, deferred: true, events: hits, notes };
+  }
   const api = dsh || new DshApi(opts.dshUrl || DSH_URL);
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -182,6 +192,7 @@ export async function wakeOnce(opts) {
     }
   }
   state.lastSeq = latest;
+  state.lastWakeMs = now;
   for (const e of hits) {
     if (e.type !== 'quest_completed') continue;
     const k = questKey(e);

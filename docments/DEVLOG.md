@@ -4,6 +4,33 @@
 
 ---
 
+## R19 — S5 遗留：聊天入口、播报频率、配置页扩展（2026-12-27）
+
+**目标**：补上 S5 遗留：`narration.cooldownSeconds` / `narration.maxPerMinute` / `chat.triggerPrefix` 配置与 `/state` 暴露；`/storyweaver config reload` 与 `/storyweaver ask <text>`；玩家 `!` 聊天 → `player_message` 事件并进默认 WAKE_TYPES；mod 侧 `/tool/say`、`/tool/title` 频率限制（`narration rate limited`）；waker 侧 `STORYWEAVER_MIN_WAKE_INTERVAL_MS`（默认 30000）合并唤醒；R16 配置页新增「节奏」页签（播报最小间隔/每分钟上限/聊天触发前缀）；`DEFAULT_PRESET` 与 DSH preset 提示词同步。
+
+**不做**：不做多前缀/正则；不做播报排队/延时投递（超限直接拒绝）；不做跨世界持久频率统计；不改既有端点语义（只增字段与 `player_message` 事件）。
+
+**验收标准**：`bridge/test.mjs` 覆盖 `player_message` 唤醒与最小唤醒间隔合并；mod JUnit 覆盖 `NarrationLimiter`/`ChatTrigger`；`./gradlew test compileJava` 与 `node bridge/test.mjs` 全绿；实机：配置页「节奏」页签保存 → TOML/`/state` 生效；手改 TOML + `/storyweaver config reload` 热生效（非法值被拒且旧值保留）；玩家聊天 `!...` → `player_message` 事件 + waker 唤醒 + AI 回应；连续 say 触发 `narration rate limited`；证据 `docments/evidence/R19-*` + DEVLOG + commit `R19:`。
+
+**改动**
+- mod：`core/ChatTrigger.java`（单前缀剥离+trim）；`core/NarrationLimiter.java`（cooldown + 60s 滑动窗口）；`StoryWeaverConfig` 新增 `narration.cooldownSeconds`（0–3600）、`narration.maxPerMinute`（0–100000，0=关）、`chat.triggerPrefix`（默认 `!`）+ `reloadFromDisk()`（nightconfig `TomlParser` 读 TOML → 逐字段校验 → `ConfigValue.set` → `SPEC.save()`）；`StoryWeaverCommand` 增 `/storyweaver config reload`、`/storyweaver ask <text>`（写 `player_message`），status 增语言/频道/节奏/前缀；`GameEvents.onChat` 命中前缀 → `player_message {player,message}`（保留 `chat` 事件）；`BridgeServer`：`/tool/say`、`/tool/title` 过限流器（超限 `{ok:false,error:"narration rate limited"}`），`/state` 增 `narrationCooldownSeconds`/`narrationMaxPerMinute`/`chatTriggerPrefix`；`DEFAULT_PRESET` 第 5 段同步。
+- 配置页（R16 扩展）：新增第 4 页签「节奏 RHYTHM」（3 输入框：播报最小间隔秒 / 每分钟上限 / 聊天触发前缀；校验 0–3600 / 0–100000 / 1–4 字符）；页签顺序 常规/节奏/高级/关于；关于页增当前节奏/前缀；节奏页说明文字缩短防溢出。
+- waker：`WAKE_TYPES` 默认加 `player_message`；`MIN_WAKE_INTERVAL_MS`（env `STORYWEAVER_MIN_WAKE_INTERVAL_MS` 默认 30000）；state 增 `lastWakeMs`；窗口内新事件只记 deferring 日志、保留 lastSeq 不推进，到点合并为一次唤醒；`buildPrompt` 追加 `player_message` 优先回应与 `narration rate limited` 不重试提示。
+- DSH preset：`cordis.patch.yml` persona 的【播报与交流】行同步 `player_message` 与 `narration rate limited` 不重试。
+- 测试：`bridge/test.mjs` 覆盖 `player_message` 唤醒、最小唤醒间隔 defer/合并、`buildPrompt` 新提示、`loadState` 默认 `lastWakeMs:0`；新增 JUnit `NarrationLimiterTest`（cooldown/perMinute/reset/ChatTrigger.extract）；修正 `StoryWeaverConfig` 中 `String.join("\n")` 转义。
+
+**验收证据**
+- `node bridge/test.mjs` 全部 PASS（`all bridge checks passed`）；`./gradlew test compileJava` 15 tests PASSED，BUILD SUCCESSFUL。
+- 配置 reload 实机（runClient25，日志见 `docments/evidence/R19-waker-live.txt`）：`maxPerMinute=2` → say×3 前两 OK、第三个 `narration rate limited`；`cooldown=30` → 31s 后 say OK、紧接 say 被拒；非法值被拒且旧值保留：`port must be 1024-65535: 80`、`narration.cooldownSeconds must be 0-3600: 9999`；`/storyweaver config reload` 合法即热生效（回显 cooldownSeconds/maxPerMinute/triggerPrefix）。
+- `!` 聊天与合并唤醒：`!hello host from R19` → seq3 `player_message` + seq4 `chat` → waker 唤醒（AI 用 say 中文回应，`r19_ai_session.txt` 摘要入证据）；窗口内第二条消息被 defer 5 次后 30s 到点合并唤醒（lastSeq=10）；`triggerPrefix="?"` + reload 后 `?prefix test message` → `player_message`。
+- 配置页实机（runClient26，F9）：4 页签；节奏页显示 3 字段；输入 30 → 保存并生效 → `/state` `narrationCooldownSeconds:30`、TOML `cooldownSeconds = 30`；改回 0 保存 → `/state`/TOML 恢复 `0/0/!`；截图 `R19-config-general.png`、`R19-config-rhythm.png`、`R19-rhythm-saved.png`。
+- 重启 runClient 后 waker 从断连恢复：`seq epoch reset (latestSeq 2 < lastSeq 12)` → 唤醒 `player_join`。
+
+**偏差与遗留**
+- 未使用 Forge 配置界面（按用户 m06754/m06786 用 F9 自绘页）；`chat.triggerPrefix` 单前缀、无正则。
+- 实机 reload 脚本曾在 00:37:28 出现一次 `port=80` 却报 reloaded 的时序异常（随后 00:39:03 手动复测正确拒绝），以 00:39:03 与 00:37:31 两次拒绝为有效证据；原因未复现（疑脚本写盘/读盘竞争），记此备忘。
+- 证据截图 `R19-config-rhythm.png` 取自修正说明文字后的 runClient26 最终构建；`R19-rhythm-saved.png` 取自 runClient25（文字略超边框前）。
+
 ## R18 — 桥/唤醒器韧性、去重与排查文档（2026-12-26/27）
 
 **目标**：游戏 / 桥 / DSH 任一段停启不丢事件与剧情；重复事件不二次唤醒；排查文档齐备。
@@ -657,3 +684,8 @@
 - 2026-12-27 R18：waker state 增 `world` 与 `wokenQuestKeys`；`/state.latestSeq < lastSeq` 视为服务器 epoch 重置（seq 每纪元从 1 起，重算 lastSeq=0 并清 quest keys），世界变化则连 sessionId 一并清空重建会话。
 - 2026-12-27 R18：事件分页 `limit=512`（MAX_PAGES=40）；`quest_completed` 以 `code + 排序 players` 去重（state 上限 1000）；无命中只推进 lastSeq；prompt 失败清 sessionId 重建+重试一次，双失败抛错不推进 lastSeq；`saveState` 原子 tmp+rename。
 - 2026-12-27 R18：排查文档落 `docments/TROUBLESHOOTING.md`（9 节）；本机停启用 PowerShell `Win32_Process` 按 CommandLine 匹配（MSYS `$!`/kill 不适用）。
+- 2026-12-27 R19：用户 m07598 授权今晚完成块 4（R19/R20）并继续块 5（R21–R25）；遇阻先记并暂时放弃，继续推进能推进的。
+- 2026-12-27 R19：`/storyweaver config reload` 因 FML 无公开 reload API，改用 nightconfig `TomlParser` 手工解析 TOML + 校验 + `ConfigValue.set` + `SPEC.save()`；bridge host/port/token 改动仍提示需重启生效。
+- 2026-12-27 R19：`player_message` 与 `chat` 并存（chat 仍按 collectChat 采集）；`chat.triggerPrefix` 单前缀、仅剥一次并 trim；`/storyweaver ask <text>` 也写 `player_message`。
+- 2026-12-27 R19：say/title 限流不排队（超限直接 `narration rate limited`）；waker 最小唤醒间隔内新事件不推进 lastSeq，到点合并一次唤醒（`lastWakeMs` 持久化）。
+- 2026-12-27 R19：配置页新增第 4 页签「节奏」（常规/节奏/高级/关于）；说明文字缩短至面板内。

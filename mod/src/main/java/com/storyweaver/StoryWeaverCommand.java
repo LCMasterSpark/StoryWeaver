@@ -1,10 +1,13 @@
 package com.storyweaver;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.storyweaver.bridge.BridgeServer;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
+
+import java.util.Map;
 
 public final class StoryWeaverCommand {
     private StoryWeaverCommand() {
@@ -19,9 +22,34 @@ public final class StoryWeaverCommand {
                             : "bridge: not running (join a world first)";
                     String text = "StoryWeaver " + StoryWeaverMod.VERSION + "; " + bridgeText
                             + "; events: " + StoryWeaverMod.EVENTS.size()
-                            + "; narration: " + (StoryWeaverConfig.NARRATION.get() ? "on" : "off");
+                            + "; narration: " + (StoryWeaverConfig.NARRATION.get() ? "on" : "off")
+                            + "; language: " + StoryWeaverConfig.language()
+                            + "; channels: " + StoryWeaverConfig.channels()
+                            + "; cooldownSeconds: " + StoryWeaverConfig.narrationCooldownSeconds()
+                            + "; maxPerMinute: " + StoryWeaverConfig.narrationMaxPerMinute()
+                            + "; triggerPrefix: " + StoryWeaverConfig.triggerPrefix();
                     ctx.getSource().sendSuccess(() -> Component.literal(text), false);
                     return 1;
-                })));
+                }))
+                .then(Commands.literal("config")
+                        .then(Commands.literal("reload").executes(ctx -> {
+                            try {
+                                String info = StoryWeaverConfig.reloadFromDisk();
+                                ctx.getSource().sendSuccess(() -> Component.literal("StoryWeaver config reloaded: " + info), false);
+                                return 1;
+                            } catch (RuntimeException e) {
+                                ctx.getSource().sendFailure(Component.literal("StoryWeaver config reload failed: " + e.getMessage()));
+                                return 0;
+                            }
+                        })))
+                .then(Commands.literal("ask")
+                        .then(Commands.argument("text", StringArgumentType.greedyString()).executes(ctx -> {
+                            String text = StringArgumentType.getString(ctx, "text");
+                            StoryWeaverMod.EVENTS.add("player_message", Map.of(
+                                    "player", ctx.getSource().getTextName(),
+                                    "message", text));
+                            ctx.getSource().sendSuccess(() -> Component.literal("StoryWeaver: message queued for the story host (player_message)."), false);
+                            return 1;
+                        }))));
     }
 }

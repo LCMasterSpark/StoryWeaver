@@ -1,6 +1,7 @@
 package com.storyweaver.game;
 
 import com.storyweaver.StoryWeaverConfig;
+import com.storyweaver.core.ChatTrigger;
 import com.storyweaver.core.EventStore;
 import net.minecraft.advancements.Advancement;
 import net.minecraft.advancements.DisplayInfo;
@@ -61,9 +62,14 @@ public final class GameEvents {
 
     @SubscribeEvent
     public void onChat(ServerChatEvent event) {
+        String raw = event.getRawText();
+        String message = ChatTrigger.extract(raw, StoryWeaverConfig.triggerPrefix());
+        if (message != null) {
+            events.add("player_message", Map.of("player", event.getUsername(), "message", message));
+        }
         if (!StoryWeaverConfig.COLLECT_CHAT.get()) {
             return;
         }
-        events.add("chat", Map.of("player", event.getUsername(), "message", event.getRawText()));
+        events.add("chat", Map.of("player", event.getUsername(), "message", raw));
     }
 }

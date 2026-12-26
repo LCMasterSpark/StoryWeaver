@@ -1,0 +1,90 @@
+=== R19 live verification ===
+
+## 1. waker + `!` chat trigger + min-wake-interval deferral (r19_waker.log)
+account: runClient25, hwnd 1183144, world New World; account/trigger tests:
+  16:33:58 "!hello host from R19" -> /events seq3 player_message + seq4 chat -> woke player_message (lastSeq=4)
+  16:34:24 "!second message in window" -> woke player_message (lastSeq=6)
+  16:35:09 "!trigger wake for live deferral test" -> woke player_message (lastSeq=8)
+  16:35:13 "!deferred message live" -> deferred ~30s (5 log lines), merged 16:35:39 woke player_message (lastSeq=10)
+  16:37:39 "?prefix test message" (triggerPrefix="?") -> woke player_message (lastSeq=12)
+
+[2026-12-26T16:32:53.303Z] [storyweaver-waker] watching http://127.0.0.1:25585 -> DSH http://127.0.0.1:54209 preset=storyweaver types=player_join,player_leave,player_death,advancement,quest_completed,player_message every 5000ms
+[2026-12-26T16:32:53.491Z] [storyweaver-waker] woke session session-bb6daf4d-9626-468d-a374-d608ed55e327 for player_join (lastSeq=2)
+[2026-12-26T16:33:58.745Z] [storyweaver-waker] woke session session-bb6daf4d-9626-468d-a374-d608ed55e327 for player_message (lastSeq=4)
+[2026-12-26T16:34:28.860Z] [storyweaver-waker] woke session session-bb6daf4d-9626-468d-a374-d608ed55e327 for player_message (lastSeq=6)
+[2026-12-26T16:35:09.006Z] [storyweaver-waker] woke session session-bb6daf4d-9626-468d-a374-d608ed55e327 for player_message (lastSeq=8)
+[2026-12-26T16:35:14.014Z] [storyweaver-waker] deferring 1 event(s): min wake interval 30000ms (last wake 5028ms ago)
+[2026-12-26T16:35:19.037Z] [storyweaver-waker] deferring 1 event(s): min wake interval 30000ms (last wake 10051ms ago)
+[2026-12-26T16:35:24.052Z] [storyweaver-waker] deferring 1 event(s): min wake interval 30000ms (last wake 15066ms ago)
+[2026-12-26T16:35:29.072Z] [storyweaver-waker] deferring 1 event(s): min wake interval 30000ms (last wake 20086ms ago)
+[2026-12-26T16:35:34.096Z] [storyweaver-waker] deferring 1 event(s): min wake interval 30000ms (last wake 25110ms ago)
+[2026-12-26T16:35:39.140Z] [storyweaver-waker] woke session session-bb6daf4d-9626-468d-a374-d608ed55e327 for player_message (lastSeq=10)
+[2026-12-26T16:37:39.563Z] [storyweaver-waker] woke session session-bb6daf4d-9626-468d-a374-d608ed55e327 for player_message (lastSeq=12)
+[2026-12-26T16:45:41.020Z] [storyweaver-waker] tick failed: fetch failed
+[2026-12-26T16:45:46.032Z] [storyweaver-waker] tick failed: fetch failed
+[2026-12-26T16:45:51.038Z] [storyweaver-waker] tick failed: fetch failed
+[2026-12-26T16:45:56.043Z] [storyweaver-waker] tick failed: fetch failed
+[2026-12-26T16:46:01.061Z] [storyweaver-waker] tick failed: fetch failed
+[2026-12-26T16:46:06.071Z] [storyweaver-waker] tick failed: fetch failed
+[2026-12-26T16:46:11.090Z] [storyweaver-waker] tick failed: fetch failed
+[2026-12-26T16:46:16.101Z] [storyweaver-waker] tick failed: fetch failed
+[2026-12-26T16:46:21.107Z] [storyweaver-waker] tick failed: fetch failed
+[2026-12-26T16:46:26.119Z] [storyweaver-waker] tick failed: fetch failed
+[2026-12-26T16:46:31.130Z] [storyweaver-waker] tick failed: fetch failed
+[2026-12-26T16:46:36.145Z] [storyweaver-waker] tick failed: fetch failed
+[2026-12-26T16:46:41.152Z] [storyweaver-waker] tick failed: fetch failed
+[2026-12-26T16:46:46.160Z] [storyweaver-waker] tick failed: fetch failed
+[2026-12-26T16:46:51.178Z] [storyweaver-waker] tick failed: fetch failed
+[2026-12-26T16:46:56.187Z] [storyweaver-waker] tick failed: fetch failed
+[2026-12-26T16:47:01.200Z] [storyweaver-waker] tick failed: fetch failed
+[2026-12-26T16:47:06.207Z] [storyweaver-waker] tick failed: fetch failed
+[2026-12-26T16:47:11.216Z] [storyweaver-waker] tick failed: fetch failed
+[2026-12-26T16:47:16.228Z] [storyweaver-waker] tick failed: fetch failed
+[2026-12-26T16:47:21.236Z] [storyweaver-waker] tick failed: fetch failed
+[2026-12-26T16:47:26.244Z] [storyweaver-waker] tick failed: fetch failed
+[2026-12-26T16:47:31.254Z] [storyweaver-waker] tick failed: fetch failed
+[2026-12-26T16:47:36.266Z] [storyweaver-waker] tick failed: fetch failed
+[2026-12-26T16:47:41.279Z] [storyweaver-waker] tick failed: fetch failed
+[2026-12-26T16:47:46.291Z] [storyweaver-waker] tick failed: fetch failed
+[2026-12-26T16:47:51.303Z] [storyweaver-waker] tick failed: fetch failed
+[2026-12-26T16:47:56.367Z] [storyweaver-waker] seq epoch reset (latestSeq 2 < lastSeq 12)
+[2026-12-26T16:47:56.412Z] [storyweaver-waker] woke session session-bb6daf4d-9626-468d-a374-d608ed55e327 for player_join (lastSeq=2)
+
+
+## 2. config reload + rate limiting (runclient25.log [System] [CHAT] lines)
+[00:36:51] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] StoryWeaver config reloaded: narration=on, language=zh_cn, channels=[chat, title], cooldownSeconds=0, maxPerMinute=2, triggerPrefix=! (bridge host/port/token changes need a restart)
+[00:36:54] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] StoryWeaver config reloaded: narration=on, language=zh_cn, channels=[chat, title], cooldownSeconds=30, maxPerMinute=0, triggerPrefix=! (bridge host/port/token changes need a restart)
+[00:37:28] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] StoryWeaver config reloaded: narration=on, language=zh_cn, channels=[chat, title], cooldownSeconds=30, maxPerMinute=0, triggerPrefix=! (bridge host/port/token changes need a restart)
+[00:37:31] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] StoryWeaver config reload failed: narration.cooldownSeconds must be 0-3600: 9999
+[00:37:34] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] StoryWeaver config reloaded: narration=on, language=zh_cn, channels=[chat, title], cooldownSeconds=0, maxPerMinute=0, triggerPrefix=? (bridge host/port/token changes need a restart)
+[00:37:39] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] StoryWeaver config reloaded: narration=on, language=zh_cn, channels=[chat, title], cooldownSeconds=0, maxPerMinute=0, triggerPrefix=! (bridge host/port/token changes need a restart)
+[00:39:03] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] StoryWeaver config reload failed: port must be 1024-65535: 80
+[00:39:28] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] StoryWeaver config reloaded: narration=on, language=zh_cn, channels=[chat, title], cooldownSeconds=0, maxPerMinute=0, triggerPrefix=! (bridge host/port/token changes need a restart)
+
+## 3. AI session excerpt (session-bb6daf4d-9626-468d-a374-d608ed55e327 -> r19_ai_session.txt)
+[user] 【StoryWeaver 事件】 - [seq 2] player_join: {"uuid":"380df991-f603-344c-a090-369bad2a924a","player":"Dev"}  语言设置：zh_cn。请用该语言写作、写任务与播报。当前启用的播报频道：chat, title。只能使用已启用的频道，未启用的 say/title 会被拒绝。 你是 StoryWeaver 剧情主持人。先用 mcp__storyweaver__get_state 和 get_events 看看当前世界和玩家（必要时 ftb_list_chapters / ftb_get_progress 看任务书），再用 story_get 读剧情书并按预设维护 story.json（story_set_worldview / story_open_chapter / story_add_summar
+[user] <system-reminder> The following information describes your current session:  Current working directory: "D:\\JAVA项目\\拼好整合包".  Current DSH file policy: workspace-write. Any available operation enforced by the DSH file sandbox may modify files under the session workspace: "D:\\JAVA项目\\拼好整合包". Some platform temporary areas may also be writable.  Approval prompts are enabled in this session: operation
+[tool/call] name=mcp__storyweaver__get_state args="{}"
+[tool/result] isError=false text={"world":"New World","difficulty":"normal","dayTime":1416,"gameTime":480170,"ticks":1461,"playerCount":1,"latestSeq":2,"bufferedEvents":2,"narration":true,"language":"zh_cn","channels":["chat","title"],"narrationCooldownSeconds":0,"narrationMaxPerMinute":0,"chatTriggerPrefix":"!","players":[{"name":
+[tool/call] name=mcp__storyweaver__get_events args="{\"limit\":50}"
+[tool/result] isError=false text={"events":[{"seq":1,"timeMs":1798302717359,"type":"server_started","data":{"world":"New World","bridgePort":25585}},{"seq":2,"timeMs":1798302719305,"type":"player_join","data":{"uuid":"380df991-f603-344c-a090-369bad2a924a","player":"Dev"}}],"latestSeq":2}
+[tool/call] name=mcp__storyweaver__story_get args="{}"
+[tool/result] isError=false text={"version":1,"worldview":"被称作“新世界”的荒原：白昼很短，长夜来得早。篝火是这里唯一肯听人说话的火——谁把它续着，夜就待谁为客。但地底深处另有一条火河（岩浆），它不认客人，只认灰；行者下到深处，便是在别人的地盘上借路。第一位旅人 Dev 带着一星未熄的余烬抵达，用木柴、圆石和火把熬过了第一夜，如今守着炉火，三块铁锭已炼成。第二位行者 ClaudeBot 随后踏进火光：他下过矿道，从将尽的火把下退回地面，备齐木柴、垒石墙、点灯火，用三块铁锭打出铁镐，把三把小麦种子收进手，走完了第二章的账本。随后他再度下到深处，被那条火河吞没，又在高处重新睁眼。火边有了两位客人，长夜便
+[tool/call] name=mcp__storyweaver__ftb_get_progress args="{}"
+[tool/result] isError=false text={"ok":true,"player":"Dev","teamId":"380df991-f603-344c-a090-369bad2a924a","teamName":"Dev#380df991","quests":[{"id":6521509467185826377,"code":"5A810E4ED6F54A49","title":"凿开铁矿","chapterId":2077408720298912914,"started":true,"completed":true,"completionCount":1,"relativeProgress":100,"completedAtMs":
+[tool/call] name=mcp__storyweaver__story_add_summary args="{\"text\":\"世界又重开了一次，序数回到 2。Dev 推门回到火边（约 111,32,-10），天光正在白昼的檐口往上爬。旧账未变：三块铁锭仍在，亲手打一把铁镐、收三把种子、收三把麦子、造一扇木门，以及熬过第二夜都还空着。守夜人把灯拨亮，招呼归来的旅人：火还亮着，接着走。\"}"
+[tool/result] isError=false text={"version":1,"worldview":"被称作“新世界”的荒原：白昼很短，长夜来得早。篝火是这里唯一肯听人说话的火——谁把它续着，夜就待谁为客。但地底深处另有一条火河（岩浆），它不认客人，只认灰；行者下到深处，便是在别人的地盘上借路。第一位旅人 Dev 带着一星未熄的余烬抵达，用木柴、圆石和火把熬过了第一夜，如今守着炉火，三块铁锭已炼成。第二位行者 ClaudeBot 随后踏进火光：他下过矿道，从将尽的火把下退回地面，备齐木柴、垒石墙、点灯火，用三块铁锭打出铁镐，把三把小麦种子收进手，走完了第二章的账本。随后他再度下到深处，被那条火河吞没，又在高处重新睁眼。火边有了两位客人，长夜便
+[tool/call] name=mcp__storyweaver__say args="{\"message\":\"火光晃了一下，世界又翻过一页。Dev，你回来了——三块铁锭还温着，第二章那页「打一把铁镐」仍等你亲手落锤，种子、麦子、木门也都在等。天光正亮，先动哪一件？\"}"
+[tool/result] isError=false text={"ok":true,"delivered":1}
+[assistant] Dev 回了火边。我在播报里打了招呼，也记下一笔：三块铁锭还温着，打铁镐、收种子和麦子、造木门、熬过第二夜，都还等他亲手做完；第三章「第二夜」继续。
+[turn/end] reason={"kind":"completed"}
+[user] 【StoryWeaver 事件】 - [seq 3] player_message: {"message":"hello host from R19","player":"Dev"}  语言设置：zh_cn。请用该语言写作、写任务与播报。当前启用的播报频道：chat, title。只能使用已启用的频道，未启用的 say/title 会被拒绝。 你是 StoryWeaver 剧情主持人。先用 mcp__storyweaver__get_state 和 get_events 看看当前世界和玩家（必要时 ftb_list_chapters / ftb_get_progress 看任务书），再用 story_get 读剧情书并按预设维护 story.json（story_set_worldview / story_open_chapter / story_add_summary），然后为上面的事件
+[tool/call] name=mcp__storyweaver__say args="{\"message\":\"Dev，听见了——火边有人打招呼，守夜人哪有不应的。炉火还亮着，你手边那三块铁锭也还温着；打铁镐、下种子，今天想先从哪一件动手？\"}"
+[tool/result] isError=false text={"ok":true,"delivered":1}
+[assistant] 我在火边回应了 Dev 的问候，并提醒他三块铁锭仍等着他：可以先铸铁镐，也可以先下种子。
+[turn/end] reason={"kind":"completed"}
+[user] 【StoryWeaver 事件】 - [seq 5] player_message: {"message":"second message in window","player
+
+## 4. after R19 restart (runClient26): waker recovered from bridge outage and did epoch reset
+  [2026-12-26T16:47:56.367Z] seq epoch reset (latestSeq 2 < lastSeq 12)
+  [2026-12-26T16:47:56.412Z] woke session session-bb6daf4d-9626-468d-a374-d608ed55e327 for player_join (lastSeq=2)

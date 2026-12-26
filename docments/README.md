@@ -33,7 +33,7 @@ MC mod (Forge 1.20.1 → 1.21.1 NeoForge)  ←HTTP 127.0.0.1+token→  bridge (N
 
 ## 当前状态
 
-R1–R18 已完成（块 1：S1–S3 地基与最小骨架；块 2 方向一 R6：FTB 只读接入；R7：FTB 写任务；R8：任务完成事件回传；R9：剧情书起步；R10：闭环验收与播报设置最小集）：仓库/流程文档；PCL 1.20.1 Forge 实例 + FTB 三件套；`mod/` Forge 脚手架（modid `storyweaver`）；本地 HTTP 桥（127.0.0.1:25585 + Bearer token，`/state`、`/events`、`/tool/say`、`/tool/title`）、事件采集（join/leave/death/advancement/chat）、core JUnit 测试；`bridge/` Node MCP server + 事件唤醒器；`dsh-plugin/storyweaver-dsh`（`storyweaver` preset + `mcp__storyweaver__*` 工具）。端到端已验证：加入世界/进度事件唤醒 DSH 会话，宿主调用工具并向游戏内 say/title（见 [DEVLOG.md](DEVLOG.md)）。
+R1–R19 已完成（块 1：S1–S3 地基与最小骨架；块 2 方向一 R6：FTB 只读接入；R7：FTB 写任务；R8：任务完成事件回传；R9：剧情书起步；R10：闭环验收与播报设置最小集）：仓库/流程文档；PCL 1.20.1 Forge 实例 + FTB 三件套；`mod/` Forge 脚手架（modid `storyweaver`）；本地 HTTP 桥（127.0.0.1:25585 + Bearer token，`/state`、`/events`、`/tool/say`、`/tool/title`）、事件采集（join/leave/death/advancement/chat）、core JUnit 测试；`bridge/` Node MCP server + 事件唤醒器；`dsh-plugin/storyweaver-dsh`（`storyweaver` preset + `mcp__storyweaver__*` 工具）。端到端已验证：加入世界/进度事件唤醒 DSH 会话，宿主调用工具并向游戏内 say/title（见 [DEVLOG.md](DEVLOG.md)）。
 
 R6 已完成：FTB Quests 只读工具 `ftb_list_chapters` / `ftb_list_quests` / `ftb_get_progress`（mod 侧 `GET /ftb/*` + MCP 工具，Bearer 鉴权），runClient 加载 FTB 四件套读真实任务书（实测 7 mods）。
 
@@ -61,6 +61,8 @@ R16 已完成（mod 配置页）：游戏内 F9（可改键，不进 Mods 菜单
 R17 已完成（快照与回滚）：MCP 新增 `snapshot_create` / `snapshot_list` / `snapshot_restore`（`bridge/snapshots.mjs`），快照 `mod/run/.snapshots/<world>/<name>/` 含 `manifest.json` + `story/story.json` + `ftb/quests/` + `config/storyweaver-common.toml`；支持按 `scopes` 只回滚 story/ftb/config；mod 新增 `POST /story/reload`（坏 JSON 报 400 且内存旧书保留）；runClient23 实测：建 `pre-r17` → 开测试章 + 写测试章节 + reload（7 章 17 任务）→ 写坏 `story.json` → reload 400、`story_get` 仍旧书 → restore 后 `story_get` / `ftb_list_chapters` 与快照前完全一致且测试章消失，任务书正常打开；错误用例（未知快照/越界名/坏 scopes/坏 live story）均有明确报错。`node bridge/test.mjs` 与 `./gradlew test compileJava` 全绿（11 tests）。证据 `docments/evidence/R17-*`。
 
 R18 已完成（桥/唤醒器韧性与排查文档）：`bridge/waker.mjs` 增 `world`/`wokenQuestKeys` state（原子写、坏/缺失容错），`latestSeq < lastSeq` 纪元重置、世界变化重建会话、事件 512 分页拉全、quest_completed 按 `code + 排序 players` 去重、prompt 失败清 sessionId 重建重试一次且失败不推进 lastSeq；`bridge/test.mjs` 新增 mock 用例全绿；`docments/TROUBLESHOOTING.md` 入库；实机停启 mcp-server（16 工具重连）、waker、runClient23/24（新纪元 latestSeq 2 配合 seed lastSeq 999/3 触发 epoch reset，首轮新建 `session-fa77…`、重启后复用之续接 player_join）。证据 `docments/evidence/R18-waker-live.txt`。
+
+R19 已完成（S5 遗留：聊天入口、播报频率、配置页扩展）：`chat.triggerPrefix`（默认 `!`）+ `/storyweaver ask <text>` → `player_message` 事件（`chat` 仍采集）；`NarrationLimiter` 使 `narration.cooldownSeconds` / `narration.maxPerMinute` 生效，`/tool/say`、`/tool/title` 超限返回 `narration rate limited`，`/state` 暴露 `narrationCooldownSeconds`/`narrationMaxPerMinute`/`chatTriggerPrefix`；`/storyweaver config reload` 用 nightconfig `TomlParser` 解析校验后热加载（非法值被拒、旧值保留）；配置页新增「节奏」4 页签并保存即生效；waker 增加 `STORYWEAVER_MIN_WAKE_INTERVAL_MS`（默认 30000）窗口内合并唤醒、`player_message` 入默认唤醒类型、prompt 加优先回应与限流不重试提示；`bridge/test.mjs` 与 15 个 JUnit 全绿；实机 runClient25/26 验证 `!` 唤醒 + AI 回应、defer 合并、限流、reload 与配置页保存/恢复。证据 `docments/evidence/R19-*`、`R19-waker-live.txt`。
 
 下一步：**块 4（R16–R20）已由用户 m06786 确认开工**，详案见 [PLAN.md](PLAN.md)（R16 mod 配置页（F9 快捷键全屏、哥特中世纪 × Metro）、R17 快照回滚、R18 桥/唤醒器韧性+去重+排查文档、R19 S5 遗留（`!` 聊天入口、播报频率、配置页扩展、`/storyweaver config reload`）、R20 S1–S7 阶段核对；FTB Teams 双人移块 5 R24）。
 

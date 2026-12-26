@@ -8,6 +8,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.storyweaver.StoryWeaverConfig;
 import com.storyweaver.core.Auth;
+import com.storyweaver.core.NarrationLimiter;
 import com.storyweaver.story.StoryBook;
 import com.storyweaver.ftb.FtbQuests;
 import com.storyweaver.core.EventStore;
@@ -56,6 +57,8 @@ public final class BridgeServer {
     private final StoryBook story;
     private final String host;
     private final String token;
+    private final NarrationLimiter narrationLimiter = new NarrationLimiter(
+            StoryWeaverConfig::narrationCooldownSeconds, StoryWeaverConfig::narrationMaxPerMinute, System::currentTimeMillis);
 
     private BridgeServer(String host, int port, String token, MinecraftServer server, EventStore events, StoryBook story) throws IOException {
         if (!InetAddress.getByName(host).isLoopbackAddress()) {
@@ -234,6 +237,11 @@ public final class BridgeServer {
                 out.addProperty("error", "chat channel disabled in config");
                 return out;
             }
+            if (!narrationLimiter.allow()) {
+                out.addProperty("ok", false);
+                out.addProperty("error", "narration rate limited");
+                return out;
+            }
             server.getPlayerList().broadcastSystemMessage(Component.literal(message), false);
             out.addProperty("ok", true);
             out.addProperty("delivered", server.getPlayerCount());
@@ -260,6 +268,11 @@ public final class BridgeServer {
             if (!StoryWeaverConfig.channelEnabled("title")) {
                 out.addProperty("ok", false);
                 out.addProperty("error", "title channel disabled in config");
+                return out;
+            }
+            if (!narrationLimiter.allow()) {
+                out.addProperty("ok", false);
+                out.addProperty("error", "narration rate limited");
                 return out;
             }
             int delivered = 0;
@@ -297,6 +310,9 @@ public final class BridgeServer {
             channels.add(c);
         }
         out.add("channels", channels);
+        out.addProperty("narrationCooldownSeconds", StoryWeaverConfig.narrationCooldownSeconds());
+        out.addProperty("narrationMaxPerMinute", StoryWeaverConfig.narrationMaxPerMinute());
+        out.addProperty("chatTriggerPrefix", StoryWeaverConfig.triggerPrefix());
         JsonArray players = new JsonArray();
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             JsonObject o = new JsonObject();
