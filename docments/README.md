@@ -33,7 +33,7 @@ MC mod (Forge 1.20.1 → 1.21.1 NeoForge)  ←HTTP 127.0.0.1+token→  bridge (N
 
 ## 当前状态
 
-R1–R20 已完成（块 1：S1–S3 地基与最小骨架；块 2 方向一 R6：FTB 只读接入；R7：FTB 写任务；R8：任务完成事件回传；R9：剧情书起步；R10：闭环验收与播报设置最小集）：仓库/流程文档；PCL 1.20.1 Forge 实例 + FTB 三件套；`mod/` Forge 脚手架（modid `storyweaver`）；本地 HTTP 桥（127.0.0.1:25585 + Bearer token，`/state`、`/events`、`/tool/say`、`/tool/title`）、事件采集（join/leave/death/advancement/chat）、core JUnit 测试；`bridge/` Node MCP server + 事件唤醒器；`dsh-plugin/storyweaver-dsh`（`storyweaver` preset + `mcp__storyweaver__*` 工具）。端到端已验证：加入世界/进度事件唤醒 DSH 会话，宿主调用工具并向游戏内 say/title（见 [DEVLOG.md](DEVLOG.md)）。
+R1–R21 已完成（块 1：S1–S3 地基与最小骨架；块 2 方向一 R6：FTB 只读接入；R7：FTB 写任务；R8：任务完成事件回传；R9：剧情书起步；R10：闭环验收与播报设置最小集）：仓库/流程文档；PCL 1.20.1 Forge 实例 + FTB 三件套；`mod/` Forge 脚手架（modid `storyweaver`）；本地 HTTP 桥（127.0.0.1:25585 + Bearer token，`/state`、`/events`、`/tool/say`、`/tool/title`）、事件采集（join/leave/death/advancement/chat）、core JUnit 测试；`bridge/` Node MCP server + 事件唤醒器；`dsh-plugin/storyweaver-dsh`（`storyweaver` preset + `mcp__storyweaver__*` 工具）。端到端已验证：加入世界/进度事件唤醒 DSH 会话，宿主调用工具并向游戏内 say/title（见 [DEVLOG.md](DEVLOG.md)）。
 
 R6 已完成：FTB Quests 只读工具 `ftb_list_chapters` / `ftb_list_quests` / `ftb_get_progress`（mod 侧 `GET /ftb/*` + MCP 工具，Bearer 鉴权），runClient 加载 FTB 四件套读真实任务书（实测 7 mods）。
 
@@ -66,6 +66,8 @@ R19 已完成（S5 遗留：聊天入口、播报频率、配置页扩展）：`
 
 R20 已完成（阶段收尾检查）：DEVLOG 的 R20 条目给出 S1–S7 逐项核对表（S1–S4 通过；S5 基本通过，预设提示词在 DSH 插件而非 mod 配置的偏差已记；S6 部分通过：快照/韧性/排查文档已验，FTB Teams 双人联机缺口顺延块 5 R24；S7 未开始）、块 4（R16–R20）汇报与 S7 迁移代价评估（构建链/映射/DevRemap/FTB 1.21.1/影响面，建议块 5 收尾后再决定是否立项）；不新建 STAGE-REPORT.md；证据 `docments/evidence/R20-status.txt`。
 
-下一步：**块 4（R16–R20）已完成并汇报**（R16 配置页…R20 阶段核对，详见 [DEVLOG.md](DEVLOG.md)）。用户 m07598 预先授权继续块 5（R21–R25，详案见 [PLAN.md](PLAN.md)）：R21 插件产品化+插件配置页、R22 工具+waker 迁入 bundle、R23 退休 bridge+打包、R24 FTB Teams 双人、R25 全链路复验+块汇报。
+R21 已完成（插件产品化 + 插件配置页）：`dsh-plugin/storyweaver-dsh` 由 bundle 升级为真正的 DSH host/client 插件（row `storyweaver` active）。host 提供 Config（modUrl/token/wakerEnabled/wakeTypes/pollMs/minWakeIntervalMs/persona，`.volatile()`）+ `/api/storyweaver/{describe,mutate,test}`（connection 准入 + 同源守卫；token 脱敏只写不读）+ 原生工具 `storyweaver_get_state`（经 DSH 会话实测返回完整 `/state`）；`./client` 注册 `settings.section` / `plugins.row.config` / `plugins.bundle.config` 三个槽（React.createElement 表单：保存 / 测试连接 / 状态行）。架构选 A（宿主进程内原生工具 + settings/webServer，waker 迁入留 R22）；B（bundle 内 stdio MCP 子进程）不采用。偏差：DSH Web 设置页截图因 CUA 授权超时（`APP_ACCESS_TIMED_OUT`）暂缺，待用户授权补拍；证据 `docments/evidence/R21-architecture.txt`。
+
+下一步：**块 4（R16–R20）已完成并汇报**（R16 配置页…R20 阶段核对，详见 [DEVLOG.md](DEVLOG.md)）。用户 m07598 预先授权继续块 5（R21–R25，详案见 [PLAN.md](PLAN.md)）：R21 插件产品化+插件配置页 ✅、R22 工具+waker 迁入 bundle（进行中）、R23 退休 bridge+打包、R24 FTB Teams 双人、R25 全链路复验+块汇报。
 
 中远期规划（见 [PLAN.md](PLAN.md)）：块 5（R21–R25）把桥并入 DSH 插件并退休独立 `bridge/`（R21 插件产品化+插件配置页（DSH 主流 settings）、R22 工具/waker 迁入、R23 退休 bridge+打包、R24 FTB Teams 双人、R25 全链路复验+块汇报）；块 6（R26–R30）S7 迁移到 1.21.1 NeoForge（DSH 侧预期零改动）；块 7+ 第二阶段 AI ADD MODS（不排期）；以及 bot 工具层 / mcbot / 专用服务器等不占轮次的备选。

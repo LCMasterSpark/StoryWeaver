@@ -4,6 +4,36 @@
 
 ---
 
+## R21 — 插件产品化架构试定 + 插件配置页（2026-12-27）
+
+**目标**：把 `storyweaver-dsh` 从「只有 cordis.patch.yml 的 bundle（MCP client + 预设）」变成真正的 DSH host/client 插件模块（`@local/storyweaver-dsh`，row id `storyweaver`）：试定 A（原生 `ctx.tools.register` 工具 + 进程内 waker）/ B（bundle 内 stdio MCP 子进程）方案；host 注册配置 schema（mod 地址、token 来源、waker 开/唤醒类型/轮询/最小唤醒间隔、人格文本、测试连接）与一个走通 mod `/state` 的最小原生工具；`./client` 注入 DSH Web 设置界面提供 StoryWeaver 插件配置页（可视、可改、可持久化）。
+
+**不做**：不迁 13 个工具与完整 waker（R22）；不退休独立 `bridge/`（R23）；不改 mod HTTP 契约；FTB Teams 双人留 R24；不引入 npm 新依赖（插件使用宿主提供的 `@deepseek-ai/*` 模块与客户端 React 模块表）。
+
+**验收标准**：A/B 结论入 `evidence/R21-*` + 本条目；DSH Web 设置里出现 StoryWeaver 插件页（截图）；改字段保存生效并回读；「测试连接」调 mod `/state` 成功；最小工具走通 mod `/state`；devlog + commit `R21:`。
+
+**改动**：
+- `dsh-plugin/storyweaver-dsh/lib/index.js`：host 插件（row `storyweaver`）：`Config = z.object({modUrl, token, wakerEnabled, wakeTypes(6), pollMs(5000), minWakeIntervalMs(30000), persona}).volatile()`；`/api/storyweaver/{describe,mutate,test}` 三条 POST 路由（`connection.admit` + 同源/回环 + POST-only 守卫，仿 dsh-free-search）；`settings` 命名空间 `storyweaver`（= row id）；`ctx.tools.register` 注册原生工具 `storyweaver_get_state`；token 回退顺序 `STORYWEAVER_TOKEN` → `mod/run/config/storyweaver-common.toml`；`/describe` 与 `/mutate` 响应经 `publicValue()` 脱敏（token 恒为 ""，不回显 secrets）。
+- `dsh-plugin/storyweaver-dsh/lib/client.js`：`window.__ModuleLoader__.load` 浏览器模块（`inject:['slots']`）；React.createElement 表单（7 字段 + 保存（POST /mutate ops + expectedRevision，显示「已保存并生效」）+ 测试连接（POST /test，显示世界/在线/seq/播报/语言）+ 状态行）；注册 3 槽：`settings.section`（id storyweaver，order 70，label「StoryWeaver」→ 表单卡片）、`plugins.row.config`（key `@local/storyweaver-dsh#storyweaver`）、`plugins.bundle.config`（key `@local/storyweaver-dsh`）。
+- `dsh-plugin/storyweaver-dsh/package.json`：`main` + exports `.`/`./client`；files 加 `lib/`；`dsh.client.inject`（ui-plugin-manager / ui-renderer / ui-settings，platform web）；`dsh.engines.dsh ">=0.3.0-rc.1 <0.4.0-0"`；optional peerDeps（schemastery / dsh-settings / dsh-tools / react）。
+- `dsh-plugin/storyweaver-dsh/cordis.patch.yml`：新增 `insert` 行 `storyweaver`（name `@local/storyweaver-dsh`，默认 config：modUrl http://127.0.0.1:25585、token ""、wakerEnabled true、wakeTypes 6 类、pollMs 5000、minWakeIntervalMs 30000、persona ""），保留 `storyweaver-mcp`（旧桥，R22 退休）与 `preset-storyweaver`。
+- 架构结论选 **A**（DSH 宿主进程内原生工具 + settings/webServer；waker 在 R22 进程内化），不选 B（bundle 内 stdio MCP 子进程）。
+
+**验收证据**：
+- `docments/evidence/R21-architecture.txt`（A/B 结论 + 全量探测记录）。
+- `plugin_manager list_plugins`：`include:storyweaver`（moduleName `@local/storyweaver-dsh`，patchId `storyweaver`，fiberPhase active）；MCP servers 保留 `storyweaver`。
+- `/api/storyweaver/describe` 200（value 7 字段、token ""、revision 6）；`/test` 200（New World / 1 人在线 / latestSeq 2 / narration true / zh_cn / Dev）；mutate 往返（pollMs 6000→5000、revision 递增）；非法 pollMs 10 → 400 `pollMs must be 500-600000`；token=wrong-token → `/test` 200 `{ok:false,error:"mod bridge HTTP 401: unauthorized"}`。
+- 原生工具：DSH 会话 `session-74612e6d-c791-42c4-ace0-8ea2be44ff54` 调 `storyweaver_get_state "{}"` → isError=false 返回完整 `/state` JSON（世界/时间/玩家/播报字段齐全），turn completed。
+- 客户端：DSH index HTML 含 `@local/storyweaver-dsh/client.js`；合并 bundle HTTP 200（2,559,731 B），stub-load 后 `apply` 在 stub ctx 上成功 `slots.register` 3 槽；重载后 `r21_client_check2.mjs` 复验仍通过。
+- 桌面截图 `tools/tmp/r21_desk.png`（2560×1600）仅见旧 DSH 页面。
+
+**偏差与遗留**：
+- DSH Web 设置页截图未取得：`cua.getApp("D:\\dsh\\DeepSeek Harness.exe")` 返回 `APP_ACCESS_TIMED_OUT`（请求用户授权超时）；按规则未重试，待用户授权后补 1 张设置页截图。当前以 HTTP 探测 + 客户端 bundle 合并包 stub 注册替代验证。
+- `persona` 字段已可保存但尚未接到预设文本（R22/R23 接入）；`settings.section` 与 `plugins.row.config` 两个入口都注册了，R22 视 DSH 显示方式决定保留哪一个。
+- 本轮改动尚未提交（commit `R21:` 见下）；`/api/storyweaver/*` 守卫按 free-search 模式实现，R22 迁移工具后复查。
+
+---
+
 ## R20 — 阶段收尾检查（S1–S7 核对 + 块 4 汇报 + S7 迁移评估）（2026-12-27）
 
 **目标**：按 PLAN 的 S1–S7 阶段结束线逐项核对（每项列出轮次/证据或明确缺口）；做块 4（R16–R20）汇报；评估 S7（1.20.1 Forge → 1.21.1 NeoForge）迁移代价，供用户决定是否另起块。不新建独立阶段报告文件（DEVLOG 为单一记录入口，用户 m06621）。
@@ -737,3 +767,7 @@
 - 2026-12-27 R19：配置页新增第 4 页签「节奏」（常规/节奏/高级/关于）；说明文字缩短至面板内。
 - 2026-12-27 R20：S1–S7 核对写入 DEVLOG R20 条目（S6 FTB Teams 双人缺口标注块 5 R24，S5 预设提示词在 DSH 插件而非 mod 配置的偏差如实记录）；不新建 STAGE-REPORT.md（沿用 m06621）。
 - 2026-12-27 R20：用户 m07598 预先授权今晚完成块 4 并继续块 5（遇阻记录并暂时跳过）；按此授权完成块 4 goal 后即为块 5 建 goal 开工，待用户醒后复核。
+
+- 2026-12-27 R21：插件产品化选 A——宿主进程内原生工具 + settings/webServer（waker 进程内化留 R22）；B（bundle 内 stdio MCP 子进程）不采用。依据：A 无需 25586 端口与子进程、可直接用 `ctx.tools.register`。
+- 2026-12-27 R21：插件配置存储走 DSH settings 命名空间 `storyweaver`（= row id），页面经 `./client` 注册 `settings.section`、`plugins.row.config`、`plugins.bundle.config` 三槽；`/api/storyweaver/{describe,mutate,test}` 由 host 插件 `webServer.register` 提供（POST + connection.admit + 同源守卫）；token 只写不读（响应经 `publicValue()` 恒回 ""）。
+- 2026-12-27 R21：DSH Web 设置页截图因 CUA `APP_ACCESS_TIMED_OUT`（DeepSeek Harness 应用授权超时）暂缺，不重试、待用户授权补拍；以 HTTP 探测 + 客户端 bundle stub 注册验证替代。

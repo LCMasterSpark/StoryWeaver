@@ -1,0 +1,35 @@
+R21 — plugin productization spike + plugin config page (2026-12-27)
+
+HEAD at start: 4cf2d59 (R20). Scope: storyweaver-dsh host/client plugin row `storyweaver` in DSH 0.3.0-rc.5.
+
+== Architecture decision (A vs B) ==
+Chosen: A — in-process native DSH plugin.
+- tools: host plugin registers native tools with ctx.tools.register (implemented: storyweaver_get_state; R22 moves the rest).
+- wake-ups: waker to be moved in-process in R22 (DSH runtime APIs; no cookie, no 25586 port).
+- config: DSH settings namespace `storyweaver` (row id = namespace) + exposes /api/storyweaver/{describe,mutate,test} via ctx.webServer.register (POST + connection.admit + same-host/origin checks, modeled on dsh-free-search).
+- UI: ./client browser module loaded by window.__ModuleLoader__, inject ['slots']; registers 3 slots:
+  - settings.section (id storyweaver, order 70, label "StoryWeaver") — full form card with 保存 / 测试连接
+  - plugins.row.config (key @local/storyweaver-dsh#storyweaver)
+  - plugins.bundle.config (key @local/storyweaver-dsh)
+Rejected: B — stdio MCP subprocess inside the bundle: needs separate process + 25586 MCP HTTP + cookie minting for wake-ups; no advantage for a host-resident plugin.
+
+== What was built (uncommitted at evidence time; see commit R21) ==
+- dsh-plugin/storyweaver-dsh/lib/index.js (347 lines): name export 'storyweaver'; inject ['webServer','settings','tools']; Config schema (modUrl, token, wakerEnabled, wakeTypes[6], pollMs 5000, minWakeIntervalMs 30000, persona) .volatile(); token fallback STORYWEAVER_TOKEN -> mod/run/config/storyweaver-common.toml; modGetState with Bearer + 5s timeout; routes /api/storyweaver/{describe,mutate,test}; tool storyweaver_get_state; token redaction via publicValue() in /describe + /mutate (token "").
+- dsh-plugin/storyweaver-dsh/lib/client.js: React.createElement form; describe on mount; 保存 -> POST /mutate {ops:[{op:'set',path:[field],value}], expectedRevision}; 测试连接 -> POST /test; slots above.
+- package.json: exports ., ./client, ./package.json + locale/icon; files + lib/; dsh.client.inject [@deepseek-ai/dsh-client-ui-plugin-manager, @deepseek-ai/dsh-client-ui-renderer, @deepseek-ai/dsh-client-ui-settings], platform web; dsh.engines.dsh >=0.3.0-rc.1 <0.4.0-0; optional peerDeps (schemastery, dsh-settings, dsh-tools, react).
+- cordis.patch.yml: new insert row `storyweaver` (name '@local/storyweaver-dsh', default config) before existing storyweaver-mcp (old bridge MCP client, kept until R22 retires it) and preset-storyweaver.
+
+== Evidence (live) ==
+1. plugin_manager set_bundle @local/storyweaver-dsh enabled=false then true -> applied; plugin_manager list_plugins shows include:storyweaver (moduleName @local/storyweaver-dsh, patchId storyweaver, fiberPhase active); MCP resource servers list again includes storyweaver. Only warning: existing better-sidebar import error (unrelated).
+2. POST /api/storyweaver/describe (DSH cookie): HTTP 200
+   {"ok":true,"ns":"storyweaver","value":{"modUrl":"http://127.0.0.1:25585","token":"","wakerEnabled":true,"wakeTypes":["player_join","player_leave","player_death","advancement","quest_completed","player_message"],"pollMs":5000,"minWakeIntervalMs":30000,"persona":""},"revision":6}
+3. POST /api/storyweaver/test: HTTP 200 {"ok":true,"mod":"http://127.0.0.1:25585","world":"New World","difficulty":"normal","dayTime":1416,"playerCount":1,"latestSeq":2,"narration":true,"language":"zh_cn","channels":["chat","title"],"players":["Dev"]}
+4. mutate round-trips (earlier revisions): set pollMs=6000 (expectedRevision 0) -> revision 1; describe 6000 rev1; set 5000 -> rev2; invalid pollMs=10 -> HTTP 400 {"ok":false,"error":"pollMs must be 500-600000"}; token "wrong-token" -> /test 200 {"ok":false,"error":"mod bridge HTTP 401: unauthorized"}; token "" -> /test ok.
+5. Native tool: DSH session session-74612e6d-c791-42c4-ace0-8ea2be44ff54 (preset standard, commandcode/deepseek/deepseek-v4.1-flash/high) called storyweaver_get_state "{}"; tool/result isError=false returned full /state JSON (world New World, latestSeq 2, 6 wake fields, players [Dev at 111.45,32,-10.7, overworld, health 20]); turn/end completed. Transcript snippet: tools/tmp/r21_tool.txt.
+6. Client bundle: DSH index HTML (67626 bytes, cookie) includes plugins/??...@local/storyweaver-dsh/client.js&rev=6f2aabbf1efd; fetching it returns merged JS (2,559,731 bytes, HTTP 200); stub-loading with new Function('window', ...) registers id @local/storyweaver-dsh, exports [apply, inject:['slots']]; apply on stub ctx called ctx.slots.register 3 times: settings.section (storyweaver/70), plugins.row.config (@local/storyweaver-dsh#storyweaver), plugins.bundle.config (@local/storyweaver-dsh).
+7. Desktop screenshot (PowerShell shot.ps1 -> D:/JAVA项目/tools/tmp/r21_desk.png, 2560x1600, attachment sha 286341bba253c2ddb9fb9f4c99c69f7f728061e927491927e2a1f57f6be898a0): DSH window behind the Minecraft window (old page, no plugin UI visible).
+
+== Blocked / deviations ==
+- DSH Web settings-page screenshot: cua.getApp("D:\\dsh\\DeepSeek Harness.exe") -> APP_ACCESS_TIMED_OUT ("approval request timed out without a user response... do not retry"). Per rules not retried; needs user approval later. Alternative verification used instead (items 2-6).
+- persona config field stored but not yet wired to the agent preset (R22/R23).
+- API guard logic copied from dsh-free-search; settings.section + plugins.row.config both registered -> possible duplicate entry points; check in R22.
