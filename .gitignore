@@ -30,3 +30,6 @@ bridge/.waker-state.json
 *.iml
 .DS_Store
 Thumbs.db
+
+# mcbot vendor build output (node_modules already ignored)
+dsh-plugin/mcbot-dsh/vendor/minecraft-mcp-server/dist/

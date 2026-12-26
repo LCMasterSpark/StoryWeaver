@@ -1,0 +1,4 @@
+{
+  "title": "Minecraft Bot (mcbot)",
+  "description": "把 yuniko-software/minecraft-mcp-server 作为本地 stdio MCP 服务接入，提供 mcp__mcbot__* 工具，让智能体用 Minecraft 机器人观察和操作 LAN 世界。"
+}

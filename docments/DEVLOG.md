@@ -4,6 +4,36 @@
 
 ---
 
+## R11 — mcbot 接入（yuniko minecraft-mcp-server → DSH bundle `mcbot`）（2026-12-26）
+
+**目标**：把 `yuniko-software/minecraft-mcp-server`（Mineflayer + stdio MCP）封装成 DSH bundle `dsh-plugin/mcbot-dsh`（`@deepseek-ai/dsh-mcp-client` stdio transport，node 用 DSH runtime），安装进 DSH。验收：`plugin_manager install_bundle` 应用成功且 enabled；DSH 会话能看到并调用 `mcp__mcbot__*` 工具。
+**不做**：R12 的 LAN 世界真机 bot 行为测试（等 runClient 开世界）、R13–R15、块 4、AI ADD MODS；不改上游工具语义、不另写 bot 包装层。
+
+**改动**
+- 拉取 `https://codeload.github.com/yuniko-software/minecraft-mcp-server/tar.gz/refs/heads/main`（v2.0.4）→ 解压后把上游源码放到 `dsh-plugin/mcbot-dsh/vendor/minecraft-mcp-server/`（删 .github/.gitignore/.gitattributes）。
+- 构建：用 DSH runtime 的 pnpm（`--registry=https://registry.npmmirror.com`）装依赖（466 包，node_modules 611MB，store `D:\.pnpm-store\v11`）；上游 `prepare` 脚本调 `npm run build` 但环境无 npm → 改 `node node_modules/typescript/bin/tsc -p tsconfig.build.json`；首轮 `TS2307: Cannot find module 'prismarine-item'`（pnpm 严格依赖 + 上游漏声明）→ vendor package.json `dependencies` 补 `prismarine-item: ^1.18.0` 重装后编译干净，`dist/` 164K。
+- 冒烟（python subprocess 驱动 stdio JSON-RPC）：`initialize` 回显 protocolVersion 2025-06-18、capabilities.tools.listChanged=true、serverInfo minecraft-mcp-server 2.0.4；`tools/list` 正常；无 MC 时 bot 的 `ECONNREFUSED 127.0.0.1:25565` 只进 stderr。
+- 新建 `dsh-plugin/mcbot-dsh/`：`package.json`（`@local/mcbot-dsh` 0.1.0，private，type module，exports locale/icon，`dsh.bundle.patch: ./cordis.patch.yml`）；`icon.svg`；`locale/zh.json`；`cordis.patch.yml`（insert id `mcbot`，plugin `@deepseek-ai/dsh-mcp-client`，config `serverName: mcbot`、`transport: stdio`、`command` = `C:/Users/lenovo/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node.exe`、`args` = `[D:/JAVA项目/拼好整合包/dsh-plugin/mcbot-dsh/vendor/minecraft-mcp-server/dist/main.js, --host, 127.0.0.1, --port, 25565, --username, ClaudeBot]`、`cwd` = vendor 目录、`failOnStartupError: false`）。
+- `.gitignore`：追加忽略 `dsh-plugin/mcbot-dsh/vendor/minecraft-mcp-server/dist/`（`node_modules/` 原有全局规则已忽略）；仓库提交上游源码 + package-lock.json/pnpm-lock.yaml，不提交 node_modules/dist。
+- 上游事实备查：`--host` 默认 localhost、`--port` 25565、`--username` LLMBot；`SUPPORTED_MINECRAFT_VERSION='1.21.11'` 仅用于连不上时的提示文案，mineflayer.createBot 不锁版本；工具名 `mcp__mcbot__<rawName>`（rawName 的连字符保留）。
+
+**验收证据**（留档 `docments/evidence/R11-*`）
+- `plugin_manager install_bundle target=D:\JAVA项目\拼好整合包\dsh-plugin\mcbot-dsh` → `application: applied, enabled: true, changed: true`（warnings 仅无关 better-sidebar 导入错误）；`plugin_manager list_plugins` → `{entryId:"include:mcbot", moduleName:"@deepseek-ai/dsh-mcp-client", enabled:true, fiberPhase:"active", patchId:"mcbot"}`；系统提示列出 MCP resource server `mcbot`。证据：`R11-install.txt`。
+- 新建 DSH 会话（`session/create` agentPreset `standard`，模型 `commandcode/deepseek/deepseek-v4.1-flash`）要求列出 `mcp__mcbot__*` 并调用 `mcp__mcbot__get-position`：assistant 列出 21 个 `mcp__mcbot__*` 工具名（`can-craft`、`get-position`、`send-chat` 等连字符保留）；`tool/call mcp__mcbot__get-position {}`；`tool/result isError=true "Cannot connect to Minecraft server at 127.0.0.1:25565 ... (latest supported: 1.21.11)"`（MC 未启动时的预期失败）；`turn/end completed`；会话 id `session-98703216-c59e-4498-8153-5e285ca0a498`。证据：`R11-mcbot-session.txt`（解码后 9 行）。
+
+**失败与回退**
+- `raw.githubusercontent.com` 本机不通（此前调研已遇）→ 用 GitHub API 元数据 + codeload tarball 取源码（92KB）。
+- 上游 `prepare` 调 `npm run build` 但环境只有 DSH runtime 的 pnpm/node → 手动 `tsc -p tsconfig.build.json`。
+- pnpm 严格 node_modules 导致 `furnace-tools.ts` 找不到 `prismarine-item`（上游漏声明依赖）→ vendor `dependencies` 补 `prismarine-item: ^1.18.0`，重装后 tsc 干净。
+- 会话脚本首次立即找 transcript 未出现（写入有延迟）→ 等待 8s 后在 `~/.dsh/sessions/.../session-98703216-.../session.v4.jsonl.zstd` 找到。
+
+**偏差与遗留**
+- vendor 以 link 方式装入 DSH（`@local/mcbot-dsh 0.1.0 <- link`），所以 `dsh-plugin/mcbot-dsh/vendor/...`（含 node_modules 611MB、dist）留在工作区；仓库只存上游源码与 lock。
+- 本轮未启动 Minecraft，`mcp__mcbot__get-position` 的失败属预期；真实 LAN 世界连接、1.20.1 协议兼容性与工具行为留给 R12。
+- `mcbot` 的配置在 `cordis.patch.yml` 写死绝对路径（DSH runtime node、vendor cwd）；换机/迁移需改这两处（R15 再补脚本/说明）。
+
+**下一轮候选（R12）**：启动 runClient 世界并「Open to LAN」，让 bot 真实进入 Forge 1.20.1 世界；实测 `get-position` / `find-blocks` / `list-inventory` / `read-chat` / `send-chat` 等核心工具；若 1.21.11 提示/协议不兼容，记录错误并试 AhmadTariq1337 或 Kagurazaka135 分支。
+
 ## R10 — 闭环验收与播报设置最小集（2026-12-26）
 
 **目标**：游戏内完整走一圈「事件 → 剧情 → 新任务 → 完成 → 新剧情」（一个 runClient 会话内：事件唤醒 → 会话写剧情/新任务 → 游戏内完成该新任务 → `quest_completed` 再唤醒 → 会话续写新剧情/新任务）；新增最小播报设置：`settings.language`（zh_cn / en_us）、`settings.channels`（chat / title 列表，受 `narration` 总开关约束），经 `/state` 暴露、waker 注入唤醒提示、say/title 对未启用频道返回明确错误。验收：游戏内完整闭环；设置项在 `/state` 可读并在工具/提示中生效；`./gradlew test compileJava` 与 `node bridge/test.mjs` 通过；DEVLOG R10 + commit `R10:`。
@@ -403,3 +433,7 @@
 - 2026-12-26 R10：`ftb_list_quests` 新增字符串 `code`（16 位 hex）优先于数字 `chapter`；FTB 加载重分配的 64 位 id 经 LLM/JS number 会被舍入（2077408720298912914 → ...913000 报 unknown chapter），此坑记入决策日志。
 - 2026-12-26 R10：轮转日志 `run/logs/2026-12-26-*.log.gz` 保存了 Run A/B 的 CHAT 行（MSYS 无 zcat/gzip，用 python gzip 解压）；latest.log 仅留 Run C。
 - 2026-12-26 DSH 0.3.0-rc.5 更新：`session/modelCatalog` → `models/catalog`（dsh-api.mjs 已改，实测可用）；`waker.mjs` 默认 URL 改为 `STORYWEAVER_DSH_URL || DSH_WEB_URL || 旧56532`；storyweaver 两插件行仍 enabled/active。桌面操控现分 CUWin 插件与 DSH 官方（自动电脑操作/cua_run_code）两引擎且同会话互斥，纪律已写入 COMPUTER-USE.md §1/§7。
+
+- 2026-12-26 R11：mcbot 以 `@local/mcbot-dsh` link 方式安装，stdio 的 command 用 DSH runtime node 绝对路径、args 指向 vendor 的 `dist/main.js`、cwd 为 vendor；DSH `@deepseek-ai/dsh-mcp-client` 的 `serverName: mcbot` 决定工具前缀 `mcp__mcbot__`（rawName 连字符保留）。
+- 2026-12-26 R11：上游 minecraft-mcp-server v2.0.4 在 pnpm 严格 node_modules 下缺 `prismarine-item` 声明（`furnace-tools.ts` 实际 import），在 vendor package.json 补 `prismarine-item: ^1.18.0`；prepare 脚本依赖 npm，构建时手动 `tsc -p tsconfig.build.json`。
+- 2026-12-26 R11：无 MC 运行时 bot `ECONNREFUSED 127.0.0.1:25565` 只进 stderr；`SUPPORTED_MINECRAFT_VERSION='1.21.11'` 仅是连不上时提示文案，不限制 mineflayer 版本；R12 实测 1.20.1 LAN 连接。

@@ -1,0 +1,13 @@
+{
+  "name": "@local/mcbot-dsh",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "DSH bundle: local Minecraft bot MCP server (yuniko-software/minecraft-mcp-server, stdio) exposing mcp__mcbot__* tools",
+  "exports": {
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": ["cordis.patch.yml", "locale/*.json", "icon.svg"],
+  "dsh": { "bundle": { "patch": "./cordis.patch.yml" } }
+}

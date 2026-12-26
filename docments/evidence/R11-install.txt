@@ -1,0 +1,7 @@
+R11 mcbot 接入证据（2026-12-26）
+- 源码: yuniko-software/minecraft-mcp-server v2.0.4 (codeload tarball main) -> dsh-plugin/mcbot-dsh/vendor/minecraft-mcp-server
+- 构建: DSH runtime pnpm (registry npmmirror) + 手动 `tsc -p tsconfig.build.json`; 补依赖声明 prismarine-item ^1.18.0; dist 164K
+- 冒烟 (stdio): initialize protocolVersion 2025-06-18, capabilities.tools.listChanged=true, serverInfo {name: minecraft-mcp-server, version: 2.0.4}; tools/list 正常
+- plugin_manager install_bundle target=D:\JAVA项目\拼好整合包\dsh-plugin\mcbot-dsh -> application: applied, enabled: true, changed: true, warnings: []（仅无关 better-sidebar）
+- plugin_manager list_plugins -> {entryId: "include:mcbot", moduleName: "@deepseek-ai/dsh-mcp-client", enabled: true, fiberPhase: "active", patchId: "mcbot"}
+- DSH 会话 session-98703216-c59e-4498-8153-5e285ca0a498 (agentPreset standard): assistant 列出 mcp__mcbot__* 工具清单; tool/call get-position {} -> isError true "Cannot connect to Minecraft server at 127.0.0.1:25565 ... (latest supported: 1.21.11)"（MC 未启动，预期）; turn/end completed

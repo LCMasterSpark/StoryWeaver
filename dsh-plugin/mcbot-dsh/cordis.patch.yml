@@ -1,0 +1,22 @@
+# StoryWeaver DSH bundle: a Minecraft bot MCP server over stdio.
+# Source: yuniko-software/minecraft-mcp-server 2.0.4 (Mineflayer), vendored under
+# dsh-plugin/mcbot-dsh/vendor/minecraft-mcp-server and built with pnpm + tsc.
+# Tools are exposed as mcp__mcbot__<tool> (get-position, find-blocks, list-inventory,
+# read-chat, send-chat, ...). The bot connects to a LAN world at 127.0.0.1:25565.
+- insert:
+    - id: mcbot
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: mcbot
+        transport: stdio
+        command: 'C:/Users/lenovo/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node.exe'
+        args:
+          - 'D:/JAVA项目/拼好整合包/dsh-plugin/mcbot-dsh/vendor/minecraft-mcp-server/dist/main.js'
+          - '--host'
+          - '127.0.0.1'
+          - '--port'
+          - '25565'
+          - '--username'
+          - 'ClaudeBot'
+        cwd: 'D:/JAVA项目/拼好整合包/dsh-plugin/mcbot-dsh/vendor/minecraft-mcp-server'
+        failOnStartupError: false
