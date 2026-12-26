@@ -46,6 +46,13 @@ minecraft {
             //systemProperty 'forge.logging.markers', 'REGISTRIES'
 
             //args "-mixin.config=${mod_id}.mixins.json"
+
+            // ponytail: jars in run/mods (Architectury/FTB) ship SRG refmaps, dev runs are official-named.
+            // Remap their refmaps at load time via Mixin's own remapping hook. Regenerate mixin-srg.srg with:
+            //   python scripts/gen_mixin_srg.py <fg mavenizer cache>/mcp/.../official-1.20.1-obf.tsrg.gz build/mixin-srg.srg
+            systemProperty 'mixin.env.remapRefMap', 'true'
+            systemProperty 'mixin.env.refMapRemappingEnv', 'searge'
+            systemProperty 'mixin.env.refMapRemappingFile', file("$buildDir/mixin-srg.srg").absolutePath
         }
 
         register('client') {

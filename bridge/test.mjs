@@ -36,6 +36,9 @@ const modServer = http.createServer(async (req, res) => {
   }
   if (req.method === 'POST' && url.pathname === '/tool/say') return json(res, 200, { ok: true, delivered: 1 });
   if (req.method === 'POST' && url.pathname === '/tool/title') return json(res, 200, { ok: true, delivered: 1 });
+  if (req.method === 'GET' && url.pathname === '/ftb/chapters') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end('{"ok":true,"chapters":[{"id":1940414554505888877,"code":"0000000000000001","title":"Test Chapter","questCount":1}]}'); }
+  if (req.method === 'GET' && url.pathname === '/ftb/quests') return json(res, 200, { ok: true, chapter: url.searchParams.has('chapter') ? Number(url.searchParams.get('chapter')) : null, quests: [{ id: 2, code: '0000000000000002', title: 'Test Quest', chapterId: 1, tasks: [{ id: 3, type: 'item', title: 'Logs', maxProgress: 4 }] }] });
+  if (req.method === 'GET' && url.pathname === '/ftb/progress') return json(res, 200, { ok: true, player: url.searchParams.get('player') || 'Dev', quests: [{ id: 2, code: '0000000000000002', title: 'Test Quest', chapterId: 1, started: true, completed: false, completionCount: 0, relativeProgress: 50, tasks: [{ id: 3, code: '0000000000000003', title: 'Logs', progress: 2, maxProgress: 4 }] }] });
   return json(res, 404, { ok: false, error: 'not found' });
 });
 const modPort = await listen(modServer);
@@ -62,7 +65,7 @@ check('notification gets 202 with empty body', note.status === 202 && note.text 
 
 const listed = await rpc({ jsonrpc: '2.0', id: id(), method: 'tools/list' });
 const toolNames = (listed.json?.result?.tools || []).map((t) => t.name).sort().join(',');
-check('tools/list exposes get_state,get_events,say,title', toolNames === 'get_events,get_state,say,title', toolNames);
+check('tools/list exposes get_state,get_events,say,title + 3 ftb read tools', toolNames === 'ftb_get_progress,ftb_list_chapters,ftb_list_quests,get_events,get_state,say,title', toolNames);
 check('every tool has an inputSchema', (listed.json?.result?.tools || []).every((t) => t.inputSchema?.type === 'object'));
 
 const call = (name, args) => rpc({ jsonrpc: '2.0', id: id(), method: 'tools/call', params: { name, arguments: args ?? {} } });
@@ -78,6 +81,20 @@ check('tools/call say forwards message to /tool/say', sayCall.json.result.isErro
 
 const titleCall = await call('title', { title: 'T', subtitle: 'S', stay: 50 });
 check('tools/call title forwards to /tool/title', JSON.parse(titleCall.json.result.content[0].text).ok === true && modCalls.some((c) => c.url === '/tool/title'), titleCall.text);
+
+const chaptersCall = await call('ftb_list_chapters');
+check('tools/call ftb_list_chapters hits /ftb/chapters with bearer token', JSON.parse(chaptersCall.json.result.content[0].text).chapters[0].title === 'Test Chapter' && modCalls.some((c) => c.url === '/ftb/chapters' && c.auth === 'Bearer testtoken'), chaptersCall.text);
+
+check('tools/call ftb_list_chapters preserves 64-bit ids exactly', chaptersCall.json.result.content[0].text.includes('1940414554505888877'), chaptersCall.text);
+
+const questsCall = await call('ftb_list_quests', { chapter: 1 });
+check('tools/call ftb_list_quests forwards chapter id', modCalls.some((c) => c.url === '/ftb/quests?chapter=1') && JSON.parse(questsCall.json.result.content[0].text).quests[0].title === 'Test Quest', questsCall.text);
+
+const questsAll = await call('ftb_list_quests');
+check('tools/call ftb_list_quests without chapter asks for all chapters', modCalls.some((c) => c.url === '/ftb/quests') && questsAll.json.result.isError === false, questsAll.text);
+
+const progressCall = await call('ftb_get_progress', { player: 'Dev' });
+check('tools/call ftb_get_progress forwards player', modCalls.some((c) => c.url === '/ftb/progress?player=Dev') && JSON.parse(progressCall.json.result.content[0].text).quests[0].relativeProgress === 50, progressCall.text);
 
 const badSay = await call('say', {});
 check('tools/call say without message returns isError', badSay.json.result.isError === true && /non-empty/.test(badSay.json.result.content[0].text), badSay.text);

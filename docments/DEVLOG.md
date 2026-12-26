@@ -4,6 +4,48 @@
 
 ---
 
+## R6 — FTB Quests 只读接入：三个 MCP 工具 + runClient 真实任务书（2026-12-25/26）
+
+**目标**：新增 MCP 工具 `ftb_list_chapters` / `ftb_list_quests` / `ftb_get_progress`（经 mod 本地 HTTP 桥 + Bearer 鉴权读取真实 FTB Quests 任务书数据），并让 runClient 加载 FTB Quests/Library/Teams/Architectury 四件套、读真实任务书。
+**不做**：写任务 / 生成 `.snbt` / reload（R7）；任务完成事件回传（R8）；story.json / 预设提示词正式版 / 播报设置（R9–R10）；AI ADD MODS。
+
+**改动**
+- `mod/src/main/java/com/storyweaver/ftb/FtbQuests.java`：反射读 FTB Quests（`ServerQuestFile.INSTANCE` → `getAllChapters` / `getQuests` / `getOrCreateTeamData`），返回 `chapters()`、`quests(chapterId)`、`progress(server, player)` 三份 JSON；FTB 缺失/未加载抛 `Unavailable`（→503），参数错抛 `BadQuery`（→400）。
+- `mod/src/main/java/com/storyweaver/bridge/BridgeServer.java`：加 `GET /ftb/chapters`、`GET /ftb/quests?chapter=<id>`、`GET /ftb/progress?player=<name>`；`parseId` 校验数字 id；`runOnServer` 解包 `ExecutionException`。
+- `bridge/mcp-server.mjs`：加工具 `ftb_list_chapters`（无参）、`ftb_list_quests`（`chapter` integer）、`ftb_get_progress`（`player` string）与 callTool 路由；`callMod` 校验后返回**原始响应文本**，`tools/call` 直接透传（修 64 位 id 经 `JSON.parse`/`stringify` 丢精度：`1940414554505888877` → `...8800`）。
+- `bridge/test.mjs`：stub mod 加 3 个 FTB 端点 + 5 项断言（含 64 位 id 原样保留，stub 以原始 JSON 字符串输出；chapters 用长 id）。27 项全部 PASS。
+- dev-only 运行环境修复（`mod/run/mods` 不入库）：FTB 四件套 jar 经 `mod/scripts/gen_mixin_srg.py`（生成 `mod/build/mixin-srg.srg`，official↔SRG）+ `mod/scripts/DevRemap.java`（ASM 9.9.1 把 jar 内类名/SRG 成员名/字符串常量/invokedynamic 方法名整体重映射为 official 名）；`mod/build.gradle` 的 `runs` 加 `mixin.env.remapRefMap`、`mixin.env.refMapRemappingEnv=searge`、`mixin.env.refMapRemappingFile`；原 jar 备份在 `mod/build/devremap/*.orig`，正式环境仍用 PCL 实例里的原 jar（SRG 正是生产运行时所需）。
+- 任务书夹具（`mod/run` 下，不入库）：`config/ftbquests/quests/data.snbt`（`{ version: 13 }`）+ `chapters/awakening.snbt`（章节 Awakening；任务 First Fire[item: minecraft:oak_log×4] 与 A Small Beginning[checkmark]）。
+
+**验收证据**
+- `./gradlew test compileJava --console=plain --no-configuration-cache`（`build21.log`）→ `BUILD SUCCESSFUL in 27s`，8 个 JUnit 全部 PASSED。
+- `node bridge/test.mjs` → `all bridge checks passed`（27 PASS，exit 0）。
+- `runClient`（`runclient10.log`）：`StoryWeaver 0.1.0 loaded`；主菜单 **7 mods loaded**（原 3 + FTB 四件套 4）；进 New World 后 `[FTB Quests/]: Loading quests from ...\mod\run\config\ftbquests\quests` → `Loaded 1 chapter groups, 1 chapters, 2 quests, 0 reward tables`；`StoryWeaver bridge bound to http://127.0.0.1:25585` / `bridge listening` / `Dev joined the game`。
+- HTTP 真机（Bearer token，真实任务书）：
+  - `GET /ftb/chapters` → `{"ok":true,"chapters":[{"id":1940414554505888877,"code":"1AEDBCC1AE52446D","filename":"awakening","title":"Awakening","subtitle":"","group":{"id":0,"code":"0000000000000000","title":"Modpack"},"questCount":2}]}`
+  - `GET /ftb/quests` → 2 quests：`First Fire`（id 2；tasks `[{id:3,type:"item",title:"Collect oak logs",maxProgress:4}]`）、`A Small Beginning`（id 6；tasks `[{id:7,type:"checkmark",title:"Mark the beginning",maxProgress:1}]`）
+  - `GET /ftb/quests?chapter=1` → 400 `{"ok":false,"error":"unknown chapter: 1 (use ftb_list_chapters to see valid ids)"}`（FTB 加载时重分配了章节 id）
+  - `GET /ftb/progress?player=Dev` → `{"ok":true,"player":"Dev","teamId":"380df991-f603-344c-a090-369bad2a924a","teamName":"Dev#380df991","quests":[{id:2,started:false,completed:false,completionCount:0,relativeProgress:0,tasks:[{id:3,title:"Collect oak logs",progress:0,maxProgress:4}]},{id:6,...}]}`
+  - `GET /state` → 200（world New World, ticks 307, playerCount 1）。
+- MCP 真机（`node bridge/mcp-server.mjs` 25586，`mcp-real.log`）：JSON-RPC `tools/call` 三个工具均 `isError:false`，日志 `[storyweaver-mcp] tool ftb_list_chapters ok` / `ftb_list_quests ok` / `ftb_get_progress ok`；修复前 `ftb_list_chapters` 返回的 id 被 JS 数字舍入为 `1940414554505888800`，修复后由 64 位 id 透传自测覆盖。
+- 验收结论：通过（gradle test/compileJava；node 自测 27/27；runClient 加载 FTB 并读真实任务书；三工具返回真实章节/任务/进度）。验收项「9 mods」实测 7 mods，见偏差。
+
+**失败与回退**
+- 第三方 mixin 的 refmap 用 SRG 名（`m_91374_`），official-named dev 运行时找不到 → 加 `mixin.env.remapRefMap` + 生成 srg（过 `MixinMinecraft`）；随后 `@Shadow field f_31946_ was not located`（refmap 只改映射值，不改类内 SRG 字段/引用）→ 改整 jar 重映射（ASM `ClassRemapper`）；随后渲染 `AbstractMethodError`（lambda SAM 名在 invokedynamic 参数里，`ClassRemapper` 不映射）→ `DevRemap` 覆写 `mapValue`（字符串常量）与 `mapInvokeDynamicMethodName`；最终 7 mods 进主菜单并读任务书。
+- 64 位 id 丢精度：`JSON.parse`→`stringify` 走 double；`callMod` 校验后返回原始文本、`tools/call` 直接输出。
+
+**偏差/遗留**
+- runClient 实测 7 mods（原 3 + FTB 四件套 4）；PLAN 写的「9 mods」是误算，以实际为准。
+- FTB 加载时重分配章节 id（fixture `0000000000000001` → `1940414554505888877`），`ftb_list_quests` 的 `chapter` 要用 `ftb_list_chapters` 返回的 id；quest/task id 仍为 2/3/6/7。
+- FTB jar 的 SRG→official 重映射只用于 dev（`mod/scripts/` 入库，`mod/run`、`mod/build` 不入库）；正式发行不改 jar。
+- 精度修复后未重开游戏用真任务书复测（游戏已于 11:32 关闭）；HTTP 原始输出与 MCP stub 透传自测分别验证。
+- 任务书夹具只在 `mod/run` 本机存在（.gitignore 忽略 run/）；`ftb_get_progress` 的 `player` 仅查在线玩家（团队数据经 `getOrCreateTeamData(Entity)`）。
+- 未做：R7 写任务、R8 任务完成事件、R9–R10。
+
+**下一轮候选**：R7 — FTB 写任务：只走「生成 `.snbt` + `/ftbquests reload`」+ 写路径白名单。
+
+---
+
 ## R5 — DSH 桥与预设：MCP server、事件唤醒器、dsh-plugin bundle（2026-12-25）
 
 **目标**：`bridge/` Node MCP server（stub 后端）+ 事件唤醒器 + `dsh-plugin/storyweaver-dsh`（preset + dsh-mcp-client），安装进 DSH 并跑通一次往返。
@@ -191,3 +233,6 @@
 - 2026-12-25：DSH API 新建会话必须 `session/selectModel`（模型取 `session/modelCatalog` 默认），`session/prompt` 必须带 requestId。
 - 2026-12-25：DSH preset 的 prompt 变量只有 `provider`/`model`；link 安装的 bundle patch 要 `plugin_manager set_plugin` 关/开对应条目才会重读。
 - 2026-12-25：唤醒会话由 DSH 默认模型路由驱动（本次 `commandcode/deepseek-v4.1-flash`），桥内不固定 provider。
+- 2026-12-26：R6 runClient 加载第三方 FTB jar 只做 dev 重映射（SRG→official：类/字段/方法/常量/indy 名），`mod/run/mods` 放重映射副本，原始 jar 不动；正式环境用 PCL 原 jar。
+- 2026-12-26：MCP server 对 mod 的 JSON 响应只校验不重序列化（透传原始文本），避免 64 位 long id 在 JS 里丢精度。
+- 2026-12-26：FTB 加载会重分配章节 id，查询一律以 `ftb_list_chapters` 返回为准；fixture 章节 id 不可硬编码。

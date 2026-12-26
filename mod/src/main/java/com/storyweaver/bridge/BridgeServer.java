@@ -8,6 +8,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.storyweaver.StoryWeaverConfig;
 import com.storyweaver.core.Auth;
+import com.storyweaver.ftb.FtbQuests;
 import com.storyweaver.core.EventStore;
 import com.storyweaver.core.StoryEvent;
 import com.sun.net.httpserver.HttpExchange;
@@ -30,6 +31,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -104,11 +106,25 @@ public final class BridgeServer {
                 send(ex, 200, onServer(this::buildState));
             } else if ("GET".equals(method) && "/events".equals(path)) {
                 send(ex, 200, handleEvents(ex));
+            } else if ("GET".equals(method) && "/ftb/chapters".equals(path)) {
+                send(ex, 200, onServer(FtbQuests::chapters));
+            } else if ("GET".equals(method) && "/ftb/quests".equals(path)) {
+                Map<String, String> query = parseQuery(ex.getRequestURI().getRawQuery());
+                Long chapter = parseId(query.get("chapter"));
+                send(ex, 200, onServer(() -> FtbQuests.quests(chapter)));
+            } else if ("GET".equals(method) && "/ftb/progress".equals(path)) {
+                Map<String, String> query = parseQuery(ex.getRequestURI().getRawQuery());
+                String player = query.get("player");
+                send(ex, 200, onServer(() -> FtbQuests.progress(server, player)));
             } else if ("POST".equals(method) && path.startsWith("/tool/")) {
                 handleTool(ex, path.substring("/tool/".length()));
             } else {
                 send(ex, 404, error("not found"));
             }
+        } catch (FtbQuests.BadQuery e) {
+            send(ex, 400, error(e.getMessage()));
+        } catch (FtbQuests.Unavailable e) {
+            send(ex, 503, error(e.getMessage()));
         } catch (BadRequest e) {
             send(ex, 400, error(e.getMessage()));
         } catch (Exception e) {
@@ -272,6 +288,13 @@ public final class BridgeServer {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IOException("interrupted while waiting for the server thread");
+        } catch (ExecutionException e) {
+            // Surface the real failure from the server thread (FTB errors, bad input) instead of a timeout message.
+            Throwable cause = e.getCause();
+            if (cause instanceof RuntimeException re) {
+                throw re;
+            }
+            throw new IOException("server failed: " + cause);
         } catch (Exception e) {
             throw new IOException("server did not answer in time: " + e);
         }
@@ -319,6 +342,17 @@ public final class BridgeServer {
             return Long.parseLong(s.trim());
         } catch (NumberFormatException e) {
             return def;
+        }
+    }
+
+    private static Long parseId(String s) {
+        if (s == null || s.isBlank()) {
+            return null;
+        }
+        try {
+            return Long.parseLong(s.trim());
+        } catch (NumberFormatException e) {
+            throw new BadRequest("chapter must be a numeric id: " + s);
         }
     }
 

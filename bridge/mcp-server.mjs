@@ -13,7 +13,7 @@ export const DEFAULT_MOD_URL = 'http://127.0.0.1:25585';
 export const DEFAULT_PORT = 25586;
 const PROTOCOLS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05', '2024-10-07'];
 const SERVER_INFO = { name: 'storyweaver', version: '0.1.0' };
-const INSTRUCTIONS = 'StoryWeaver host tools for a modded Minecraft world: read state and recent game events, broadcast chat with say, announce with title.';
+const INSTRUCTIONS = 'StoryWeaver host tools for a modded Minecraft world: read state and recent game events, broadcast chat with say, announce with title, and read the FTB Quests book with ftb_list_chapters / ftb_list_quests / ftb_get_progress (all read-only).';
 
 // Returns STORYWEAVER_TOKEN, or the bearer token the mod wrote into its config file.
 export function readModToken() {
@@ -69,6 +69,33 @@ const TOOLS = [
       additionalProperties: false,
     },
   },
+  {
+    name: 'ftb_list_chapters',
+    description: 'List the chapters of the FTB Quests book loaded in the world (id, code, filename, title, subtitle, group, questCount). Read-only.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    name: 'ftb_list_quests',
+    description: 'List FTB Quests quests (id, code, title, subtitle, description, chapterId, tasks) for one chapter id, or from every chapter when chapter is omitted. Read-only.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        chapter: { type: 'integer', description: 'Chapter id from ftb_list_chapters; omit to list quests from all chapters.' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'ftb_get_progress',
+    description: 'Read FTB Quests progress: per-quest started/completed/completionCount/relativeProgress and per-task progress for a player (or the first online player when player is omitted). Read-only.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        player: { type: 'string', description: 'Player name; omit to use the first online player.' },
+      },
+      additionalProperties: false,
+    },
+  },
 ];
 
 async function callMod(ctx, method, urlPath, body) {
@@ -87,7 +114,7 @@ async function callMod(ctx, method, urlPath, body) {
   try { data = JSON.parse(text); }
   catch { throw new Error('mod bridge HTTP ' + res.status + ': ' + text.slice(0, 160)); }
   if (!res.ok || data.ok === false) throw new Error('mod bridge HTTP ' + res.status + ': ' + (data.error || text.slice(0, 160)));
-  return data;
+  return text;
 }
 
 async function callTool(ctx, name, args) {
@@ -110,6 +137,19 @@ async function callTool(ctx, name, args) {
     for (const k of ['fadeIn', 'stay', 'fadeOut']) if (Number.isInteger(a[k])) body[k] = a[k];
     if (!body.title && !body.subtitle) throw new Error('title or subtitle is required');
     return await callMod(ctx, 'POST', '/tool/title', body);
+  }
+  if (name === 'ftb_list_chapters') return await callMod(ctx, 'GET', '/ftb/chapters');
+  if (name === 'ftb_list_quests') {
+    const q = new URLSearchParams();
+    if (Number.isInteger(a.chapter)) q.set('chapter', String(a.chapter));
+    const qs = q.toString();
+    return await callMod(ctx, 'GET', '/ftb/quests' + (qs ? '?' + qs : ''));
+  }
+  if (name === 'ftb_get_progress') {
+    const q = new URLSearchParams();
+    if (typeof a.player === 'string' && a.player) q.set('player', a.player);
+    const qs = q.toString();
+    return await callMod(ctx, 'GET', '/ftb/progress' + (qs ? '?' + qs : ''));
   }
   throw new Error('unknown tool: ' + name);
 }
@@ -140,9 +180,9 @@ async function handleMessage(msg, ctx) {
     const name = typeof params?.name === 'string' ? params.name : '';
     if (!TOOLS.some((t) => t.name === name)) return rpcResult(msg.id, toolResult('Unknown tool: ' + name, true));
     try {
-      const data = await callTool(ctx, name, params.arguments);
+      const text = await callTool(ctx, name, params.arguments);
       console.log(`[storyweaver-mcp] tool ${name} ok`);
-      return rpcResult(msg.id, toolResult(JSON.stringify(data)));
+      return rpcResult(msg.id, toolResult(text));
     } catch (e) {
       console.log(`[storyweaver-mcp] tool ${name} failed: ${e?.message ?? e}`);
       return rpcResult(msg.id, toolResult('StoryWeaver error: ' + (e?.message ?? e), true));

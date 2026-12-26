@@ -21,11 +21,15 @@ MC mod (Forge 1.20.1 → 1.21.1 NeoForge)  ←HTTP 127.0.0.1+token→  bridge (N
 
 - [GOAL.md](GOAL.md) —— 目标模式管理（怎么写 / 怎么挂 / 怎么管 / 暂停 / 取消）
 - [DISCIPLINE.md](DISCIPLINE.md) —— 编程纪律与验收流程
+- [SUBAGENTS.md](SUBAGENTS.md) —— 子代理编队纪律（何时派 / 怎么派 / 怎么核对）
+- [COMPUTER-USE.md](COMPUTER-USE.md) —— 电脑操控纪律（桌面 + 浏览器）
 - [DEVLOG.md](DEVLOG.md) —— 开发日记（每轮记录 + 决策日志）
 - [PLAN.md](PLAN.md) —— 五轮计划
 
 ## 当前状态
 
-R1–R5 已完成（五轮块 1：S1–S3 地基与最小骨架）：仓库/流程文档；PCL 1.20.1 Forge 实例 + FTB 三件套；`mod/` Forge 脚手架（modid `storyweaver`）；本地 HTTP 桥（127.0.0.1:25585 + Bearer token，`/state`、`/events`、`/tool/say`、`/tool/title`）、事件采集（join/leave/death/advancement/chat）、core JUnit 测试；`bridge/` Node MCP server + 事件唤醒器；`dsh-plugin/storyweaver-dsh`（`storyweaver` preset + `mcp__storyweaver__*` 工具）。端到端已验证：加入世界/进度事件唤醒 DSH 会话，宿主调用工具并向游戏内 say/title（见 [DEVLOG.md](DEVLOG.md)）。
+R1–R6 已完成（块 1：S1–S3 地基与最小骨架；块 2 方向一 R6：FTB 只读接入）：仓库/流程文档；PCL 1.20.1 Forge 实例 + FTB 三件套；`mod/` Forge 脚手架（modid `storyweaver`）；本地 HTTP 桥（127.0.0.1:25585 + Bearer token，`/state`、`/events`、`/tool/say`、`/tool/title`）、事件采集（join/leave/death/advancement/chat）、core JUnit 测试；`bridge/` Node MCP server + 事件唤醒器；`dsh-plugin/storyweaver-dsh`（`storyweaver` preset + `mcp__storyweaver__*` 工具）。端到端已验证：加入世界/进度事件唤醒 DSH 会话，宿主调用工具并向游戏内 say/title（见 [DEVLOG.md](DEVLOG.md)）。
 
-下一步：块 2（S4–S5 起步）——FTB Quests 工具与任务完成事件、`story.json`、预设提示词正式版、播报/聊天设置项；待用户确认后细化 PLAN。
+R6 已完成：FTB Quests 只读工具 `ftb_list_chapters` / `ftb_list_quests` / `ftb_get_progress`（mod 侧 `GET /ftb/*` + MCP 工具，Bearer 鉴权），runClient 加载 FTB 四件套读真实任务书（实测 7 mods）。
+
+下一步：R7 — FTB 写任务（生成 `.snbt` + `/ftbquests reload`，写路径白名单）。

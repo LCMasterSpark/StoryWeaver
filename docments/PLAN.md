@@ -20,6 +20,8 @@
 
 **第二阶段（不动工、未排期）：AI ADD MODS**——玩家与 LLM 协商找 mod 并加入游戏，玩家只需确认并重启；分「搜索 / 计划 / 确认 / 暂存 → 下载依赖 + 哈希校验 + 快照回滚 → 启动失败自动回滚 → 新 mod 内容读取与剧情引导」；来源 Modrinth 官方 API。第一阶段验收通过并获用户确认后才立项。
 
+**自用工具（用户提议 2026-12-26，随轮次迭代，不占 S1–S7 里程碑）：LLM 下场观察/操作工具包（Agent Play）**——为宿主 agent 提供一个可经 MCP 工具调用的「下场玩」模组能力，用来验收与亲眼看，不依赖桌面截图点按：读玩家/世界/背包/附近方块与实体/容器/任务界面状态，读游戏内文本（标题/聊天/任务书屏幕），受控动作（视角、移动、交互、攻击、使用/丢弃物品、开关界面、执行命令），以及把游戏画面/状态直接回传给 agent；仅在开发/调试配置开启，走同一 127.0.0.1+token 桥，对外发布默认关闭；可作为 StoryWeaver 的 `com.storyweaver.play` 模块或独立开发模组。
+
 ## 每 5 轮一个块（执行节奏）
 
 每 5 轮一个五轮块，块结束阶段汇报并修订下一块；每个块必须落在上面 S1–S7 的里程碑之内。
@@ -38,10 +40,28 @@
 
 块结束汇报内容：完成 / 证据 / 偏差 / 遗留 / 下一块计划建议。
 
-### 五轮块 2 方向（占位，R5 汇报后细化）：S4–S5 起步
+### 五轮块 2（R6–R10）：方向一「FTB 闭环优先」（S4）— 用户确认 2026-12-25
 
-- FTB Quests 工具（`ftb_list_chapters/list_quests/get_progress`）打通；实测 1.20.1 写任务：生成 `.snbt` + `/ftbquests reload`。
-- 事件唤醒 DSH 会话（`session/create` → `session/prompt`）打通端到端。
-- `storyweaver` 预设提示词首版（故事主持人职责、工具纪律、播报 / 聊天规范）。
-- 播报 / 交流设置项落地成可配置（开关、频道、频率、语言）。
-- `story.json` 世界观章节存取 + 摘要记忆。
+| 轮次 | 目标 | 验收标准 |
+|---|---|---|
+| R6 | FTB Quests 只读接入：MCP 工具 `ftb_list_chapters` / `ftb_list_quests` / `ftb_get_progress`；runClient 加载 FTB 四件套（Quests/Library/Teams/Architectury）读真实任务书 | 三个工具对真实任务书返回章节/任务/进度；runClient 加载含 FTB 的 9 mods 且桥存活；`./gradlew test` 与 `node bridge/test.mjs` 通过 |
+| R7 | FTB 写任务：只走「生成 `.snbt` + `/ftbquests reload`」，不热改运行中对象；写路径白名单 | 生成的章节/任务在任务书可见可完成；reload 失败回传错误 |
+| R8 | 任务完成事件回传：订阅 FTB Quests 完成事件入事件流、加入 waker 唤醒类型 | 完成 R7 任务 → 事件出现 → 会话被唤醒并播报 |
+| R9 | 剧情书起步：`story.json`（世界观/章节/摘要）+ `story_*` 工具；预设提示词正式版（世界观发展、派任务、写剧情、工具纪律、播报规范） | story.json 落盘可读；连续两段事件推进连贯 |
+| R10 | 闭环验收与播报设置最小集：真实流程「事件 → 剧情 → 新任务 → 完成 → 新剧情」；narration/语言/频道设置 | 游戏内完整走一圈；证据入 DEVLOG + commit |
+
+**进度（截至 2026-12-26）**：R1 ✅ R2 ✅ R3 ✅ R4 ✅ R5 ✅ R6 ✅（实测 runClient 为 7 mods：原 3 + FTB 四件套 4，计划里「9 mods」为误算）；下一步 R7。
+
+块 2 结束汇报：完成 / 证据 / 偏差 / 遗留 / 下一块建议。
+
+### 五轮块 3（R11–R15）：草案（待块 2 结束后按汇报修订并经用户确认）— 含 mcbot 接入
+
+| 轮次 | 目标 | 验收标准 |
+|---|---|---|
+| R11 | **mcbot 接入**：把 `yuniko-software/minecraft-mcp-server`（Mineflayer + stdio MCP，861★，工具约 19 个：位置/移动/飞行/背包/方块/熔炉/实体/聊天/游戏模式）做成新的 DSH bundle（`dsh-plugin/mcbot-dsh`，`@deepseek-ai/dsh-mcp-client` stdio transport，node 用 DSH runtime），连接 runClient 经「Open to LAN」开放的世界 | DSH 会话能看到并调用 `mcp__mcbot__*` 工具；bot 真实进入我们的 Forge 1.20.1 LAN 世界；`get-position`、`find-blocks`、`list-inventory`、`read-chat` 返回真实数据，`send-chat` 在玩家聊天栏可见。若 1.20.1 协议/Forge 世界不兼容（README 测试版本为 MC 1.21.11），记录错误并改试 AhmadTariq1337 或 Kagurazaka135 的分支，结论写 DEVLOG |
+| R12 | 用 mcbot 驱动真实事件：bot 在游戏内执行聊天、采集/吃食物、死亡、获得进度等动作，触发我们的 `/events` 与 waker | 事件流出现 `chat`/`advancement`/`player_death` 等真实事件；waker 唤醒会话并播报；不再依赖手工桌面输入；证据入 DEVLOG |
+| R13 | S6 稳定性：配置/存档/任务书快照与回滚；桥/唤醒器异常处理与重连；日志与排查文档 | 快照→破坏→回滚验证通过；桥停启/游戏重连不丢事件与剧情；故障场景有排查文档 |
+| R14 | S6 联机验收：FTB Teams 双人（房主+好友或第二客户端/bot 模拟）与任务进度归属 | 双人进入世界并各自看到任务进度；一次主线流程跑通；证据入 DEVLOG |
+| R15 | S5 遗留清零 + 阶段收尾检查：补块 2 遗留的剧情/设置项；按 S1–S7 清单逐项核对阶段结束线 | 块 2 遗留清单清零；S1–S7 逐项有验收证据；决定是否进入 S7（1.21.1 NeoForge 适配）或另起块 |
+
+块 3 说明：`mcbot` 是自用验收工具，不占 S1–S7 里程碑；其余轮次内容随块 2 的进展与汇报调整，最终以用户确认的版本为准。
