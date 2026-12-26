@@ -1,0 +1,17 @@
+60:[00:46:36] [modloading-worker-0/INFO] [de.ar.ne.fo.NetworkManagerImpl/]: Registering C2S receiver with id ftbteams:create_party
+176:[01:44:47] [Server thread/INFO] [minecraft/MinecraftServer]: 炉火认得推门的声音。Dev，欢迎回来——天光还在，可长夜不等人。三块铁锭就在手边，先把它们打成一把铁镐；火边这盏灯，今天我替你添柴，下一段路得你亲手走。
+177:[01:44:47] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] 炉火认得推门的声音。Dev，欢迎回来——天光还在，可长夜不等人。三块铁锭就在手边，先把它们打成一把铁镐；火边这盏灯，今天我替你添柴，下一段路得你亲手走。
+192:[01:49:18] [Server thread/INFO] [minecraft/MinecraftServer]: 听见了，Dev。炉边这盏灯没睡，你一唤就应——R22 的回声我收下了。火还亮着，三块铁锭也还在等你亲手打成铁镐；接着走，我替你看着夜。
+193:[01:49:18] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] 听见了，Dev。炉边这盏灯没睡，你一唤就应——R22 的回声我收下了。火还亮着，三块铁锭也还在等你亲手打成铁镐；接着走，我替你看着夜。
+207:[02:09:20] [Server thread/INFO] [minecraft/PlayerList]: Dev2[/10.12.44.95:55924] logged in with entity id 523 at (-6.5, 98.0, 7.5)
+208:[02:09:20] [Server thread/INFO] [minecraft/MinecraftServer]: Dev2 joined the game
+209:[02:09:20] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Dev2 joined the game
+210:[02:10:09] [Server thread/INFO] [minecraft/MinecraftServer]: 火边又来了一位客人——Dev2，欢迎踏进新世界。这里的白昼很短，长夜只认肯续柴的火。你落脚在远离炉火的高处，工作台的门道已经亮了，先寻四段橡木，把第一簇火亲手生起来。你的账本还是空白的，别急，一页一页来。Dev，炉边的旧账照旧，两位客人各守各的火。
+211:[02:10:09] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] 火边又来了一位客人——Dev2，欢迎踏进新世界。这里的白昼很短，长夜只认肯续柴的火。你落脚在远离炉火的高处，工作台的门道已经亮了，先寻四段橡木，把第一簇火亲手生起来。你的账本还是空白的，别急，一页一页来。Dev，炉边的旧账照旧，两位客人各守各的火。
+212:[02:10:41] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] <System @Dev's Party> Dev has joined your party!
+213:[02:11:05] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] <Dev @Dev's Party> Invited Dev2
+214:[02:11:52] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] <System @Dev's Party> Dev2 has joined your party!
+217:[02:15:34] [Server thread/INFO] [minecraft/MinecraftServer]: 火边传来一声合页的轻响——Dev、Dev2，你们的账本并到了一处，如今同属一支队伍：Dev_s_Party。三把小麦种子齐了，「种下第一垄」落下两枚名字；Dev 旧日守夜和铸铁的账，也随队共享到了 Dev2 的账上。只是此刻 Dev2 还站在高处，Dev 还在炉边——账本合了，人还没走到一起。下一步照旧：那把铁镐仍空着；第二夜要的第一茬麦子、一扇能关严的木门，还等你们亲手去收、去造。
+218:[02:15:34] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] 火边传来一声合页的轻响——Dev、Dev2，你们的账本并到了一处，如今同属一支队伍：Dev_s_Party。三把小麦种子齐了，「种下第一垄」落下两枚名字；Dev 旧日守夜和铸铁的账，也随队共享到了 Dev2 的账上。只是此刻 Dev2 还站在高处，Dev 还在炉边——账本合了，人还没走到一起。下一步照旧：那把铁镐仍空着；第二夜要的第一茬麦子、一扇能关严的木门，还等你们亲手去收、去造。
+224:[02:17:28] [Server thread/INFO] [minecraft/MinecraftServer]: 炉边有新动静了——麦子熟了，门也造出来了。Dev 的配方书刚亮起两页新门道：面包、干草块；队里的账本上，「收第一茬麦子」和「一扇能关上的门」接连落印，三把麦子收齐，一扇木门造好，两笔都记在 Dev_s_Party 名下。Dev2 还站在高处，这声好消息已经随账本传了过去。第二夜的三件事如今只剩最后一件：「熬过第二夜」，等你们亲眼看见第二个天亮。还有那把铁镐，账上仍空着——趁天光还在，把它打出来吧。
+225:[02:17:28] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] 炉边有新动静了——麦子熟了，门也造出来了。Dev 的配方书刚亮起两页新门道：面包、干草块；队里的账本上，「收第一茬麦子」和「一扇能关上的门」接连落印，三把麦子收齐，一扇木门造好，两笔都记在 Dev_s_Party 名下。Dev2 还站在高处，这声好消息已经随账本传了过去。第二夜的三件事如今只剩最后一件：「熬过第二夜」，等你们亲眼看见第二个天亮。还有那把铁镐，账上仍空着——趁天光还在，把它打出来吧。

@@ -4,6 +4,33 @@
 
 ---
 
+## R24 — FTB Teams 双人联机（产品形态）（2026-12-27）
+
+**目标**：两个真实玩家客户端（Dev + Dev2；同机第二客户端 `runClient --args '--username Dev2'` 直连 LAN，不行则退化用 bot 并记录）组队；任务进度归属正确；主线双人跑通。验收：两人进世界、各自看到任务进度与组队共享；Dev 完成任务 → `quest_completed` 带队伍与 players → 插件唤醒 → AI 播报两人可见 + 新章两客户端可见；截图/JSON/DEVLOG 证据。
+
+**不做**：不改 mod HTTP 契约；不新增依赖；不引入专服（单人 LAN 即可）；不改动产品工具/waker；mcbot 仅作记录/退化备选（不默认启用）。
+
+**改动 / 验收证据 / 偏差与遗留**
+
+**改动**：本轮无产品代码改动（mod、storyweaver-dsh 均未改）；只做双人实机验证与证据收集。第二客户端直接 `runClient --args='--username Dev2'`，与 Dev 共用 `mod/run`（同一 `New World` 存档与配置），经 LAN `10.12.44.95:52657` 进入 Dev 的多人世界（未退化 bot，未改 gameDir）。
+
+**验收证据**：
+- 双客户端与进服：Dev 窗口 1510824（单人世界 `/publish true survival` → `Started serving on 52657`）；Dev2 `runClient --args='--username Dev2'` 窗口 44109566（job `bash-9f80806e9e534b84`）→ Multiplayer → Third-Party Online Play 确认 → LAN World `Dev – New World 10.12.44.95:52657` → `Dev2 joined the game`（02:09:20，服务端 `Failed to verify username but will let them in anyway!`）。`/state` playerCount 2：Dev（uuid 380df991…，旧位置 111.5,32,-10.7）、Dev2（uuid 21cc3e25…，-6.5,98,7.5 出生点）。`/events` seq9 player_join Dev2、seq10 advancement（Dev2 制作工作台）。
+- 插件唤醒（player_join）：进程内 waker 02:10:09 唤醒同一会话 `session-b9f6a57b-…`，AI 以 `storyweaver_say` / `storyweaver_title` 中文播报「火边又来了一位客人——Dev2，欢迎踏进新世界……」+ title「客从高处来 / Dev2 踏入新世界」。
+- 组队：Dev 聊天 `/ftbteams party create`（→ `Dev has joined your party!`）、`/ftbteams party invite Dev2`（→ `Invited Dev2`）；Dev2 聊天栏出现邀请 [Accept]/[Decline]，CUA 点击 Accept → `Dev2 has joined your party!`（02:11:52）。`/ftb/progress?player=Dev` 与 `=Dev2` 返回同一队伍 `teamName: "Dev_s_Party#e888abaf"`、`teamId: "e888abaf-161a-46e4-bd55-38d13be0f8d3"`、completed 均为 9（Dev2 入队前为 0、独立队 `Dev2#21cc3e25`）。
+- 共享任务完成 → 事件 → 唤醒：Dev `/give @s minecraft:wheat_seeds 3`（02:13:15）→ seq11 `quest_completed` {title 种下第一垄、code 35969EAECEEF31AE、teamId e888abaf-…、teamName `Dev_s_Party#e888abaf`、players ["Dev","Dev2"]}；Dev `/give @s minecraft:wheat 3` + `/give @s minecraft:oak_door 1` → seq14 `quest_completed` 收第一茬麦子（13595E776D0E7DE5）、seq15 一扇能关上的门（313E7CF2C2006A08），teamId 同上、players ["Dev","Dev2"]；两人 progress 9→10→12 同步。waker 去重键 `code|Dev,Dev2` 三条均入 `wokenQuestKeys`；seq15 落在最小唤醒间隔内被 defer、约 30s 后合并唤醒（`R24-waker-state.json`: lastSeq 15、lastWakeMs 1798309044462）。
+- AI 每轮以原生工具读取 `/state`、`/events`（since）、`/story`、`/ftb/progress`（Dev 与 Dev2 各一次），写 `story_add_summary`、`story_set_worldview`、`say`、`title`；两段中文播报：02:15:34「账本合页」（账本并到 `Dev_s_Party`、第一垄落下两枚名字）与 02:17:28「麦子熟了，门也造出来了……」（见 `R24-log.txt`）；两名玩家的聊天栏都可见（`R24-chat-dev.png`、`R24-chat-dev2.png`）。
+- 任务书双客户端：`/ftbquests open_book` 打开，再用 `/ftbquests open_book 118E225B1F43C9A0`（第二夜章节 hex code）定位 —— Dev 与 Dev2 截图都显示「第二夜」章：收第一茬麦子已勾（队伍共享）、一扇能关上的门待做（`R24-questbook-dev.png`、`R24-questbook-dev2.png`；Dev 章节栏见 `R24-questbook-dev-chapters.png`）；`/ftb/chapters` 仍 6 章（天亮之后 4、第二夜 3、Awakening 2、Nightfall 3、Dawn 2、Ember 2）。
+- 会话解码：`R24-ai-session.txt`（`tools/tmp/r24_session.txt`，sessionlog 解码，101 行；含 02:10 欢迎、02:15 账本合页、02:17 麦子/门 三次唤醒的 tool/call 与 assistant 文本，turn completed）。
+- 证据清单：`docments/evidence/R24-events.json`（seq1–15）、`R24-team-progress.json`（Dev/Dev2 progress，12 完成）、`R24-waker-state.json`、`R24-log.txt`、`R24-ai-session.txt`、`R24-chat-dev.png`、`R24-chat-dev2.png`、`R24-questbook-dev.png`、`R24-questbook-dev2.png`、`R24-questbook-dev-chapters.png`。
+
+**偏差与遗留**：
+- 第二客户端共用 `mod/run` 可行（同一世界/配置），未测独立 gameDir；离线 LAN 放行非正版用户名（日志有 `Failed to verify username but will let them in anyway!`），符合单人 LAN 现状。
+- `/ftbquests open_book <数字id>` 在 FTB 里报 `Invalid Object ID`，须用 16 位 hex `code`；CUA `win.click`（窗口消息）点任务书章节箭头无反应（截图 sha 未变），改用命令打开指定章节。
+- 第二夜 checkmark「熬过第二夜」未触发（双人主线验收以队伍共享 + 三个团队任务完成 + 唤醒播报 + 双端任务书可见为准）；Dev2 在出生高点未移动，播报已如实写「Dev2 还站在高处」。
+- 本轮无重新编译/重载；Dev 与 Dev2 两个 runClient 进程保持运行，供 R25 复验使用。
+
+
 ## R23 — 退休独立桥 + 打包分发（2026-12-27）
 
 **目标**：退休独立 `bridge/`（MCP server :25586 + 独立 waker + dsh-api），`storyweaver-dsh` 成为唯一 DSH 侧安装物（工具 + waker + 配置页 + 预设）；清理旧启停脚本；mod 地址/token 来源定案；文档改为产品形态。验收：干净/重装 `install_bundle` 一次 + 放 mod 即用；无 :25586、无手工 node 进程；README / TROUBLESHOOTING 更新；证据。
@@ -838,3 +865,7 @@
 - 2026-12-27 R23：mod 地址/token 来源定案：settings modUrl；token（只写不读）→ STORYWEAVER_TOKEN → mod TOML token；人格提示词单源 cordis.patch.yml agent preset。
 - 2026-12-27 R23：干净 profile 未实测（避免破坏运行中 DSH profile 或另起实例）：以当前 profile remove_bundle→install_bundle 绝对目录验证安装路径（applied），记遗留。
 - 2026-12-27 R23：为插件显示补 locale/en.json、locale/zh.json（meta.title/description），package files 已含 locale/*.json（此前声明但缺文件）。
+- 2026-12-27 R24：第二客户端按 PLAN 尝试 `runClient --args '--username Dev2'` 直连 LAN；共享 run/ 目录若冲突再隔离 gameDir，失败退化 bot 并记录。
+- 2026-12-27 R24：第二客户端实机结果：`runClient --args='--username Dev2'` 与 Dev 共用 `mod/run` 可行，经 LAN `10.12.44.95:52657` 进入（离线放行）；不退化 bot、不隔离 gameDir。
+- 2026-12-27 R24：FTB Teams 命令 `/ftbteams party create`、`/ftbteams party invite <player>`；入队后 `quest_completed.players` 列出 ["Dev","Dev2"]、teamId `e888abaf-…`、teamName `Dev_s_Party#e888abaf`；`/ftb/progress?player=` 两端同队同进度。
+- 2026-12-27 R24：`/ftbquests open_book <hexCode>` 可定位章节（数字 id 报 Invalid Object ID）；FTB 任务书章节箭头不接受 CUA 窗口消息点击。

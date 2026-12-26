@@ -31,7 +31,7 @@ MC mod (Forge 1.20.1 → 1.21.1 NeoForge)  ←HTTP 127.0.0.1:25585 + token→  D
 
 ## 当前状态
 
-R1–R23 已完成（块 1：S1–S3 地基与最小骨架；块 2 方向一 R6：FTB 只读接入；R7：FTB 写任务；R8：任务完成事件回传；R9：剧情书起步；R10：闭环验收与播报设置最小集）：仓库/流程文档；PCL 1.20.1 Forge 实例 + FTB 三件套；`mod/` Forge 脚手架（modid `storyweaver`）；本地 HTTP 桥（127.0.0.1:25585 + Bearer token，`/state`、`/events`、`/tool/say`、`/tool/title`）、事件采集（join/leave/death/advancement/chat）、core JUnit 测试；`bridge/` Node MCP server + 事件唤醒器；`dsh-plugin/storyweaver-dsh`（`storyweaver` preset + `mcp__storyweaver__*` 工具）。端到端已验证：加入世界/进度事件唤醒 DSH 会话，宿主调用工具并向游戏内 say/title（见 [DEVLOG.md](DEVLOG.md)）。
+R1–R24 已完成（块 1：S1–S3 地基与最小骨架；块 2 方向一 R6：FTB 只读接入；R7：FTB 写任务；R8：任务完成事件回传；R9：剧情书起步；R10：闭环验收与播报设置最小集）：仓库/流程文档；PCL 1.20.1 Forge 实例 + FTB 三件套；`mod/` Forge 脚手架（modid `storyweaver`）；本地 HTTP 桥（127.0.0.1:25585 + Bearer token，`/state`、`/events`、`/tool/say`、`/tool/title`）、事件采集（join/leave/death/advancement/chat）、core JUnit 测试；`bridge/` Node MCP server + 事件唤醒器；`dsh-plugin/storyweaver-dsh`（`storyweaver` preset + `mcp__storyweaver__*` 工具）。端到端已验证：加入世界/进度事件唤醒 DSH 会话，宿主调用工具并向游戏内 say/title（见 [DEVLOG.md](DEVLOG.md)）。
 
 R6 已完成：FTB Quests 只读工具 `ftb_list_chapters` / `ftb_list_quests` / `ftb_get_progress`（mod 侧 `GET /ftb/*` + MCP 工具，Bearer 鉴权），runClient 加载 FTB 四件套读真实任务书（实测 7 mods）。
 
@@ -70,6 +70,8 @@ R22 已完成（工具层与 waker 迁入插件）：`@local/storyweaver-dsh` �
 
 R23 已完成（退休独立桥 + 打包分发）：删除 `bridge/`（dsh-api/mcp-server/snapshots/waker/test）与旧启停脚本 `scripts/start-storyweaver.sh`/`stop-storyweaver.sh`，新增 `scripts/run-client.sh`（只起 runClient）；`storyweaver-dsh` 的 `cordis.patch.yml` 移除 legacy `storyweaver-mcp`（:25586）行，只剩产品 row `storyweaver` + `preset-storyweaver`；package description 更新，新增 `locale/en.json`、`locale/zh.json` 显示元数据；mod 地址/token 来源定案（settings `modUrl`；token 只写不读 → `STORYWEAVER_TOKEN` → mod TOML）；TROUBLESHOOTING/MCBOT/README 改产品形态。实机验证：`test/test.mjs` 47 checks；当前 profile 中 `remove_bundle` → `install_bundle`（绝对目录）一次 applied；重装后 `/api/storyweaver/{describe,test}` 200，`!R23 reinstall wake test` 现场唤醒同一会话并以原生工具回应；监听仅 `127.0.0.1:25585`，无 :25586、无独立 node 进程。证据 `docments/evidence/R23-reinstall-wake.txt`。
 
-下一步：**块 4（R16–R20）已完成并汇报**（R16 配置页…R20 阶段核对，详见 [DEVLOG.md](DEVLOG.md)）。用户 m07598 预先授权继续块 5（R21–R25，详案见 [PLAN.md](PLAN.md)）：R21 插件产品化+插件配置页 ✅、R22 工具+waker 迁入 bundle ✅、R23 退休 bridge+打包 ✅、R24 FTB Teams 双人（进行中）、R25 全链路复验+块汇报。
+R24 已完成（FTB Teams 双人联机，产品形态）：第二客户端 `runClient --args='--username Dev2'` 与 Dev 共用 `mod/run`，经 LAN `10.12.44.95:52657` 进入世界（playerCount 2）；Dev `/ftbteams party create` + `/ftbteams party invite Dev2`，Dev2 接受邀请后同队 `Dev_s_Party#e888abaf`（`/ftb/progress` 两端一致）；Dev 用 `/give` 完成三个共享任务（种下第一垄 / 收第一茬麦子 / 一扇能关上的门），`quest_completed` 均带 `teamId` 与 `players:["Dev","Dev2"]`，waker 去重后合并唤醒 AI；AI 用原生 `storyweaver_*` 工具读两队进度并中文 `say`/`title`，两客户端聊天可见；两客户端任务书均可打开「第二夜」章并看到共享进度。证据 `docments/evidence/R24-*`。
+
+下一步：**块 4（R16–R20）已完成并汇报**（R16 配置页…R20 阶段核对，详见 [DEVLOG.md](DEVLOG.md)）。用户 m07598 预先授权继续块 5（R21–R25，详案见 [PLAN.md](PLAN.md)）：R21 插件产品化+插件配置页 ✅、R22 工具+waker 迁入 bundle ✅、R23 退休 bridge+打包 ✅、R24 FTB Teams 双人 ✅、R25 全链路复验+块汇报（进行中）。
 
 中远期规划（见 [PLAN.md](PLAN.md)）：块 5（R21–R25）把桥并入 DSH 插件并退休独立 `bridge/`（R21 插件产品化+插件配置页（DSH 主流 settings）、R22 工具/waker 迁入、R23 退休 bridge+打包、R24 FTB Teams 双人、R25 全链路复验+块汇报）；块 6（R26–R30）S7 迁移到 1.21.1 NeoForge（DSH 侧预期零改动）；块 7+ 第二阶段 AI ADD MODS（不排期）；以及 bot 工具层 / mcbot / 专用服务器等不占轮次的备选。
