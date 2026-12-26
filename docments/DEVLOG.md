@@ -11,7 +11,25 @@
 
 **验收标准**：runClient 实机 F9 打开（截图）→ 切页签 → 改 narration / language / channels / collectChat 保存 → `/state` 立即回读 + TOML 落盘 → 非法端口/非回环 host/空 token 被拒（截图）→ Esc 关闭 → 按键绑定页可见 StoryWeaver 分类/F9 可改（截图）；`./gradlew test compileJava` 通过；证据 `docments/evidence/R16-*`、DEVLOG、commit `R16:`。
 
-**当前状态（WIP）**：工作区已有未跟踪草稿 `mod/src/main/java/com/storyweaver/client/ClientSetup.java`、`StoryWeaverConfigScreen.java`、`mod/src/main/resources/assets/storyweaver/lang/{zh_cn,en_us}.json`（暖暗色初始版，未接线到 StoryWeaverMod、未编译）；本轮要按本目标改造为哥特中世纪 × Metro 并接线、编译、实机验收。
+**改动**
+- `StoryWeaverMod` 构造器：`FMLEnvironment.dist.isClient()` 时调用 `ClientSetup.init()`（客户端类不进服务端）。
+- `client/ClientSetup.java`：mod 总线 `RegisterKeyMappingsEvent` 注册 `KeyMapping("key.storyweaver.config", GLFW_KEY_F9, "key.categories.storyweaver")`；`ClientTickEvent` END 且 `mc.screen==null && mc.player!=null` 时 `consumeClick()` → `setScreen(new StoryWeaverConfigScreen())`；不进 Mods 菜单。
+- `client/StoryWeaverConfigScreen.java`：自绘全屏页（哥特中世纪 × Metro）：`assets/storyweaver/textures/gui/stone_bg.png`（64×64 石砖贴图，`tools/tmp/gen_stone.py` 生成）+ 暗角 + 顶栏 STORYWEAVER/尖拱线框/双金线/菱形饰；左侧 3 磁贴页签（常规/高级/关于，选中金底+血红条）；深色石面板+金边+四角菱形；自定义 Tile 开关、分段语言磁贴；常规页：播报总开关 / 聊天栏播报·say / 标题播报·title / 播报语言 中文·English / 收集玩家聊天；高级页：host/port/token 输入框（`EditBox` 无边框 + 自绘金边，token `setFormatter` 掩码 `*`，点「显示/隐藏」切换；port 仅数字）；保存校验（host ∈ 127.0.0.1/localhost/::1、port 1024–65535、token 非空）→ `ConfigValue.set` + `SPEC.save()` 落盘 TOML，状态「已保存并生效」/红字错误；关于页：版本、桥接服务状态、世界/在线、当前设置、提示；`render()` 先 `drawBackground(g)` 再 `super.render(...)`（1.20.1 Screen.render 不调 renderBackground）；`isPauseScreen=false`；F9/ESC 都可关闭。
+- 语言文件 `assets/storyweaver/lang/{zh_cn,en_us}.json`（按键名/分类名）；`docs` 更新。
+- 实机工具（本机 tools 目录，不入库）：`tools/tmp/gen_stone.py` 生成贴图；`tools/tw/wintype.py` 用 `PostMessage WM_KEYDOWN(VK_END/VK_BACK)+WM_CHAR` 向 EditBox 注入（CUA `pressKey('0')`/`typeText` 不产生字符）。
+
+**验收证据**（`docments/evidence/R16-*.png`）
+- `R16-config-general.png` / `R16-config-advanced.png` / `R16-config-about.png`（runClient22，23:22 进世界 F9 截图，窗口 1051436，858×527；修正后的石砖背景与副标题/关于行）。
+- `R16-config-error-port.png` / `R16-config-error-host.png` / `R16-config-error-token.png`（runClient21 实测）：1023 端口→「端口需为 1024-65535」、host=example.com→「host 需为回环地址」、清空 token→「token 不能为空」，均不写盘（TOML 保持原值）。
+- 保存生效实测：narration 关→保存→TOML `narration=false` + `/state` `narration:false, channels:[]`；开→true；语言 English→保存→TOML/state `en_us`；中文→保存→`zh_cn`；token 掩码/「显示」切换明文；Esc 关闭回游戏、F9 重开停在常规页。
+- `R16-keybinds.png`：选项→控制→按键绑定页出现 **StoryWeaver** 分类，`Open Storyweaver Config` = **F9**（可改键）。
+- 终态恢复并核对：TOML/`/state` = host 127.0.0.1、port 25585、token 原值、narration true、collectChat true、language zh_cn、channels ["chat","title"]；`./gradlew compileJava` BUILD SUCCESSFUL（仅 deprecation 警告）。
+- 实机打法备忘：CUA `win.click([x,y])` = 截图坐标（含 30px 标题栏）；`cua_run_code` 点击前先 `getScreenshot()`（否则 `SCREENSHOT_REQUIRED`）；`win.scroll` 需 `{x,y,deltaLinesX,deltaLinesY}`（±10 上限）且窗口须在前台（`ShowWindow(9)+SetForegroundWindow`），负值向下；CUA `typeText/pressKey('0')` 对 MC EditBox 不产生字符 → 用 `wintype.py`；上一轮构建 `| grep` 管道会让 gradle daemon 挂住 job，需 `job_kill`。
+
+**偏差与遗留**
+- 无第三方依赖/无外部资源；`story.preset` 仍为 dead 兼容字段（不进 mod 页）；桥接 host/port/token 改动保存后需重启 runClient/桥接才生效（页面说明已提示）。
+- 三张错误提示截图取自 22:5x 构建（runClient21）；23:14 视觉打磨（石砖亮度、副标题 1.0、关于行缩短、面板透明度）后重编译 runClient22 重拍正常页与按键绑定页，校验逻辑未变。
+- 实测中 UI 误触 English 并保存，TOML 短暂为 en_us；随后经 UI 点中文→保存→`zh_cn`（正向验证保存即时生效）。
 
 ## R15 — mcbot 收尾：一键启动脚本、LAN/排查文档、接管范围评估（2026-12-26）
 
@@ -581,3 +599,8 @@
 
 - 2026-12-26 用户 m06744/m06754/m06786：mod 配置页不采用 MC/Forge 自带界面，做 YSM/TaCZ 式游戏内快捷键全屏自绘页（默认 F9，可改键，不挂 Mods 菜单）；背景与控件风格 = 哥特中世纪 × Metro；`story.preset` 不在 mod 页编辑（人格/提示词归 DSH 插件侧单源，保留 TOML 兼容字段并标注 dead）；插件配置页跟 DSH 主流（schemastery + `./client` 设置页，块 5 做）。
 - 2026-12-26 用户 m06786：确认块 3 完成（goal-2276c77e rev9 complete）；批准块 4+块 5 计划并按 PLAN 开工块 4（R16–R20：R16 mod 配置页、R17 快照回滚、R18 waker 韧性+排查文档、R19 S5 遗留聊天入口/播报频率/配置页扩展/config reload、R20 S1–S7 核对）；FTB Teams 双人移块 5 R24；块 5（R21–R25：插件产品化+插件配置页、工具/waker 迁入、退休 bridge+打包、FTB Teams 双人、全链路复验+汇报）。
+
+- 2026-12-26 R16：mod 配置页走 `KeyMapping`+`RegisterKeyMappingsEvent`（默认 F9，不进 Mods 菜单）；客户端代码全部在 `com.storyweaver.client`，由 `FMLEnvironment.dist.isClient()` 隔离；自绘页用原版 `GuiGraphics`+自带 `stone_bg.png`，不引第三方 GUI 库。
+- 2026-12-26 R16：1.20.1 `Screen.render` 不调用 `renderBackground` → 自绘页在 `render()` 开头自行 `drawBackground(g)`；`ForgeConfigSpec.save()` 实测能写回 TOML 并即时反映到 `/state`（GET 动态读值）。
+- 2026-12-26 R16：CUA `pressKey('0')/typeText` 不向 MC EditBox 送字符 → `tools/tw/wintype.py`（PostMessage VK_END/VK_BACK + WM_CHAR）输入；`win.scroll` 只吃 `{x,y,deltaLinesX,deltaLinesY}` 且窗口须前台；CUA 点击前必须同调用内先截图（`SCREENSHOT_REQUIRED`）。
+- 2026-12-26 R16：验证中误点 English 并保存使 TOML 变 `en_us`，随后经 UI 点中文保存改回 `zh_cn`；终态 `host/port/token/narration/collectChat/language/channels` 全部恢复原值。

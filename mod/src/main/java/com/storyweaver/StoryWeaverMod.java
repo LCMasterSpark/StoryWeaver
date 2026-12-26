@@ -12,6 +12,7 @@ import net.minecraftforge.event.server.ServerStoppingEvent;
 import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.config.ModConfig;
+import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraft.world.level.storage.LevelResource;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -35,6 +36,9 @@ public class StoryWeaverMod {
         MinecraftForge.EVENT_BUS.register(new GameEvents(EVENTS));
         MinecraftForge.EVENT_BUS.addListener(this::onServerStarted);
         MinecraftForge.EVENT_BUS.addListener(this::onServerStopping);
+        if (FMLEnvironment.dist.isClient()) {
+            com.storyweaver.client.ClientSetup.init();
+        }
         LOGGER.info("StoryWeaver {} loaded", VERSION);
     }
 
