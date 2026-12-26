@@ -4,6 +4,44 @@
 
 ---
 
+## R10 — 闭环验收与播报设置最小集（2026-12-26）
+
+**目标**：游戏内完整走一圈「事件 → 剧情 → 新任务 → 完成 → 新剧情」（一个 runClient 会话内：事件唤醒 → 会话写剧情/新任务 → 游戏内完成该新任务 → `quest_completed` 再唤醒 → 会话续写新剧情/新任务）；新增最小播报设置：`settings.language`（zh_cn / en_us）、`settings.channels`（chat / title 列表，受 `narration` 总开关约束），经 `/state` 暴露、waker 注入唤醒提示、say/title 对未启用频道返回明确错误。验收：游戏内完整闭环；设置项在 `/state` 可读并在工具/提示中生效；`./gradlew test compileJava` 与 `node bridge/test.mjs` 通过；DEVLOG R10 + commit `R10:`。
+**不做**：块 3（mcbot 等）、AI ADD MODS；更复杂设置界面/多语言翻译表。
+
+**改动**
+- `mod/src/main/java/com/storyweaver/StoryWeaverConfig.java`：新增 `LANGUAGE`（`defineInList("language","zh_cn", ["zh_cn","en_us"])`）、`CHANNELS`（`defineListAllowEmpty("channels", ["chat","title"], ...)`）与 helpers `language()`、`channels()`（`narration=false` 时返回空列表）、`channelEnabled(String)`。
+- `mod/src/main/java/com/storyweaver/bridge/BridgeServer.java`：`toolSay` 在 narration 检查后加 `!channelEnabled("chat")` → `{"ok":false,"error":"chat channel disabled in config"}`；`toolTitle` 加 `!channelEnabled("title")` → `"title channel disabled in config"`；`buildState` 增加 `language` 与 `channels` 数组；`GET /ftb/quests` 增加 `code` 查询参数（分支到 `questsByCode`，否则仍按 `chapter` id）。
+- `mod/src/main/java/com/storyweaver/ftb/FtbQuests.java`：新增 `questsByCode(String code)`（遍历章节比较 `getCodeString`，忽略大小写；未知 code → BadQuery「unknown chapter code: ...」），解决 LLM 把 64 位 chapter id 当 JS number 传入时被舍入（2077408720298912914 → 2077408720298913000）的问题。
+- `bridge/waker.mjs`：新增 `fetchState(modUrl, token)`；`buildPrompt(events, state)` 注入「语言设置：<lang>」与启用频道列表（或「当前没有启用的播报频道」）提示；`wakeOnce` 在唤醒前取 `/state` 并传入。
+- `bridge/mcp-server.mjs`：`ftb_list_quests` 增加 `code`（16 位十六进制字符串，优先于 `chapter`；schema 描述注明大数值 id 会丢精度），`callTool` 走 `?code=`；其余工具 schema/路由不变。
+- `bridge/test.mjs`：stub `/state` 增加 `language:'zh_cn'`、`channels:['chat']`；stub `/ftb/quests` 支持 `code`；新增 3 项（waker prompt 带语言与频道；`buildPrompt` 空频道提示；`ftb_list_quests` 按 code 转发而非舍入 id）。
+
+**验收证据**（均为真机 runClient + 真 HTTP/MCP + DSH 会话，留档 `docments/evidence/R10-*`）
+- `node bridge/test.mjs` → `all bridge checks passed`，42 PASS，exit 0。
+- `./gradlew test compileJava --console=plain --no-configuration-cache`：`build27.log` → `BUILD SUCCESSFUL in 13s`（4 tasks，JUnit 8/8）；精度修复后 `build28.log` → `BUILD SUCCESSFUL in 9s`。
+- **Run A 默认设置（narration=true, channels=["chat","title"], language="zh_cn"）**：runClient15 入世界（13:17:24；Forge 7 mods 含 FTB；FTB 4 chapters/9 quests；桥 25585；Forge 自动把新键 language/channels 写进 config）。清 `.waker-state.json` 起 waker → `woke session session-afc84dec-f350-492a-a670-a3b4b7d2db31 for player_join (lastSeq=2)`；会话调 `get_state/get_events/story_get/ftb_list_chapters/ftb_get_progress/say/title/story_add_summary`，13:19:38 游戏内中文播报「炉膛里的灰还温着…」。`/give @s minecraft:cobblestone 16` → seq3–17（advancement×14 + `quest_completed`「守夜的墙」）→ 再唤醒，13:20:37「十六块圆石垒成了墙…」。`/give @s minecraft:torch 8` → seq18 `quest_completed`「给暗处一点光」→ 会话 `story_open_chapter` 开第二章「天亮之后」（第一章 finished）+ `ftb_write_chapter` 写 `after_dawn.snbt`（新章 id `2077408720298912914`，code `1CD470397AB72C92`，4 个任务：凿开铁矿/把铁烧红/打一把铁镐/种下第一垄）+ `ftb_reload`（`Loaded 1 chapter groups, 5 chapters, 13 quests`）+ say/title/story_add_summary；story.json chapters=2、summaries 6 条、lastEventSeq=18；13:22:08 播报「新任务已挂在「天亮之后」那一章。」。随后 `/give @s minecraft:raw_iron 6`（首次因聊天框状态成为 chat 事件 seq19 `T/give ...`，重试成功）→ seq20–22 advancements + seq23 `quest_completed`「凿开铁矿」(+ reload 重发的 seq24–25「守夜的墙」「给暗处一点光」) → 唤醒；会话 `story_add_summary` 追加第 7 条（「六块粗铁…下一件是把铁烧红，炼出三块铁锭」），13:23:57 播报「六块粗铁落进了 Dev 手里…」。**事件→剧情→新任务→完成→新剧情 闭环成立**。证据：`R10-runA-chat.txt`（8 行 CHAT，来自轮转 `2026-12-26-2.log.gz`）、`R10-dsh-session-a.log`（71 行）、`R10-story.json`、`R10-after_dawn.snbt`。
+- **Run B（narration=true, channels=["chat"], language="en_us"）**：运行中改 config 后 `/state` 仍为旧值（Forge 不热重载 common config）→ 重启 runClient16 入世界 13:33:00；`/state` = `narration:true, language:"en_us", channels:["chat"]`。HTTP：`POST /tool/say` → 200 `{"ok":true,"delivered":1}`；`POST /tool/title` → 200 `{"ok":false,"error":"title channel disabled in config"}`。waker（`.waker-state.json` 清空）唤醒 `session-52d23f00-3198-4d20-b63f-46498e6ad0d0`，会话用英文 `say` + `story_set_worldview` + `story_add_summary`，13:34:04 英文聊天播报；13:35:01 另一条 `[Run B] say still works with channels=["chat"]`。证据：`R10-runB-chat.txt`（`2026-12-26-1.log.gz` 2 行 CHAT）、`R10-dsh-session-b.log`（22 行）。同轮发现舍入 bug（`ftb_list_quests {chapter: 2077408720298912913→...000}` 报 `unknown chapter: 2077408720298913000`）→ 加 `code` 参数并按 code 重测通过（`R10-http.txt`）。
+- **Run C（narration=false, channels=["chat","title"], language="en_us"）**：重启 runClient17 入世界 13:41:34；`/state` = `narration:false, language:"en_us", channels:[]`。HTTP：`POST /tool/say` → 200 `{"ok":false,"error":"narration disabled in config"}`，`/tool/title` 同；MCP `tools/call say/title` → `isError:true` `StoryWeaver error: mod bridge HTTP 200: narration disabled in config`（`R10-mcp.log` 记 `tool say failed`/`tool title failed`）；`GET /ftb/quests?code=1CD470397AB72C92` → ok（chapter 2077408720298912914）；`?code=FFFFFFFFFFFFFFFF` → 400 `unknown chapter code: ...`；MCP `ftb_list_quests {code}` → ok。起 waker 唤醒 `session-a9db1812-704f-4b41-bbdf-0a6f2bf591e3`（`player_join`，lastSeq=2）：会话调 `get_state/get_events/story_get/ftb_list_chapters/ftb_get_progress/story_add_summary`，**没有** say/title；`R10-runC-chat.txt` = latest.log 中 CHAT 行 0 条。证据：`R10-http.txt`（Run C 实时输出 + Run B 记录值）、`R10-dsh-session-c.log`（16 行）、`R10-config-runC.toml`。
+
+**失败与回退**
+- 运行中改 common config 不生效（`/state` 10s+ 仍旧值）→ 重启 runClient 后生效（R10 的三个 run 各重启一次）。
+- LLM 传 64 位章节 id 被 JS number 舍入（Run B 报 `unknown chapter: 2077408720298913000`）→ 增加 `code` 参数（16 位 hex，字符串）并按 code 查询/写工具；HTTP/MCP 复测通过。
+- MSYS shell 无 `zcat`/`gzip` → 用 python `gzip` 读取轮转日志（Run A/B 的 CHAT 行在 `2026-12-26-2/1.log.gz`）。
+- `posttype` 偶发聊天框已开导致输入变成 `T/give ...`（chat 事件 seq19，无副作用）→ 重试成功。
+- 收尾时 `wincu close_window` 的 `task` 参数必须 ≤8（传 34 报 INVALID_ARGUMENTS）→ 改 `task:1` 关窗；runClient17 退出码 0（`RUNCLIENT_EXIT=0`）。waker 用 `job_kill` 停；MCP server job 与 runClient job 也由 `job_kill` 停。
+
+**偏差与遗留**
+- `language` 仅作为设置项暴露并注入唤醒提示（未做翻译表/强制校验）；改 lang/channels 需重启服务器才读新值（Forge COMMON 配置语义）。
+- Run A/B 的 CHAT 证据取自轮转 gz 日志；`run/logs/latest.log` 只保留 Run C。
+- 三组验收的配置改动只落在运行目录（`mod/run/config/storyweaver-common.toml`，不入库）；收尾已把运行目录配置恢复为默认值（narration=true, channels=["chat","title"], language="zh_cn"）。
+- `player_leave` 仍未在游戏内实测；块 3 的 mcbot（R11–R12）计划替代手工 `posttype`。
+- 按 GOAL.md 块级 goal 规则：R10 完成后块 2 全部轮次已验收，接下来对照 PLAN 向用户汇报并等确认，再 `update_goal complete` 并建块 3 goal。
+
+**下一轮候选**：五轮块 3 草案（R11 mcbot 接入 / R12 用 mcbot 驱动真实事件 / R13 S6 稳定性与快照回滚 / R14 S6 FTB Teams 双人联机 / R15 S5 遗留清零 + 阶段收尾检查）——待用户确认。
+
+---
+
 ## R9 — 剧情书起步：story.json + story_* 工具 + 预设提示词正式版（2026-12-26）
 
 **目标**：新增逐世界剧情书 `story.json`（worldview / tone / chapters / summaries / lastEventSeq）与 4 个 MCP 工具 `story_get` / `story_set_worldview` / `story_open_chapter` / `story_add_summary`（经 mod 本地 HTTP `/story*` + Bearer）；把预设提示词写成正式版（写入 mod 配置 `story.preset` 默认值与 DSH preset persona）。验收：story.json 落盘可读；连续两段事件推进连贯；`./gradlew test compileJava` 与 `node bridge/test.mjs` 通过；DEVLOG R9 + commit `R9:`。
@@ -359,3 +397,8 @@
 - 2026-12-26 R9：story_* 每次变更 `lastEventSeq = events.latestSeq()`，临时文件+move 原子写；addSummary 上限 100 条丢最旧；openChapter 先关闭旧 active 章节。
 - 2026-12-26 R9：预设提示词放两处同一文本：mod 配置 `story.preset` 默认值（DEFAULT_PRESET）与 DSH preset persona；已生成的旧 `storyweaver-common.toml` 不自动覆盖。
 - 2026-12-26 R9：真机验收触发真实任务完成仍用 `posttype` 给物品（R8 路线）；MCP server 与 waker 用后台 job 管理、验收后 `job_kill`。
+
+- 2026-12-26 R10：`settings.language`（zh_cn/en_us）与 `settings.channels`（chat/title，受 narration 总开关约束）经 `/state` 暴露并注入 waker 唤醒提示；say/title 对未启用频道或 narration 关闭返回 `{ok:false,error:...}`。
+- 2026-12-26 R10：Forge COMMON 配置不热重载——改 narration/language/channels 后必须重启 runClient 生效；R10 的 Run A/B/C 因此各重启一次。
+- 2026-12-26 R10：`ftb_list_quests` 新增字符串 `code`（16 位 hex）优先于数字 `chapter`；FTB 加载重分配的 64 位 id 经 LLM/JS number 会被舍入（2077408720298912914 → ...913000 报 unknown chapter），此坑记入决策日志。
+- 2026-12-26 R10：轮转日志 `run/logs/2026-12-26-*.log.gz` 保存了 Run A/B 的 CHAT 行（MSYS 无 zcat/gzip，用 python gzip 解压）；latest.log 仅留 Run C。

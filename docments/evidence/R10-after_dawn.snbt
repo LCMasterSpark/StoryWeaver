@@ -1,0 +1,78 @@
+{
+	default_hide_dependency_lines: false
+	default_quest_shape: ""
+	filename: "after_dawn"
+	group: ""
+	id: "1CD470397AB72C92"
+	order_index: 0
+	quest_links: [ ]
+	quests: [
+		{
+			description: ["天亮了，石镐这下有了用处。往石壁深处找，找那种泛着暗红光的矿石——敲下来六块粗铁，别嫌沉。"]
+			id: "5A810E4ED6F54A49"
+			subtitle: "铁在石头里亮着"
+			tasks: [{
+				count: 6L
+				id: "08BB15F4FB4B57F8"
+				item: "minecraft:raw_iron"
+				title: "凿下粗铁"
+				type: "item"
+			}]
+			title: "凿开铁矿"
+			x: 0.0d
+			y: 0.0d
+		}
+		{
+			description: ["搭一座熔炉，用火把炉腔喂饱。粗铁在里头烧上几回，就能褪成暗沉的铁锭。"]
+			id: "02EA241C09D33EAA"
+			subtitle: "熔炉里的第一口气"
+			tasks: [{
+				count: 3L
+				id: "4D663545E55F4BC8"
+				item: "minecraft:iron_ingot"
+				title: "炼出铁锭"
+				type: "item"
+			}]
+			title: "把铁烧红"
+			x: 2.0d
+			y: 0.0d
+		}
+		{
+			description: ["三块铁锭够打一把铁镐。石镐挖不动的那些东西，从此都近不了身。"]
+			id: "64BA6C83AED85F4F"
+			subtitle: "比石头更硬的家伙"
+			tasks: [{
+				id: "063B1BEB74410164"
+				item: {
+					Count: 1
+					id: "minecraft:iron_pickaxe"
+					tag: {
+						Damage: 0
+					}
+				}
+				title: "造出铁镐"
+				type: "item"
+			}]
+			title: "打一把铁镐"
+			x: 4.0d
+			y: 0.0d
+		}
+		{
+			description: ["白昼不长，种点能吃的。找些小麦种子，在土上开一垄，别让下一夜空着肚子过。"]
+			id: "35969EAECEEF31AE"
+			subtitle: "守夜之后要吃点东西"
+			tasks: [{
+				count: 3L
+				id: "2A085C5E757E81F9"
+				item: "minecraft:wheat_seeds"
+				title: "收三把小麦种子"
+				type: "item"
+			}]
+			title: "种下第一垄"
+			x: 6.0d
+			y: 0.0d
+		}
+	]
+	subtitle: ["白昼里要备的铁与种子"]
+	title: "天亮之后"
+}

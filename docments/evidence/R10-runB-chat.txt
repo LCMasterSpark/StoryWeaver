@@ -1,0 +1,4 @@
+[Run B] narration=true channels=["chat"] language="en_us"
+source: mod/run/logs/2026-12-26-1.log.gz
+[2612月2026 13:34:04.139] [Render thread/INFO] [net.minecraft.client.gui.components.ChatComponent/]: [System] [CHAT] The gate closes behind you again, Dev. The fire you kept is still warm, and the stone wall still remembers your hands. Chapter two stands open: three iron ingots are waiting for the furnace — smelt them red, and the night will learn your name.
+[2612月2026 13:35:01.079] [Render thread/INFO] [net.minecraft.client.gui.components.ChatComponent/]: [System] [CHAT] [Run B] say still works with channels=["chat"].

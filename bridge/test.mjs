@@ -30,7 +30,7 @@ const modServer = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   modCalls.push({ method: req.method, url: req.url, auth: req.headers.authorization || '', body });
   if (req.headers.authorization !== 'Bearer testtoken') return json(res, 401, { ok: false, error: 'unauthorized' });
-  if (req.method === 'GET' && url.pathname === '/state') return json(res, 200, { world: 'TestWorld', playerCount: 1, dayTime: 42, players: [{ name: 'Dev' }] });
+  if (req.method === 'GET' && url.pathname === '/state') return json(res, 200, { world: 'TestWorld', playerCount: 1, dayTime: 42, players: [{ name: 'Dev' }], language: 'zh_cn', channels: ['chat'] });
   if (req.method === 'GET' && url.pathname === '/events') {
     const since = Number(url.searchParams.get('since') || 0);
     const limit = Number(url.searchParams.get('limit') || 100);
@@ -39,7 +39,7 @@ const modServer = http.createServer(async (req, res) => {
   if (req.method === 'POST' && url.pathname === '/tool/say') return json(res, 200, { ok: true, delivered: 1 });
   if (req.method === 'POST' && url.pathname === '/tool/title') return json(res, 200, { ok: true, delivered: 1 });
   if (req.method === 'GET' && url.pathname === '/ftb/chapters') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end('{"ok":true,"chapters":[{"id":1940414554505888877,"code":"0000000000000001","title":"Test Chapter","questCount":1}]}'); }
-  if (req.method === 'GET' && url.pathname === '/ftb/quests') return json(res, 200, { ok: true, chapter: url.searchParams.has('chapter') ? Number(url.searchParams.get('chapter')) : null, quests: [{ id: 2, code: '0000000000000002', title: 'Test Quest', chapterId: 1, tasks: [{ id: 3, type: 'item', title: 'Logs', maxProgress: 4 }] }] });
+  if (req.method === 'GET' && url.pathname === '/ftb/quests') return json(res, 200, { ok: true, chapter: url.searchParams.has('chapter') ? Number(url.searchParams.get('chapter')) : null, code: url.searchParams.has('code') ? url.searchParams.get('code') : null, quests: [{ id: 2, code: '0000000000000002', title: 'Test Quest', chapterId: 1, tasks: [{ id: 3, type: 'item', title: 'Logs', maxProgress: 4 }] }] });
   if (req.method === 'GET' && url.pathname === '/ftb/progress') return json(res, 200, { ok: true, player: url.searchParams.get('player') || 'Dev', quests: [{ id: 2, code: '0000000000000002', title: 'Test Quest', chapterId: 1, started: true, completed: false, completionCount: 0, relativeProgress: 50, tasks: [{ id: 3, code: '0000000000000003', title: 'Logs', progress: 2, maxProgress: 4 }] }] });
   if (req.method === 'POST' && url.pathname === '/ftb/chapters') {
     const b = JSON.parse(body || '{}');
@@ -126,6 +126,9 @@ check('tools/call ftb_list_quests forwards chapter id', modCalls.some((c) => c.u
 const questsAll = await call('ftb_list_quests');
 check('tools/call ftb_list_quests without chapter asks for all chapters', modCalls.some((c) => c.url === '/ftb/quests') && questsAll.json.result.isError === false, questsAll.text);
 
+const questsByCode = await call('ftb_list_quests', { code: '0000000000000001' });
+check('tools/call ftb_list_quests by code forwards code instead of rounded id', modCalls.some((c) => c.url === '/ftb/quests?code=0000000000000001') && questsByCode.json.result.isError === false, questsByCode.text);
+
 const progressCall = await call('ftb_get_progress', { player: 'Dev' });
 check('tools/call ftb_get_progress forwards player', modCalls.some((c) => c.url === '/ftb/progress?player=Dev') && JSON.parse(progressCall.json.result.content[0].text).quests[0].relativeProgress === 50, progressCall.text);
 
@@ -200,6 +203,8 @@ check('waker selects a model on the new session', selectReq?.sessionId === 'sess
 check('waker minted a browser-session cookie', dshCalls.every((c) => c.cookie.startsWith('dsh-auth-')));
 check('waker prompt carries a requestId', typeof promptReq?.requestId === 'string' && promptReq.requestId.length > 10);
 check('buildPrompt mentions the MCP tools', buildPrompt(r1.events).includes('mcp__storyweaver__get_state'));
+check('waker prompt carries language and enabled channels from /state', /zh_cn/.test(promptReq?.content?.[0]?.text || '') && /启用的播报频道：chat/.test(promptReq?.content?.[0]?.text || ''), promptReq?.content?.[0]?.text);
+check('buildPrompt reflects language and empty channels', (() => { const p = buildPrompt([], { language: 'en_us', channels: [] }); return p.includes('en_us') && p.includes('没有启用的播报频道'); })());
 
 const before = dshCalls.length;
 const r2 = await wakeOnce({ state, modUrl, token: 'testtoken', wakeTypes: ['player_join'], dsh, cwd: 'D:/cwd', preset: 'storyweaver' });

@@ -12,6 +12,8 @@ public final class StoryWeaverConfig {
     public static final ForgeConfigSpec.ConfigValue<String> PRESET;
     public static final ForgeConfigSpec.BooleanValue NARRATION;
     public static final ForgeConfigSpec.BooleanValue COLLECT_CHAT;
+    public static final ForgeConfigSpec.ConfigValue<String> LANGUAGE;
+    public static final ForgeConfigSpec.ConfigValue<java.util.List<? extends String>> CHANNELS;
 
     public static final String DEFAULT_PRESET = String.join("\n",
             "你是「StoryWeaver」，这个模组化 Minecraft 世界的故事主持人。你看不到游戏画面，只能通过 mcp__storyweaver__ 工具观察和改变世界。",
@@ -43,9 +45,35 @@ public final class StoryWeaverConfig {
                 .define("narration", true);
         COLLECT_CHAT = b.comment("Forward player chat into the event feed.")
                 .define("collectChat", true);
+        LANGUAGE = b.comment("Language the story host writes and narrates in: zh_cn or en_us. Exposed to the host through /state and the wake prompt.")
+                .defineInList("language", "zh_cn", java.util.List.of("zh_cn", "en_us"));
+        CHANNELS = b.comment("Enabled broadcast channels: any of chat, title. narration=false disables all of them.")
+                .defineListAllowEmpty("channels", java.util.List.of("chat", "title"), o -> "chat".equals(o) || "title".equals(o));
         b.pop();
 
         SPEC = b.build();
+    }
+
+    public static String language() {
+        String v = LANGUAGE.get();
+        return v == null || v.isBlank() ? "zh_cn" : v;
+    }
+
+    /** Effective broadcast channels; empty when narration is off. */
+    public static java.util.List<String> channels() {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        if (NARRATION.get()) {
+            for (String c : CHANNELS.get()) {
+                if ("chat".equals(c) || "title".equals(c)) {
+                    out.add(c);
+                }
+            }
+        }
+        return out;
+    }
+
+    public static boolean channelEnabled(String channel) {
+        return channels().contains(channel);
     }
 
     private StoryWeaverConfig() {

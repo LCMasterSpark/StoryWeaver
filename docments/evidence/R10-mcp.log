@@ -1,0 +1,51 @@
+== mcp-r10.log ==
+[storyweaver-mcp] listening on http://127.0.0.1:25586/mcp (mod http://127.0.0.1:25585)
+[storyweaver-mcp] tool get_state ok
+[storyweaver-mcp] tool get_events ok
+[storyweaver-mcp] tool story_get ok
+[storyweaver-mcp] tool ftb_list_chapters ok
+[storyweaver-mcp] tool ftb_get_progress ok
+[storyweaver-mcp] tool say ok
+[storyweaver-mcp] tool title ok
+[storyweaver-mcp] tool story_add_summary ok
+[storyweaver-mcp] tool get_state ok
+[storyweaver-mcp] tool get_events ok
+[storyweaver-mcp] tool ftb_get_progress ok
+[storyweaver-mcp] tool say ok
+[storyweaver-mcp] tool title ok
+[storyweaver-mcp] tool story_add_summary ok
+[storyweaver-mcp] tool get_state ok
+[storyweaver-mcp] tool get_events ok
+[storyweaver-mcp] tool ftb_get_progress ok
+[storyweaver-mcp] tool story_add_summary ok
+[storyweaver-mcp] tool story_open_chapter ok
+[storyweaver-mcp] tool ftb_write_chapter ok
+[storyweaver-mcp] tool ftb_reload ok
+[storyweaver-mcp] tool say ok
+[storyweaver-mcp] tool title ok
+[storyweaver-mcp] tool story_add_summary ok
+[storyweaver-mcp] tool get_state ok
+[storyweaver-mcp] tool get_events ok
+[storyweaver-mcp] tool ftb_get_progress ok
+[storyweaver-mcp] tool say ok
+[storyweaver-mcp] tool story_add_summary ok
+[storyweaver-mcp] tool get_state ok
+[storyweaver-mcp] tool get_events ok
+[storyweaver-mcp] tool story_get ok
+[storyweaver-mcp] tool ftb_list_chapters ok
+[storyweaver-mcp] tool ftb_get_progress ok
+[storyweaver-mcp] tool ftb_list_quests failed: mod bridge HTTP 400: unknown chapter: 2077408720298913000 (use ftb_list_chapters to see valid ids)
+[storyweaver-mcp] tool story_set_worldview ok
+[storyweaver-mcp] tool say ok
+[storyweaver-mcp] tool story_add_summary ok
+== mcp-r10c.log ==
+[storyweaver-mcp] listening on http://127.0.0.1:25586/mcp (mod http://127.0.0.1:25585)
+[storyweaver-mcp] tool ftb_list_quests ok
+[storyweaver-mcp] tool get_state ok
+[storyweaver-mcp] tool get_events ok
+[storyweaver-mcp] tool story_get ok
+[storyweaver-mcp] tool ftb_list_chapters ok
+[storyweaver-mcp] tool ftb_get_progress ok
+[storyweaver-mcp] tool story_add_summary ok
+[storyweaver-mcp] tool say failed: mod bridge HTTP 200: narration disabled in config
+[storyweaver-mcp] tool title failed: mod bridge HTTP 200: narration disabled in config

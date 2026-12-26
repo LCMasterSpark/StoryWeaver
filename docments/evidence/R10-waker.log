@@ -1,0 +1,12 @@
+== waker-r10.log ==
+[storyweaver-waker] watching http://127.0.0.1:25585 -> DSH http://127.0.0.1:63013 preset=storyweaver types=player_join,player_leave,player_death,advancement,quest_completed every 3000ms
+[storyweaver-waker] woke session session-afc84dec-f350-492a-a670-a3b4b7d2db31 for player_join (lastSeq=2)
+[storyweaver-waker] woke session session-afc84dec-f350-492a-a670-a3b4b7d2db31 for advancement, advancement, advancement, advancement, advancement, advancement, advancement, advancement, advancement, advancement, advancement, advancement, advancement, advancement, quest_completed (lastSeq=17)
+[storyweaver-waker] woke session session-afc84dec-f350-492a-a670-a3b4b7d2db31 for quest_completed (lastSeq=18)
+[storyweaver-waker] woke session session-afc84dec-f350-492a-a670-a3b4b7d2db31 for advancement, advancement, advancement, quest_completed, quest_completed, quest_completed (lastSeq=25)
+== waker-r10b.log ==
+[storyweaver-waker] watching http://127.0.0.1:25585 -> DSH http://127.0.0.1:63013 preset=storyweaver types=player_join,player_leave,player_death,advancement,quest_completed every 3000ms
+[storyweaver-waker] woke session session-52d23f00-3198-4d20-b63f-46498e6ad0d0 for player_join (lastSeq=2)
+== waker-r10c.log ==
+[storyweaver-waker] watching http://127.0.0.1:25585 -> DSH http://127.0.0.1:63013 preset=storyweaver types=player_join,player_leave,player_death,advancement,quest_completed every 3000ms
+[storyweaver-waker] woke session session-a9db1812-704f-4b41-bbdf-0a6f2bf591e3 for player_join (lastSeq=2)

@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "worldview": "A wasteland called the New World: the day is short, and the long night falls early. Fire is the only language here — whoever keeps a bonfire burning will be treated as a guest by the night. The traveler Dev wakes alone with two hands and a small ember not yet gone out; before dark he must stock wood, stone and light, so that the next dawn still recognizes him.",
+  "tone": "Quiet, with a little fire-warmth in it; the night is long, but someone always lights a lamp in the dark.",
+  "chapters": [
+    {
+      "id": 1,
+      "title": "第一章·夜落之前",
+      "summary": "旅人 Dev 踏入新世界，身上只有刚燃起的余烬。夜已经压下来了，他得先把手边这点火护住，再去想天亮的事。",
+      "status": "finished",
+      "openedAtMs": 1798261282417,
+      "closedAtMs": 1798262516857
+    },
+    {
+      "id": 2,
+      "title": "第二章·天亮之后",
+      "summary": "三件守夜的事都做成了，蜡烛烧到了底，天光爬上墙头。Dev 活过了第一夜。白日照旧短暂，这一章要备的是比火更硬的东西：铁、铁器，和守夜后种下的第一垄种子。",
+      "status": "active",
+      "openedAtMs": 1798262516857
+    }
+  ],
+  "summaries": [
+    {
+      "timeMs": 1798261295930,
+      "text": "Dev 在暮色将尽时抵达新世界，先燃起余烬、添了木柴。守夜人给他留下三件事：备足木柴、垒起石墙、插下火把——任务书新增「Nightfall」一章。"
+    },
+    {
+      "timeMs": 1798261386144,
+      "text": "Dev 备齐了十六根木柴，又凿下三块石头，顺手把石切割机的门道全摸透了——石砖、石阶、石墙的配方一个接一个亮起来。守夜的第一件事成了，第二件还差一圈圆石。"
+    },
+    {
+      "timeMs": 1798262378717,
+      "text": "世界重启，Dev 再次踏入新世界。上一轮的十六根木柴、三块石头和石切割机的门道都还算数；任务书上「守夜的墙」还差拾取的圆石，「给暗处一点光」还等着八支火把。守夜继续。"
+    },
+    {
+      "timeMs": 1798262437624,
+      "text": "Dev 拾满了十六块圆石，砌起守夜的墙——垒墙的任务成了。石作的门道一下子全开：石墙、石阶、石板、熔炉、拉杆、石剑石镐石斧石锹石锄的配方一一亮起。守夜三件事只剩最后一件：八支火把照亮暗处。"
+    },
+    {
+      "timeMs": 1798262516845,
+      "text": "八支火把插下，暗处有了光——守夜三件事全部完成。木柴护住了火，圆石垒起了墙，火把撑住了夜。天亮了，Dev 撑过了第一夜。第一章到此收束，接下来要在白昼里添些能过第二个夜的本钱。"
+    },
+    {
+      "timeMs": 1798262534218,
+      "text": "守夜圆满，天光爬上墙头。守夜人翻开新页：任务书添了「天亮之后」一章——凿六块粗铁、炼三块铁锭、打一把铁镐、收三把小麦种子。第二章正式开头。"
+    },
+    {
+      "timeMs": 1798262637774,
+      "text": "六块粗铁到了 Dev 手上（是他从聊天里唤来的，不是掘出来的，守夜人姑且当是一份隔空的礼），「凿开铁矿」由此成了。熔炉的门道亮起：粗铁可熔可爆炼，也能压成粗铁块。下一件是把铁烧红，炼出三块铁锭。"
+    },
+    {
+      "timeMs": 1798263247543,
+      "text": "The world reopened and Dev stepped back into it. The watch-fire is still warm, the stone wall remembers him, and Chapter Two is still open: six raw iron are in hand, and the furnace waits for three iron ingots to be smelted."
+    },
+    {
+      "timeMs": 1798263771601,
+      "text": "Dev logged back in at the watch-fire (server reopened). Nothing smelted yet: six raw iron still sit uncooked in his pack. The furnace quest \"Heat the Iron\" waits at 0/3 ingots, with the iron pick and the first wheat seeds still behind it. Chapter Two stays open."
+    }
+  ],
+  "nextChapterId": 3,
+  "lastEventSeq": 2,
+  "updatedAt": 1798263771601
+}

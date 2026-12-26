@@ -105,6 +105,23 @@ public final class FtbQuests {
         return out;
     }
 
+    /**
+     * Chapter lookup by its 16-hex code. LLM tool arguments pass through JS numbers,
+     * so a 64-bit id above 2^53 gets rounded; the code string survives exactly.
+     */
+    public static JsonObject questsByCode(String code) {
+        if (code == null || code.isBlank()) {
+            throw new BadQuery("code must be a non-empty chapter code");
+        }
+        String wanted = code.trim();
+        for (Object chapter : chapters(file())) {
+            if (wanted.equalsIgnoreCase(String.valueOf(invoke(chapter, "getCodeString")))) {
+                return quests(id(chapter));
+            }
+        }
+        throw new BadQuery("unknown chapter code: " + wanted + " (use ftb_list_chapters to see valid codes)");
+    }
+
     public static JsonObject progress(MinecraftServer server, String playerName) {
         Object file = file();
         ServerPlayer player = null;

@@ -76,11 +76,12 @@ const TOOLS = [
   },
   {
     name: 'ftb_list_quests',
-    description: 'List FTB Quests quests (id, code, title, subtitle, description, chapterId, tasks) for one chapter id, or from every chapter when chapter is omitted. Read-only.',
+    description: 'List FTB Quests quests (id, code, title, subtitle, description, chapterId, tasks) for one chapter (use code, the 16-hex string from ftb_list_chapters - large numeric ids lose precision in tool arguments) or from every chapter when both are omitted. Read-only.',
     inputSchema: {
       type: 'object',
       properties: {
-        chapter: { type: 'integer', description: 'Chapter id from ftb_list_chapters; omit to list quests from all chapters.' },
+        code: { type: 'string', description: 'Chapter code (16-hex string from ftb_list_chapters); preferred over chapter.' },
+        chapter: { type: 'integer', description: 'Chapter id from ftb_list_chapters; omit or use code to avoid precision loss.' },
       },
       additionalProperties: false,
     },
@@ -249,7 +250,8 @@ async function callTool(ctx, name, args) {
   if (name === 'ftb_list_chapters') return await callMod(ctx, 'GET', '/ftb/chapters');
   if (name === 'ftb_list_quests') {
     const q = new URLSearchParams();
-    if (Number.isInteger(a.chapter)) q.set('chapter', String(a.chapter));
+    if (typeof a.code === 'string' && a.code.trim()) q.set('code', a.code.trim());
+    else if (Number.isInteger(a.chapter)) q.set('chapter', String(a.chapter));
     const qs = q.toString();
     return await callMod(ctx, 'GET', '/ftb/quests' + (qs ? '?' + qs : ''));
   }

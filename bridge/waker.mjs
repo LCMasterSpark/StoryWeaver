@@ -37,11 +37,30 @@ async function fetchEvents(modUrl, token, since) {
   return Array.isArray(data.events) ? data.events : [];
 }
 
-export function buildPrompt(events) {
+async function fetchState(modUrl, token) {
+  try {
+    const res = await fetch(modUrl + '/state', {
+      headers: token ? { Authorization: 'Bearer ' + token } : {},
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) return {};
+    return await res.json();
+  } catch {
+    return {};
+  }
+}
+
+export function buildPrompt(events, state = {}) {
+  const language = state.language || 'zh_cn';
+  const channels = Array.isArray(state.channels) ? state.channels : ['chat', 'title'];
+  const channelText = channels.length
+    ? '当前启用的播报频道：' + channels.join(', ') + '。只能使用已启用的频道，未启用的 say/title 会被拒绝。'
+    : '当前没有启用的播报频道（say/title 会被拒绝），只更新剧情书与任务书。';
   return [
     '【StoryWeaver 事件】',
     ...events.map((e) => '- [seq ' + e.seq + '] ' + e.type + ': ' + JSON.stringify(e.data)),
     '',
+    '语言设置：' + language + '。请用该语言写作、写任务与播报。' + channelText,
     '你是 StoryWeaver 剧情主持人。先用 mcp__storyweaver__get_state 和 get_events 看看当前世界和玩家（必要时 ftb_list_chapters / ftb_get_progress 看任务书），再用 story_get 读剧情书并按预设维护 story.json（story_set_worldview / story_open_chapter / story_add_summary），然后为上面的事件续写剧情或派发任务（ftb_write_chapter + ftb_reload）；需要时用 say / title 播报给玩家。只回一句简短总结，不要长文。',
   ].join('\n');
 }
@@ -61,7 +80,8 @@ export async function wakeOnce(opts) {
     if (!selection) throw new Error('DSH modelCatalog has no default model; pass opts.model');
     await api.selectModel(state.sessionId, selection);
   }
-  await api.promptSession(state.sessionId, buildPrompt(hit));
+  const stateInfo = await fetchState(modUrl, token);
+  await api.promptSession(state.sessionId, buildPrompt(hit, stateInfo));
   state.lastSeq = latest;
   return { woke: true, events: hit, sessionId: state.sessionId };
 }

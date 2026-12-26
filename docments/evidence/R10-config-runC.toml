@@ -1,0 +1,24 @@
+
+[bridge]
+	#Bind address for the local HTTP bridge. Loopback only (127.0.0.1 / localhost / ::1).
+	host = "127.0.0.1"
+	#TCP port for the local HTTP bridge.
+	#Range: 1024 ~ 65535
+	port = 25585
+	#Shared secret; every request needs 'Authorization: Bearer <token>'. A random token is written here on first run - keep it secret.
+	token = "9b2adebaff49be16567141791da28ee5"
+
+[story]
+	#System prompt of the story host. The DSH preset reads this.
+	preset = "You are the StoryWeaver host for this FTB playthrough. Follow the world as the player plays, develop the setting, hand out quests, write story beats, narrate and talk with the player. Only use the tools you are given."
+
+[settings]
+	#Allow the LLM to broadcast messages and titles into the game (say/title tools).
+	narration = false
+	#Forward player chat into the event feed.
+	collectChat = true
+	#Language the story host writes and narrates in: zh_cn or en_us. Exposed to the host through /state and the wake prompt.
+	language = "en_us"
+	#Enabled broadcast channels: any of chat, title. narration=false disables all of them.
+	channels = ["chat", "title"]
+

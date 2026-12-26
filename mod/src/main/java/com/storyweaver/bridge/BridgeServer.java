@@ -113,8 +113,13 @@ public final class BridgeServer {
                 send(ex, 200, onServer(FtbQuests::chapters));
             } else if ("GET".equals(method) && "/ftb/quests".equals(path)) {
                 Map<String, String> query = parseQuery(ex.getRequestURI().getRawQuery());
-                Long chapter = parseId(query.get("chapter"));
-                send(ex, 200, onServer(() -> FtbQuests.quests(chapter)));
+                String code = query.get("code");
+                if (code != null && !code.isBlank()) {
+                    send(ex, 200, onServer(() -> FtbQuests.questsByCode(code)));
+                } else {
+                    Long chapter = parseId(query.get("chapter"));
+                    send(ex, 200, onServer(() -> FtbQuests.quests(chapter)));
+                }
             } else if ("GET".equals(method) && "/ftb/progress".equals(path)) {
                 Map<String, String> query = parseQuery(ex.getRequestURI().getRawQuery());
                 String player = query.get("player");
@@ -222,6 +227,11 @@ public final class BridgeServer {
                 out.addProperty("error", "narration disabled in config");
                 return out;
             }
+            if (!StoryWeaverConfig.channelEnabled("chat")) {
+                out.addProperty("ok", false);
+                out.addProperty("error", "chat channel disabled in config");
+                return out;
+            }
             server.getPlayerList().broadcastSystemMessage(Component.literal(message), false);
             out.addProperty("ok", true);
             out.addProperty("delivered", server.getPlayerCount());
@@ -243,6 +253,11 @@ public final class BridgeServer {
             if (!StoryWeaverConfig.NARRATION.get()) {
                 out.addProperty("ok", false);
                 out.addProperty("error", "narration disabled in config");
+                return out;
+            }
+            if (!StoryWeaverConfig.channelEnabled("title")) {
+                out.addProperty("ok", false);
+                out.addProperty("error", "title channel disabled in config");
                 return out;
             }
             int delivered = 0;
@@ -274,6 +289,12 @@ public final class BridgeServer {
         out.addProperty("latestSeq", events.latestSeq());
         out.addProperty("bufferedEvents", events.size());
         out.addProperty("narration", StoryWeaverConfig.NARRATION.get());
+        out.addProperty("language", StoryWeaverConfig.language());
+        JsonArray channels = new JsonArray();
+        for (String c : StoryWeaverConfig.channels()) {
+            channels.add(c);
+        }
+        out.add("channels", channels);
         JsonArray players = new JsonArray();
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             JsonObject o = new JsonObject();
