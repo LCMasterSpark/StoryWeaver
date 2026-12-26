@@ -1,0 +1,246 @@
+// StoryWeaver in-process waker (ported from bridge/waker.mjs in R22).
+// Polls the mod's /events feed and prompts the StoryWeaver agent preset session through an
+// injected client ({createSession, selectModel, promptSession}) backed by DSH's
+// sessionController + agentDefaultModel services. No cookie, no HTTP API to DSH.
+// Keeps the R18/R19 hardening: epoch reset, 512 paging, quest dedupe, session rebuild +
+// one retry, atomic state, min wake interval coalescing.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+export const WAKE_TYPES = ['player_join', 'player_leave', 'player_death', 'advancement', 'quest_completed', 'player_message'];
+export const MIN_WAKE_INTERVAL_MS = 30000;
+export const MAX_QUEST_KEYS = 1000;
+const PAGE_LIMIT = 512;
+const MAX_PAGES = 40; // ponytail: 40 pages = ~20k events per tick; raise only if a tick ever starves the 512-event ring
+
+const stamp = () => new Date().toISOString();
+export function defaultLog(msg) { console.log(`[${stamp()}] [storyweaver-dsh] ${msg}`); }
+export function defaultLogError(msg) { console.error(`[${stamp()}] [storyweaver-dsh] ${msg}`); }
+
+export function defaultStateFile(env = process.env, home = os.homedir()) {
+  const dshHome = env.DSH_HOME || path.join(home, '.dsh');
+  return path.join(dshHome, 'storyweaver', 'waker-state.json');
+}
+
+export function loadState(file) {
+  try {
+    const s = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (!s || typeof s !== 'object' || Array.isArray(s)) throw new Error('state is not an object');
+    return {
+      lastSeq: Number.isFinite(s.lastSeq) ? s.lastSeq : 0,
+      sessionId: typeof s.sessionId === 'string' && s.sessionId ? s.sessionId : null,
+      world: typeof s.world === 'string' && s.world ? s.world : null,
+      wokenQuestKeys: Array.isArray(s.wokenQuestKeys) ? s.wokenQuestKeys.filter((k) => typeof k === 'string') : [],
+      lastWakeMs: Number.isFinite(s.lastWakeMs) ? s.lastWakeMs : 0,
+    };
+  } catch {
+    return { lastSeq: 0, sessionId: null, world: null, wokenQuestKeys: [], lastWakeMs: 0 };
+  }
+}
+
+export function saveState(file, state) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = file + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(state, null, 2));
+  fs.renameSync(tmp, file);
+}
+
+async function fetchEvents(modUrl, token, since, limit) {
+  const res = await fetch(modUrl + '/events?since=' + since + '&limit=' + limit, {
+    headers: token ? { Authorization: 'Bearer ' + token } : {},
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!res.ok) throw new Error('mod /events HTTP ' + res.status);
+  const data = await res.json();
+  return Array.isArray(data.events) ? data.events : [];
+}
+
+async function fetchAllEvents(modUrl, token, since) {
+  const all = [];
+  let cursor = since || 0;
+  for (let pages = 0; pages < MAX_PAGES; pages++) {
+    const page = await fetchEvents(modUrl, token, cursor, PAGE_LIMIT);
+    if (!page.length) break;
+    all.push(...page);
+    const last = page.reduce((m, e) => Math.max(m, Number(e.seq) || 0), cursor);
+    if (page.length < PAGE_LIMIT || last <= cursor) break;
+    cursor = last;
+  }
+  return all;
+}
+
+async function fetchState(modUrl, token) {
+  try {
+    const res = await fetch(modUrl + '/state', {
+      headers: token ? { Authorization: 'Bearer ' + token } : {},
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) return {};
+    return await res.json();
+  } catch {
+    return {};
+  }
+}
+
+export function buildPrompt(events, state = {}) {
+  const language = state.language || 'zh_cn';
+  const channels = Array.isArray(state.channels) ? state.channels : ['chat', 'title'];
+  const channelText = channels.length
+    ? '当前启用的播报频道：' + channels.join(', ') + '。只能使用已启用的频道，未启用的 say/title 会被拒绝。'
+    : '当前没有启用的播报频道（say/title 会被拒绝），只更新剧情书与任务书。';
+  return [
+    '【StoryWeaver 事件】',
+    ...events.map((e) => '- [seq ' + e.seq + '] ' + e.type + ': ' + JSON.stringify(e.data)),
+    '',
+    '语言设置：' + language + '。请用该语言写作、写任务与播报。' + channelText,
+    '你是 StoryWeaver 剧情主持人。先用 storyweaver_get_state 和 storyweaver_get_events 看看当前世界和玩家（必要时 storyweaver_ftb_list_chapters / storyweaver_ftb_get_progress 看任务书），再用 storyweaver_story_get 读剧情书并按预设维护 story.json（storyweaver_story_set_worldview / storyweaver_story_open_chapter / storyweaver_story_add_summary），然后为上面的事件续写剧情或派发任务（storyweaver_ftb_write_chapter + storyweaver_ftb_reload）；需要时用 storyweaver_say / storyweaver_title 播报给玩家。只回一句简短总结，不要长文。',
+    'player_message 是玩家直接对你说话（聊天前缀开头或 /storyweaver ask），优先回应。若 storyweaver_say / storyweaver_title 返回 narration rate limited，不要重试，等下一条事件再播报。',
+  ].join('\n');
+}
+
+export function questKey(event) {
+  const d = event?.data || {};
+  const players = Array.isArray(d.players) ? d.players : (d.player ? [d.player] : []);
+  return String(d.code || '') + '|' + [...new Set(players.map(String))].sort().join(',');
+}
+
+// Keep the state coherent with a (possibly restarted) game server:
+// - world change -> new world: reset seq, drop the old session, clear quest dedupe keys
+// - latestSeq < lastSeq -> EventStore seq restarted (game restart): reset seq + clear quest keys
+export function syncEpoch(state, stateInfo, { logChanges = true, log: emit = defaultLog } = {}) {
+  const notes = [];
+  if (!Array.isArray(state.wokenQuestKeys)) state.wokenQuestKeys = [];
+  const world = stateInfo && typeof stateInfo.world === 'string' && stateInfo.world ? stateInfo.world : null;
+  if (world && state.world && state.world !== world) {
+    notes.push(`world changed (${state.world} -> ${world}): resetting lastSeq, session and quest keys`);
+    state.world = world;
+    state.lastSeq = 0;
+    state.sessionId = null;
+    state.wokenQuestKeys = [];
+  } else if (world && !state.world) {
+    state.world = world;
+  }
+  const latestSeq = Number.isFinite(stateInfo?.latestSeq) ? stateInfo.latestSeq : null;
+  if (latestSeq !== null && latestSeq < (state.lastSeq || 0)) {
+    notes.push(`seq epoch reset (latestSeq ${latestSeq} < lastSeq ${state.lastSeq})`);
+    state.lastSeq = 0;
+    state.wokenQuestKeys = [];
+  }
+  if (logChanges) for (const n of notes) emit(n);
+  return notes;
+}
+
+/**
+ * One poll tick. opts.client: { createSession({cwd, agentPreset}) -> sessionId,
+ * selectModel(sessionId) -> void, promptSession(sessionId, text) -> void }.
+ */
+export async function wakeOnce(opts) {
+  const { state, modUrl, token, client } = opts;
+  const wakeTypes = opts.wakeTypes ?? WAKE_TYPES;
+  const quiet = opts.log === false;
+  const emit = typeof opts.log === 'function' ? opts.log : defaultLog;
+  const sayLog = (m) => { if (!quiet) emit(m); };
+  const stateInfo = await fetchState(modUrl, token);
+  const notes = syncEpoch(state, stateInfo, { logChanges: !quiet, log: emit });
+  const events = await fetchAllEvents(modUrl, token, state.lastSeq || 0);
+  const latest = events.reduce((m, e) => Math.max(m, e.seq || 0), state.lastSeq || 0);
+  const seen = new Set(state.wokenQuestKeys || []);
+  const hits = [];
+  for (const e of events) {
+    if (!wakeTypes.includes(e.type)) continue;
+    if (e.type === 'quest_completed') {
+      const k = questKey(e);
+      if (seen.has(k)) {
+        sayLog('ignored duplicate quest_completed: ' + k);
+        continue;
+      }
+      seen.add(k); // also collapse duplicates inside the same batch
+    }
+    hits.push(e);
+  }
+  if (!hits.length) { state.lastSeq = latest; return { woke: false, events: [], notes }; }
+  const now = opts.now ?? Date.now();
+  const minInterval = opts.minWakeIntervalMs ?? MIN_WAKE_INTERVAL_MS;
+  if (minInterval > 0 && state.lastWakeMs && now - state.lastWakeMs < minInterval) {
+    sayLog(`deferring ${hits.length} event(s): min wake interval ${minInterval}ms (last wake ${now - state.lastWakeMs}ms ago)`);
+    return { woke: false, deferred: true, events: hits, notes };
+  }
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      if (!state.sessionId) {
+        state.sessionId = await client.createSession({ cwd: opts.cwd, agentPreset: opts.preset || 'storyweaver' });
+        if (!state.sessionId) throw new Error('client.createSession returned no session id');
+        await client.selectModel(state.sessionId);
+      }
+      await client.promptSession(state.sessionId, buildPrompt(hits, stateInfo));
+      break;
+    } catch (e) {
+      state.sessionId = null;
+      if (attempt === 0) {
+        sayLog('prompt failed (' + (e?.message ?? e) + '); recreating session and retrying once');
+        continue;
+      }
+      throw e;
+    }
+  }
+  state.lastSeq = latest;
+  state.lastWakeMs = now;
+  for (const e of hits) {
+    if (e.type !== 'quest_completed') continue;
+    const k = questKey(e);
+    if (!state.wokenQuestKeys.includes(k)) state.wokenQuestKeys.push(k);
+  }
+  if (state.wokenQuestKeys.length > MAX_QUEST_KEYS) state.wokenQuestKeys = state.wokenQuestKeys.slice(-MAX_QUEST_KEYS);
+  return { woke: true, events: hits, sessionId: state.sessionId, notes };
+}
+
+/**
+ * In-process loop: each tick re-reads the plugin config (so edits apply live), polls when
+ * wakerEnabled, then schedules the next tick after pollMs. Returns a stop function.
+ * opts.getConfig() -> { modUrl, token, wakerEnabled, wakeTypes, pollMs, minWakeIntervalMs }
+ */
+export function startWakerLoop(opts) {
+  const { stateFile, client, getConfig, cwd, preset } = opts;
+  const emit = opts.log || defaultLog;
+  const emitErr = opts.logError || defaultLogError;
+  const state = loadState(stateFile);
+  let stopped = false;
+  let timer = null;
+  let busy = false;
+  const tick = async () => {
+    if (stopped) return;
+    let delay = 5000;
+    try {
+      const cfg = getConfig();
+      delay = Math.max(500, Number(cfg.pollMs) || 5000);
+      if (cfg.wakerEnabled) {
+        const r = await wakeOnce({
+          state,
+          modUrl: cfg.modUrl,
+          token: cfg.token,
+          client,
+          wakeTypes: cfg.wakeTypes,
+          minWakeIntervalMs: cfg.minWakeIntervalMs,
+          cwd,
+          preset,
+          log: emit,
+        });
+        saveState(stateFile, state);
+        if (r.woke) emit(`woke session ${r.sessionId} for ${r.events.map((e) => e.type).join(', ')} (lastSeq=${state.lastSeq})`);
+      }
+    } catch (e) {
+      emitErr('tick failed: ' + (e?.message ?? e));
+      try { saveState(stateFile, state); } catch (se) { emitErr('state save failed: ' + (se?.message ?? se)); }
+    }
+    busy = false;
+    if (!stopped) timer = setTimeout(tick, delay);
+  };
+  busy = true;
+  tick();
+  return () => {
+    stopped = true;
+    if (timer) clearTimeout(timer);
+    timer = null;
+  };
+}

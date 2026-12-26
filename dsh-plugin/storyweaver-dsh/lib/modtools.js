@@ -1,0 +1,250 @@
+// StoryWeaver mod HTTP tools (ported from bridge/mcp-server.mjs in R22).
+// Every tool calls the mod's loopback bridge (default http://127.0.0.1:25585) with
+// the bearer token and returns the raw response text (preserves 64-bit FTB ids).
+export function normalizeModUrl(raw) {
+  const value = String(raw || '').trim().replace(/\/+$/, '');
+  if (!/^https?:\/\/[^\s]+$/.test(value)) throw new Error(`modUrl must be an http(s) URL: ${raw}`);
+  return value;
+}
+
+export async function modCall(mctx, method, urlPath, body) {
+  const base = normalizeModUrl(mctx.modUrl);
+  const headers = {};
+  if (mctx.token) headers.Authorization = 'Bearer ' + mctx.token;
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const res = await fetch(base + urlPath, {
+    method,
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(15_000),
+  });
+  const text = await res.text();
+  let data;
+  try { data = JSON.parse(text); }
+  catch { throw new Error('mod bridge HTTP ' + res.status + ': ' + text.slice(0, 160)); }
+  if (!res.ok || data.ok === false) throw new Error('mod bridge HTTP ' + res.status + ': ' + (data.error || text.slice(0, 160)));
+  return text;
+}
+
+const EMPTY = { type: 'object', properties: {}, additionalProperties: false };
+
+export const MOD_TOOLS = [
+  {
+    name: 'get_state',
+    description: 'Current world and player state from the StoryWeaver mod: world, difficulty, dayTime, gameTime, players, latest event seq.',
+    parameters: EMPTY,
+    call: async (mctx) => await modCall(mctx, 'GET', '/state'),
+  },
+  {
+    name: 'get_events',
+    description: 'Game events recorded by the mod (server_started, player_join, player_leave, player_death, advancement, chat, player_message, quest_completed). Newest last.',
+    parameters: {
+      type: 'object',
+      properties: {
+        since: { type: 'integer', minimum: 0, description: 'Only events with seq greater than this (default 0 = all buffered events).' },
+        limit: { type: 'integer', minimum: 1, maximum: 512, description: 'Max events to return (default 100).' },
+      },
+      additionalProperties: false,
+    },
+    call: async (mctx, a) => {
+      const q = new URLSearchParams();
+      if (Number.isInteger(a.since)) q.set('since', String(a.since));
+      if (Number.isInteger(a.limit)) q.set('limit', String(a.limit));
+      const qs = q.toString();
+      return await modCall(mctx, 'GET', '/events' + (qs ? '?' + qs : ''));
+    },
+  },
+  {
+    name: 'say',
+    description: 'Broadcast a chat message to all players in the game, as the StoryWeaver host.',
+    parameters: {
+      type: 'object',
+      properties: { message: { type: 'string', minLength: 1, maxLength: 1000 } },
+      required: ['message'],
+      additionalProperties: false,
+    },
+    call: async (mctx, a) => {
+      if (typeof a.message !== 'string' || !a.message) throw new Error('message must be a non-empty string');
+      return await modCall(mctx, 'POST', '/tool/say', { message: a.message });
+    },
+  },
+  {
+    name: 'title',
+    description: 'Show a big title and/or subtitle on every player screen.',
+    parameters: {
+      type: 'object',
+      properties: {
+        title: { type: 'string' },
+        subtitle: { type: 'string' },
+        fadeIn: { type: 'integer', minimum: 0, maximum: 200 },
+        stay: { type: 'integer', minimum: 0, maximum: 2000 },
+        fadeOut: { type: 'integer', minimum: 0, maximum: 200 },
+      },
+      additionalProperties: false,
+    },
+    call: async (mctx, a) => {
+      const body = {};
+      for (const k of ['title', 'subtitle']) if (typeof a[k] === 'string') body[k] = a[k];
+      for (const k of ['fadeIn', 'stay', 'fadeOut']) if (Number.isInteger(a[k])) body[k] = a[k];
+      if (!body.title && !body.subtitle) throw new Error('title or subtitle is required');
+      return await modCall(mctx, 'POST', '/tool/title', body);
+    },
+  },
+  {
+    name: 'ftb_list_chapters',
+    description: 'List the chapters of the FTB Quests book loaded in the world (id, code, filename, title, subtitle, group, questCount). Read-only.',
+    parameters: EMPTY,
+    call: async (mctx) => await modCall(mctx, 'GET', '/ftb/chapters'),
+  },
+  {
+    name: 'ftb_list_quests',
+    description: 'List FTB Quests quests (id, code, title, subtitle, description, chapterId, tasks) for one chapter (use code, the 16-hex string from storyweaver_ftb_list_chapters - large numeric ids lose precision in tool arguments) or from every chapter when both are omitted. Read-only.',
+    parameters: {
+      type: 'object',
+      properties: {
+        code: { type: 'string', description: 'Chapter code (16-hex string from storyweaver_ftb_list_chapters); preferred over chapter.' },
+        chapter: { type: 'integer', description: 'Chapter id from storyweaver_ftb_list_chapters; omit or use code to avoid precision loss.' },
+      },
+      additionalProperties: false,
+    },
+    call: async (mctx, a) => {
+      const q = new URLSearchParams();
+      if (typeof a.code === 'string' && a.code.trim()) q.set('code', a.code.trim());
+      else if (Number.isInteger(a.chapter)) q.set('chapter', String(a.chapter));
+      const qs = q.toString();
+      return await modCall(mctx, 'GET', '/ftb/quests' + (qs ? '?' + qs : ''));
+    },
+  },
+  {
+    name: 'ftb_get_progress',
+    description: 'Read FTB Quests progress: per-quest started/completed/completionCount/relativeProgress and per-task progress for a player (or the first online player when player is omitted). Read-only.',
+    parameters: {
+      type: 'object',
+      properties: { player: { type: 'string', description: 'Player name; omit to use the first online player.' } },
+      additionalProperties: false,
+    },
+    call: async (mctx, a) => {
+      const q = new URLSearchParams();
+      if (typeof a.player === 'string' && a.player) q.set('player', a.player);
+      const qs = q.toString();
+      return await modCall(mctx, 'GET', '/ftb/progress' + (qs ? '?' + qs : ''));
+    },
+  },
+  {
+    name: 'ftb_write_chapter',
+    description: 'Write a NEW FTB Quests chapter file to disk under the FTB Quests quests folder (chapters/<filename>.snbt). This never edits the running quest book by itself: call storyweaver_ftb_reload afterwards so FTB Quests loads it. Refuses to overwrite an existing chapter unless overwrite=true. Task types: item {type:"item", item:"minecraft:oak_log", count:4} or checkmark {type:"checkmark"}.',
+    parameters: {
+      type: 'object',
+      properties: {
+        filename: { type: 'string', pattern: '^[A-Za-z0-9_-]{1,64}$', description: 'File name without .snbt; letters, digits, _ and - only.' },
+        title: { type: 'string', maxLength: 200 },
+        subtitle: { type: 'string', maxLength: 200 },
+        overwrite: { type: 'boolean', description: 'Replace an existing chapter file with the same filename (default false).' },
+        quests: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 100,
+          items: {
+            type: 'object',
+            properties: {
+              title: { type: 'string', maxLength: 200 },
+              subtitle: { type: 'string', maxLength: 200 },
+              description: { oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' }, maxItems: 50 }] },
+              tasks: {
+                type: 'array',
+                maxItems: 20,
+                items: {
+                  type: 'object',
+                  properties: {
+                    type: { type: 'string', enum: ['item', 'checkmark'] },
+                    title: { type: 'string', maxLength: 200 },
+                    item: { type: 'string', description: 'Item id for type=item, e.g. minecraft:oak_log' },
+                    count: { type: 'integer', minimum: 1, maximum: 9999 },
+                  },
+                  required: ['type'],
+                  additionalProperties: false,
+                },
+              },
+            },
+            required: ['title'],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ['filename', 'title', 'quests'],
+      additionalProperties: false,
+    },
+    call: async (mctx, a) => await modCall(mctx, 'POST', '/ftb/chapters', a),
+  },
+  {
+    name: 'ftb_reload',
+    description: 'Reload the FTB Quests book from disk by running the ftbquests reload command on the server, then report the resulting chapter and quest counts. Use after storyweaver_ftb_write_chapter.',
+    parameters: EMPTY,
+    call: async (mctx, a) => await modCall(mctx, 'POST', '/ftb/reload', a),
+  },
+  {
+    name: 'story_get',
+    description: 'Read the StoryWeaver story book (story.json) of the current world: worldview, tone, chapters (id, title, summary, status, times), summaries (timeMs, text), lastEventSeq, updatedAt. Read-only.',
+    parameters: EMPTY,
+    call: async (mctx) => await modCall(mctx, 'GET', '/story'),
+  },
+  {
+    name: 'story_set_worldview',
+    description: 'Set the story book worldview (and optional tone). Writes story.json on the server immediately and returns the updated book.',
+    parameters: {
+      type: 'object',
+      properties: {
+        worldview: { type: 'string', minLength: 1, maxLength: 4000 },
+        tone: { type: 'string', maxLength: 400 },
+      },
+      required: ['worldview'],
+      additionalProperties: false,
+    },
+    call: async (mctx, a) => {
+      if (typeof a.worldview !== 'string' || !a.worldview) throw new Error('worldview must be a non-empty string');
+      const body = { worldview: a.worldview };
+      if (typeof a.tone === 'string') body.tone = a.tone;
+      return await modCall(mctx, 'POST', '/story/worldview', body);
+    },
+  },
+  {
+    name: 'story_open_chapter',
+    description: 'Open a new story chapter in story.json (the previous active chapter is marked finished). Writes story.json immediately and returns the updated book.',
+    parameters: {
+      type: 'object',
+      properties: {
+        title: { type: 'string', minLength: 1, maxLength: 200 },
+        summary: { type: 'string', maxLength: 2000 },
+      },
+      required: ['title'],
+      additionalProperties: false,
+    },
+    call: async (mctx, a) => {
+      if (typeof a.title !== 'string' || !a.title) throw new Error('title must be a non-empty string');
+      const body = { title: a.title };
+      if (typeof a.summary === 'string') body.summary = a.summary;
+      return await modCall(mctx, 'POST', '/story/chapter', body);
+    },
+  },
+  {
+    name: 'story_add_summary',
+    description: 'Append a short summary of what just happened to the story book (keeps the latest 100 summaries). Writes story.json immediately and returns the updated book.',
+    parameters: {
+      type: 'object',
+      properties: { text: { type: 'string', minLength: 1, maxLength: 2000 } },
+      required: ['text'],
+      additionalProperties: false,
+    },
+    call: async (mctx, a) => {
+      if (typeof a.text !== 'string' || !a.text) throw new Error('text must be a non-empty string');
+      return await modCall(mctx, 'POST', '/story/summary', { text: a.text });
+    },
+  },
+];
+
+export async function callModTool(mctx, name, args) {
+  const a = args && typeof args === 'object' ? args : {};
+  const spec = MOD_TOOLS.find((t) => t.name === name);
+  if (!spec) throw new Error('unknown tool: ' + name);
+  return await spec.call(mctx, a);
+}

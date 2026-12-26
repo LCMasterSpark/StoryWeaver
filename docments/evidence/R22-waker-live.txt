@@ -1,0 +1,47 @@
+R22 live evidence — in-process waker in @local/storyweaver-dsh
+
+== waker state file (C:/Users/lenovo/.dsh/storyweaver/waker-state.json) after two live wakes ==
+{
+  "lastSeq": 4,
+  "sessionId": "session-b9f6a57b-0fc4-4d39-b442-0e1a984151b1",
+  "world": "New World",
+  "wokenQuestKeys": [],
+  "lastWakeMs": 1798307346609
+}
+
+== /events?since=0&limit=50 ==
+{"events":[{"seq":1,"timeMs":1798303671756,"type":"server_started","data":{"world":"New World","bridgePort":25585}},{"seq":2,"timeMs":1798303673610,"type":"player_join","data":{"uuid":"380df991-f603-344c-a090-369bad2a924a","player":"Dev"}},{"seq":3,"timeMs":1798307343991,"type":"player_message","data":{"message":"R22 wake test","player":"Dev"}},{"seq":4,"timeMs":1798307343991,"type":"chat","data":{"message":"!R22 wake test","player":"Dev"}}],"latestSeq":4}
+
+== decoded waker session session-b9f6a57b-0fc4-4d39-b442-0e1a984151b1 (session.v4.jsonl.zstd) ==
+[user] 【StoryWeaver 事件】 - [seq 2] player_join: {"uuid":"380df991-f603-344c-a090-369bad2a924a","player":"Dev"}  语言设置：zh_cn。请用该语言写作、写任务与播报。当前启用的播报频道：chat, title。只能使用已启用的频道，未启用的 say/title 会被拒绝。 你是 StoryWeaver 剧情主持人。先用 storyweaver_get_state 和 storyweaver_get_events 看看当前世界和玩家（必要时 storyweaver_ftb_list_chapters / storyweaver_ftb_get_progress 看任务书），再用 storyweaver_story_get 读剧情书并按预设维护 story.json（storyweaver_story
+[user] <system-reminder> The following information describes your current session:  Current working directory: "D:\\JAVA项目\\拼好整合包".  Current DSH file policy: workspace-write. Any available operation enforced by the DSH file sandbox may modify files under the session workspace: "D:\\JAVA项目\\拼好整合包". Some platform temporary areas may also be writable.  Approval prompts are enabled in this session: operation
+[tool/call] name=storyweaver_get_state args="{}"
+[tool/result] isError=false text={"world":"New World","difficulty":"normal","dayTime":1416,"gameTime":558719,"ticks":68010,"playerCount":1,"latestSeq":2,"bufferedEvents":2,"narration":true,"language":"zh_cn","channels":["chat","title"],"narrationCooldownSeconds":0,"narrationMaxPerMinute":0,"chatTriggerPrefix":"!","players":[{"name"
+[tool/call] name=storyweaver_get_events args="{\"limit\":100}"
+[tool/result] isError=false text={"events":[{"seq":1,"timeMs":1798303671756,"type":"server_started","data":{"world":"New World","bridgePort":25585}},{"seq":2,"timeMs":1798303673610,"type":"player_join","data":{"uuid":"380df991-f603-344c-a090-369bad2a924a","player":"Dev"}}],"latestSeq":2}
+[tool/call] name=storyweaver_story_get args="{}"
+[tool/result] isError=false text={"version":1,"worldview":"被称作“新世界”的荒原：白昼很短，长夜来得早。篝火是这里唯一肯听人说话的火——谁把它续着，夜就待谁为客。但地底深处另有一条火河（岩浆），它不认客人，只认灰；行者下到深处，便是在别人的地盘上借路。第一位旅人 Dev 带着一星未熄的余烬抵达，用木柴、圆石和火把熬过了第一夜，如今守着炉火，三块铁锭已炼成。第二位行者 ClaudeBot 随后踏进火光：他下过矿道，从将尽的火把下退回地面，备齐木柴、垒石墙、点灯火，用三块铁锭打出铁镐，把三把小麦种子收进手，走完了第二章的账本。随后他再度下到深处，被那条火河吞没，又在高处重新睁眼。火边有了两位客人，长夜便
+[tool/call] name=storyweaver_ftb_list_chapters args="{}"
+[tool/result] isError=false text={"ok":true,"chapters":[{"id":2077408720298912914,"code":"1CD470397AB72C92","filename":"after_dawn","title":"天亮之后","subtitle":"白昼里要备的铁与种子","group":{"id":0,"code":"0000000000000000","title":"Modpack"},"questCount":4},{"id":1264986320099592608,"code":"118E225B1F43C9A0","filename":"second_night","title"
+[tool/call] name=storyweaver_ftb_get_progress args="{\"player\":\"Dev\"}"
+[tool/result] isError=false text={"ok":true,"player":"Dev","teamId":"380df991-f603-344c-a090-369bad2a924a","teamName":"Dev#380df991","quests":[{"id":6521509467185826377,"code":"5A810E4ED6F54A49","title":"凿开铁矿","chapterId":2077408720298912914,"started":true,"completed":true,"completionCount":1,"relativeProgress":100,"completedAtMs":
+[tool/call] name=storyweaver_story_add_summary args="{\"text\":\"世界又一次重开，序数重新从 2 起算。Dev 推门回来，仍在炉火旁（约 111,32,-10），血与饱食皆满。旧账未动：亲手打铁镐、凑三把小麦种子、收三把麦子、做一扇木门，以及「熬过第二夜」，都还在等他。守夜人添了把柴，把灯拨亮。\"}"
+[tool/result] isError=false text={"version":1,"worldview":"被称作“新世界”的荒原：白昼很短，长夜来得早。篝火是这里唯一肯听人说话的火——谁把它续着，夜就待谁为客。但地底深处另有一条火河（岩浆），它不认客人，只认灰；行者下到深处，便是在别人的地盘上借路。第一位旅人 Dev 带着一星未熄的余烬抵达，用木柴、圆石和火把熬过了第一夜，如今守着炉火，三块铁锭已炼成。第二位行者 ClaudeBot 随后踏进火光：他下过矿道，从将尽的火把下退回地面，备齐木柴、垒石墙、点灯火，用三块铁锭打出铁镐，把三把小麦种子收进手，走完了第二章的账本。随后他再度下到深处，被那条火河吞没，又在高处重新睁眼。火边有了两位客人，长夜便
+[tool/call] name=storyweaver_say args="{\"message\":\"炉火认得推门的声音。Dev，欢迎回来——天光还在，可长夜不等人。三块铁锭就在手边，先把它们打成一把铁镐；火边这盏灯，今天我替你添柴，下一段路得你亲手走。\"}"
+[tool/result] isError=false text={"ok":true,"delivered":1}
+[tool/call] name=storyweaver_title args="{\"fadeIn\":10,\"fadeOut\":20,\"stay\":60,\"subtitle\":\"火还亮着，接着走\",\"title\":\"第二夜 · 炉火未熄\"}"
+[tool/result] isError=false text={"ok":true,"delivered":1}
+[assistant] 炉火重燃，Dev 再次归来；守夜人已记下这次重开，并提醒他三块铁锭正等着被打成铁镐，第二夜的麦子与木门也仍要亲手完成。
+[turn/end] reason={"kind":"completed"}
+[user] 【StoryWeaver 事件】 - [seq 3] player_message: {"message":"R22 wake test","player":"Dev"}  语言设置：zh_cn。请用该语言写作、写任务与播报。当前启用的播报频道：chat, title。只能使用已启用的频道，未启用的 say/title 会被拒绝。 你是 StoryWeaver 剧情主持人。先用 storyweaver_get_state 和 storyweaver_get_events 看看当前世界和玩家（必要时 storyweaver_ftb_list_chapters / storyweaver_ftb_get_progress 看任务书），再用 storyweaver_story_get 读剧情书并按预设维护 story.json（storyweaver_story_set_worldview / 
+[tool/call] name=storyweaver_get_state args="{}"
+[tool/result] isError=false text={"world":"New World","difficulty":"normal","dayTime":1416,"gameTime":564292,"ticks":73583,"playerCount":1,"latestSeq":4,"bufferedEvents":4,"narration":true,"language":"zh_cn","channels":["chat","title"],"narrationCooldownSeconds":0,"narrationMaxPerMinute":0,"chatTriggerPrefix":"!","players":[{"name"
+[tool/call] name=storyweaver_get_events args="{\"since\":2}"
+[tool/result] isError=false text={"events":[{"seq":3,"timeMs":1798307343991,"type":"player_message","data":{"message":"R22 wake test","player":"Dev"}},{"seq":4,"timeMs":1798307343991,"type":"chat","data":{"message":"!R22 wake test","player":"Dev"}}],"latestSeq":4}
+[tool/call] name=storyweaver_story_get args="{}"
+[tool/result] isError=false text={"version":1,"worldview":"被称作“新世界”的荒原：白昼很短，长夜来得早。篝火是这里唯一肯听人说话的火——谁把它续着，夜就待谁为客。但地底深处另有一条火河（岩浆），它不认客人，只认灰；行者下到深处，便是在别人的地盘上借路。第一位旅人 Dev 带着一星未熄的余烬抵达，用木柴、圆石和火把熬过了第一夜，如今守着炉火，三块铁锭已炼成。第二位行者 ClaudeBot 随后踏进火光：他下过矿道，从将尽的火把下退回地面，备齐木柴、垒石墙、点灯火，用三块铁锭打出铁镐，把三把小麦种子收进手，走完了第二章的账本。随后他再度下到深处，被那条火河吞没，又在高处重新睁眼。火边有了两位客人，长夜便
+[tool/call] name=storyweaver_say args="{\"message\":\"听见了，Dev。炉边这盏灯没睡，你一唤就应——R22 的回声我收下了。火还亮着，三块铁锭也还在等你亲手打成铁镐；接着走，我替你看着夜。\"}"
+[tool/result] isError=false text={"ok":true,"delivered":1}
+[assistant] 已回应 Dev 的 R22 唤醒测试：炉火未熄，守夜人在听，铁镐和「第二夜」的旧账也替他记着。
+[turn/end] reason={"kind":"completed"}
+

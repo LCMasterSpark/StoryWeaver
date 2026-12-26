@@ -4,6 +4,38 @@
 
 ---
 
+## R22 — 工具层与 waker 迁入插件（进程内，无 25586 / 无 cookie）（2026-12-27）
+
+**目标**：把 13 个 mod 工具 + 3 个快照工具搬入 `@local/storyweaver-dsh` 原生工具（`storyweaver_*`），waker 进程内化：每 tick 轮询 mod `/events`（带 R18/R19 的纪元重置、512 分页、quest 去重、失败重建重试、最小唤醒间隔合并、`player_message`），唤醒走 DSH 运行时 `sessionController`（建会话/选默认模型/prompt），不再需要 `bridge/mcp-server.mjs` 的 :25586 与 cookie；状态存插件数据目录。
+
+**不做**：不删 `bridge/` 独立进程与 MCP row（R23 退休）；不改 mod HTTP 契约；不引新 npm 依赖；不动 mod/客户端；不做 FTB Teams 双人（R24）。
+
+**验收标准**：迁移后的原生工具在会话手动全调成功；实机真实事件进程内唤醒一次；bundle 自测（mock mod + mock DSH）覆盖 waker 韧性/去重/分页/重试与 16 工具；证据 `evidence/R22-*` + DEVLOG + commit `R22:`。
+
+**改动**：
+- 新增 `dsh-plugin/storyweaver-dsh/lib/modtools.js`（13 工具 spec + `modCall` raw-text Bearer 调用 + 参数校验）；
+- 新增 `lib/snapshots.js`（`snapshot_create`/`snapshot_list`/`snapshot_restore` 移植，经 `modCall` 调 `/story/reload`、`/ftb/reload`）；
+- 新增 `lib/waker.js`（`wakeOnce`/`startWakerLoop`/`buildPrompt`/`syncEpoch`/`questKey`/`loadState`/`saveState`；状态默认 `$DSH_HOME/storyweaver/waker-state.json`；工具名提示改 `storyweaver_*`）；
+- `lib/index.js`：`modCtx()`（modUrl/token/runDir/snapshotRoot）→ `makeTool` 生成 16 个 `storyweaver_*` 原生工具（`output.render` 文本）经 `sctx.tools.register` 注册；waker 经 `sctx.inject(['sessionController','agentDefaultModel'])` 调 `sessionController.create({cwd,agentPreset:'storyweaver'})` / `agentDefaultModel.currentSelection()` / `sessionController.selectModel({sessionId,provider,model,reasoningEffort})` / `sessionController.prompt({sessionId,mode:'queue',content:[{type:'text',text}],requestId}, AbortSignal.timeout(120000))`；日志 `host plugin ready (… 16 storyweaver_* tools, in-process waker)`；
+- `cordis.patch.yml`：persona/description 与工作循环的 `mcp__storyweaver__*` 全改 `storyweaver_*`，MCP client row 标 legacy（R23 退休）；
+- `package.json`：description + `"scripts": {"test": "node test/test.mjs"}`；
+- 新增 `test/test.mjs`（471 行，plain node，mock mod HTTP + mock DSH client）：47 checks。
+
+**验收证据**：
+- `docments/evidence/R22-test.txt`：`node dsh-plugin/storyweaver-dsh/test/test.mjs` → 47 checks passed。
+- 停旧桥：杀 `bridge/mcp-server.mjs`（25586）与 `bridge/waker.mjs` 进程；`plugin_manager set_bundle @local/storyweaver-dsh false→true` 重载（warning 仅 better-sidebar）。
+- 实机进程内唤醒 1（自动）：重载后 waker 首次轮询新状态（lastSeq 0 → seq2 player_join）自行 `sessionController.create` 建 `session-b9f6a57b-0fc4-4d39-b442-0e1a984151b1`、选默认模型并 prompt；会话工具全部 isError=false：`storyweaver_get_state`、`get_events`、`story_get`、`ftb_list_chapters`、`ftb_get_progress`、`story_add_summary`、`say`（delivered 1）、`title`（delivered 1）→ 中文总结 turn completed；waker-state.json 记录 lastSeq 2 / lastWakeMs 1798307062110。
+- 实机真实事件唤醒 2（现场）：CUA 关闭 mod 配置页（Escape），`posttype.py 1510824 '!R22 wake test'` → `/events` seq3 `player_message` + seq4 `chat`；waker 进程内唤醒同一会话 `storyweaver_get_state`/`get_events`/`story_get`/`say`（回应 Dev）全部 isError=false；state `{lastSeq:4, sessionId:session-b9f6a57b…, world:New World, lastWakeMs:1798307346609}`；见 `docments/evidence/R22-waker-live.txt`。
+- 手动全工具：`dsh_prompt.mjs r22_all_tools standard 240000` → `session-0da8d3a3…` 按序调 16 个 `storyweaver_*`（get_state/get_events/story_get/ftb_list_chapters/ftb_get_progress/say/title/snapshot_create r22-check/story_add_summary/story_open_chapter/story_set_worldview/ftb_write_chapter r22_check/ftb_reload/snapshot_list/snapshot_restore r22-check/get_state）**16 个 isError=false**，`snapshot_restore` 返回 restored [story,ftb,config] 并 reloaded；世界故事/任务回滚原状；测试快照 `r22-check` 留在 `.snapshots/New World/`；见 `docments/evidence/R22-tools.txt`。
+
+**偏差与遗留**：
+- `bridge/` 目录与 `mcp-server.mjs`/`waker.mjs`/`snapshots.mjs`/`dsh-api.mjs`/`test.mjs` 仍在仓库，`storyweaver-mcp` legacy row 仍在 cordis.patch.yml；R23 退休并迁测试/文档/清理脚本。
+- DSH Web 设置页截图与 CUA 对 DeepSeek Harness 授权仍待补（R21 遗留）。
+- `persona` 字段仍未接入预设文本（预设文本来自 cordis.patch.yml，R23 定案）。
+- `storyweaver_*` 工具名替换后，standard 会话与 storyweaver 会话均已验证；`player_message` 现场唤醒已验。
+
+---
+
 ## R21 — 插件产品化架构试定 + 插件配置页（2026-12-27）
 
 **目标**：把 `storyweaver-dsh` 从「只有 cordis.patch.yml 的 bundle（MCP client + 预设）」变成真正的 DSH host/client 插件模块（`@local/storyweaver-dsh`，row id `storyweaver`）：试定 A（原生 `ctx.tools.register` 工具 + 进程内 waker）/ B（bundle 内 stdio MCP 子进程）方案；host 注册配置 schema（mod 地址、token 来源、waker 开/唤醒类型/轮询/最小唤醒间隔、人格文本、测试连接）与一个走通 mod `/state` 的最小原生工具；`./client` 注入 DSH Web 设置界面提供 StoryWeaver 插件配置页（可视、可改、可持久化）。
@@ -771,3 +803,7 @@
 - 2026-12-27 R21：插件产品化选 A——宿主进程内原生工具 + settings/webServer（waker 进程内化留 R22）；B（bundle 内 stdio MCP 子进程）不采用。依据：A 无需 25586 端口与子进程、可直接用 `ctx.tools.register`。
 - 2026-12-27 R21：插件配置存储走 DSH settings 命名空间 `storyweaver`（= row id），页面经 `./client` 注册 `settings.section`、`plugins.row.config`、`plugins.bundle.config` 三槽；`/api/storyweaver/{describe,mutate,test}` 由 host 插件 `webServer.register` 提供（POST + connection.admit + 同源守卫）；token 只写不读（响应经 `publicValue()` 恒回 ""）。
 - 2026-12-27 R21：DSH Web 设置页截图因 CUA `APP_ACCESS_TIMED_OUT`（DeepSeek Harness 应用授权超时）暂缺，不重试、待用户授权补拍；以 HTTP 探测 + 客户端 bundle stub 注册验证替代。
+- 2026-12-27 R22：原生工具统一前缀 `storyweaver_`（16 个 = 13 mod 工具 + 3 快照工具），参数校验与 MCP 版一致、结果 raw text；`output.render` 文本渲染。
+- 2026-12-27 R22：进程内 waker 用 DSH `sessionController`（`create({cwd,agentPreset:'storyweaver'})` / `agentDefaultModel.currentSelection()` / `selectModel` / `prompt({mode:'queue', requestId}, AbortSignal.timeout(120000))`），状态存 `$DSH_HOME/storyweaver/waker-state.json`（与旧 bridge state 文件区分），每 tick 读 settings 实时值（wakerEnabled/wakeTypes/pollMs/minWakeIntervalMs/modUrl/token）；不再需要 :25586 与 cookie。
+- 2026-12-27 R22：`cordis.patch.yml` 预设中 `mcp__storyweaver__*` 全部换为 `storyweaver_*`；`storyweaver-mcp` row 标 legacy，留 R23 退休；`test/test.mjs` 用 plain node（无依赖）+ mock mod HTTP + mock DSH client，`npm test` = `node test/test.mjs`。
+- 2026-12-27 R22：CUA 对 java.exe 窗口按压 Escape 关闭 F9 配置页成功（Minecraft 窗口 1510824）；`!` 聊天由 `tools/tw/posttype.py` 注入，触发 `player_message` 现场唤醒。

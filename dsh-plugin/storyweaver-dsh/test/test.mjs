@@ -1,0 +1,310 @@
+// StoryWeaver bundle self-test (plain node, no dependencies):
+// mock mod HTTP bridge + mocked DSH session client, covering lib/modtools.js,
+// lib/snapshots.js and lib/waker.js (R22).
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { MOD_TOOLS, callModTool, modCall, normalizeModUrl } from '../lib/modtools.js';
+import { SNAPSHOT_TOOLS } from '../lib/snapshots.js';
+import {
+  WAKE_TYPES, loadState, saveState, syncEpoch, questKey, buildPrompt, wakeOnce, startWakerLoop, defaultStateFile, MAX_QUEST_KEYS,
+} from '../lib/waker.js';
+
+let passed = 0;
+function check(name, cond, detail) {
+  if (cond) { passed++; console.log('PASS ' + name); }
+  else { console.log('FAIL ' + name + (detail !== undefined ? ' :: ' + JSON.stringify(detail) : '')); process.exitCode = 1; }
+}
+
+// ---------------------------------------------------------------- mock mod bridge
+const mod = {
+  token: 'tok-r22',
+  state: { ok: true, world: 'TestWorld', difficulty: 'normal', dayTime: 1000, latestSeq: 0, narration: true, language: 'zh_cn', channels: ['chat', 'title'], players: [] },
+  events: [],
+  story: { ok: true, world: 'TestWorld', worldview: 'w', chapters: [], summaries: [] },
+  calls: [],
+  storyReloads: 0,
+  ftbReloads: 0,
+  nextSeq: 1,
+};
+function addEvent(type, data) {
+  const ev = { seq: mod.nextSeq++, type, data };
+  mod.events.push(ev);
+  mod.state.latestSeq = ev.seq;
+  return ev;
+}
+function handler(req, res) {
+  const u = new URL(req.url, 'http://127.0.0.1');
+  const chunks = [];
+  req.on('data', (c) => chunks.push(c));
+  req.on('end', () => {
+    let body;
+    const raw = Buffer.concat(chunks).toString('utf8');
+    if (raw) { try { body = JSON.parse(raw); } catch { body = raw; } }
+    mod.calls.push({ method: req.method, path: u.pathname, query: u.search, body, auth: req.headers.authorization });
+    const json = (obj, status = 200) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };
+    if (req.headers.authorization !== 'Bearer ' + mod.token) return json({ ok: false, error: 'unauthorized' }, 401);
+    if (u.pathname === '/state') return json(mod.state);
+    if (u.pathname === '/events') {
+      const since = Number(u.searchParams.get('since') || 0);
+      const limit = Number(u.searchParams.get('limit') || 100);
+      const page = mod.events.filter((e) => e.seq > since).sort((a, b) => a.seq - b.seq).slice(0, limit);
+      return json({ ok: true, latestSeq: mod.state.latestSeq, events: page });
+    }
+    if (u.pathname === '/tool/say') return json({ ok: true, delivered: 1 });
+    if (u.pathname === '/tool/title') return json({ ok: true, delivered: 1 });
+    if (u.pathname === '/ftb/chapters') return json({ ok: true, chapters: [] });
+    if (u.pathname === '/ftb/quests') return json({ ok: true, quests: [] });
+    if (u.pathname === '/ftb/progress') return json({ ok: true, quests: [] });
+    if (u.pathname === '/ftb/chapters' && req.method === 'POST') return json({ ok: true });
+    if (u.pathname === '/ftb/reload') { mod.ftbReloads++; return json({ ok: true, command: 'ftbquests reload', result: 1, chapters: 6, quests: 16 }); }
+    if (u.pathname === '/story') return json(mod.story);
+    if (u.pathname === '/story/reload') { mod.storyReloads++; return json(mod.story); }
+    if (u.pathname === '/story/worldview' || u.pathname === '/story/chapter' || u.pathname === '/story/summary') return json({ ok: true, book: mod.story });
+    return json({ ok: false, error: 'not found: ' + req.method + ' ' + u.pathname }, 404);
+  });
+}
+const server = http.createServer(handler);
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const modUrl = 'http://127.0.0.1:' + server.address().port;
+
+// ---------------------------------------------------------------- modtools
+{
+  assert.throws(() => normalizeModUrl('ftp://x'), /modUrl must be an http/);
+  check('normalizeModUrl strips trailing slash', normalizeModUrl('http://127.0.0.1:25585/') === 'http://127.0.0.1:25585');
+  const mctx = { modUrl, token: mod.token, runDir: 'x', snapshotRoot: 'y' };
+  check('13 mod tools exported', MOD_TOOLS.length === 13, MOD_TOOLS.length);
+  check('3 snapshot tools exported', SNAPSHOT_TOOLS.length === 3, SNAPSHOT_TOOLS.length);
+
+  const st = await callModTool(mctx, 'get_state', {});
+  check('get_state returns raw text', JSON.parse(st).world === 'TestWorld');
+  await assert.rejects(() => callModTool(mctx, 'nope', {}), /unknown tool/);
+  await assert.rejects(() => callModTool(mctx, 'say', { message: '' }), /message must be a non-empty string/);
+  await assert.rejects(() => callModTool(mctx, 'title', {}), /title or subtitle is required/);
+  await assert.rejects(() => callModTool(mctx, 'story_set_worldview', {}), /worldview must be a non-empty string/);
+  await assert.rejects(() => callModTool(mctx, 'story_open_chapter', { title: '' }), /title must be a non-empty string/);
+  await assert.rejects(() => callModTool(mctx, 'story_add_summary', { text: '' }), /text must be a non-empty string/);
+
+  addEvent('chat', { player: 'Dev', message: 'hello' });
+  const evText = await callModTool(mctx, 'get_events', { since: 0, limit: 5 });
+  const evs = JSON.parse(evText).events;
+  check('get_events passes since/limit', evs.length === 1 && evs[0].type === 'chat');
+  const lastCall = mod.calls.at(-1);
+  check('get_events query', lastCall.query === '?since=0&limit=5', lastCall.query);
+
+  await callModTool(mctx, 'say', { message: 'hi players' });
+  check('say posts message', mod.calls.at(-1).body.message === 'hi players' && mod.calls.at(-1).auth === 'Bearer ' + mod.token);
+  await callModTool(mctx, 'title', { title: 'T', stay: 70 });
+  check('title posts title/stay', mod.calls.at(-1).body.title === 'T' && mod.calls.at(-1).body.stay === 70);
+  await callModTool(mctx, 'ftb_list_quests', { code: 'ABC123' });
+  check('ftb_list_quests prefers code', mod.calls.at(-1).query === '?code=ABC123', mod.calls.at(-1).query);
+  await callModTool(mctx, 'ftb_get_progress', { player: 'Dev' });
+  check('ftb_get_progress passes player', mod.calls.at(-1).query === '?player=Dev');
+  await callModTool(mctx, 'ftb_reload', {});
+  check('ftb_reload posted', mod.ftbReloads === 1);
+  const chapter = { filename: 'x', title: 'X', quests: [{ title: 'q', tasks: [{ type: 'checkmark' }] }] };
+  await callModTool(mctx, 'ftb_write_chapter', chapter);
+  check('ftb_write_chapter forwards body', mod.calls.at(-1).path === '/ftb/chapters' && mod.calls.at(-1).body.filename === 'x');
+  await callModTool(mctx, 'story_set_worldview', { worldview: 'world!' });
+  check('story_set_worldview body', mod.calls.at(-1).body.worldview === 'world!');
+  await callModTool(mctx, 'story_open_chapter', { title: 'Ch' });
+  await callModTool(mctx, 'story_add_summary', { text: 'sum' });
+  await callModTool(mctx, 'story_get', {});
+  await callModTool(mctx, 'ftb_list_chapters', {});
+  check('remaining get tools hit mod', mod.calls.filter((c) => c.method === 'GET').length >= 4);
+  // wrong token -> mod bridge HTTP 401
+  await assert.rejects(() => callModTool({ ...mctx, token: 'bad' }, 'get_state', {}), /mod bridge HTTP 401: unauthorized/);
+}
+
+// ---------------------------------------------------------------- snapshots
+{
+  const tmpRun = fs.mkdtempSync(path.join(os.tmpdir(), 'sw-dsh-test-'));
+  const storyFile = path.join(tmpRun, 'saves', 'TestWorld', 'storyweaver', 'story.json');
+  const questsDir = path.join(tmpRun, 'config', 'ftbquests', 'quests');
+  const configFile = path.join(tmpRun, 'config', 'storyweaver-common.toml');
+  fs.mkdirSync(path.dirname(storyFile), { recursive: true });
+  fs.mkdirSync(path.join(questsDir, 'chapters'), { recursive: true });
+  fs.writeFileSync(storyFile, JSON.stringify({ version: 1, worldview: 'original world', chapters: [], summaries: [] }));
+  fs.writeFileSync(path.join(questsDir, 'data.snbt'), '{version:13}');
+  fs.writeFileSync(path.join(questsDir, 'chapters', 'orig.snbt'), '{orig:1}');
+  fs.writeFileSync(configFile, 'token = "testtoken"\n');
+
+  const mctx = { modUrl, token: mod.token, runDir: tmpRun, snapshotRoot: path.join(tmpRun, '.snapshots') };
+  const callSnap = async (name, args) => {
+    const spec = SNAPSHOT_TOOLS.find((t) => t.name === name);
+    return JSON.parse(await spec.call(mctx, args));
+  };
+
+  const c1 = await callSnap('snapshot_create', { name: 'pre-r22' });
+  check('snapshot_create ok', c1.ok && c1.world === 'TestWorld' && c1.questFiles === 2, c1);
+  await assert.rejects(() => callSnap('snapshot_create', { name: 'pre-r22' }), /snapshot already exists/);
+  await assert.rejects(() => callSnap('snapshot_create', { name: '../escape' }), /snapshot name must match/);
+  const listed = await callSnap('snapshot_list', {});
+  check('snapshot_list sees pre-r22', listed.snapshots.length === 1 && listed.snapshots[0].name === 'pre-r22' && listed.snapshots[0].valid === true);
+
+  // mutate live: story changed, orig.snbt deleted + new.snbt added, config changed
+  fs.writeFileSync(storyFile, JSON.stringify({ version: 1, worldview: 'changed world', chapters: [], summaries: [] }));
+  fs.rmSync(path.join(questsDir, 'chapters', 'orig.snbt'));
+  fs.writeFileSync(path.join(questsDir, 'chapters', 'new.snbt'), '{new:1}');
+  fs.writeFileSync(configFile, 'token = "changed"\n');
+
+  const before = mod.storyReloads;
+  const r1 = await callSnap('snapshot_restore', { snapshot: 'pre-r22', scopes: ['story'] });
+  check('story-only restore', r1.ok && JSON.parse(fs.readFileSync(storyFile, 'utf8')).worldview === 'original world' && mod.storyReloads === before + 1, r1);
+  check('story-only leaves quests/config', fs.existsSync(path.join(questsDir, 'chapters', 'new.snbt')) && !fs.existsSync(path.join(questsDir, 'chapters', 'orig.snbt')) && fs.readFileSync(configFile, 'utf8').includes('changed'));
+
+  const ftbBefore = mod.ftbReloads;
+  const r2 = await callSnap('snapshot_restore', { snapshot: 'pre-r22' });
+  check('full restore ok', r2.ok && r2.restored.length === 3 && r2.reloaded.ftb.result === 1 && r2.notes.length === 1, r2);
+  check('full restore files', fs.existsSync(path.join(questsDir, 'chapters', 'orig.snbt')) && !fs.existsSync(path.join(questsDir, 'chapters', 'new.snbt')) && fs.readFileSync(configFile, 'utf8').includes('testtoken'));
+  check('full restore reloads ftb once', mod.ftbReloads === ftbBefore + 1);
+
+  await assert.rejects(() => callSnap('snapshot_restore', { snapshot: 'nope' }), /snapshot not found: nope \(world TestWorld\)/);
+  await assert.rejects(() => callSnap('snapshot_restore', { snapshot: 'pre-r22', scopes: ['bogus'] }), /scopes must be a non-empty array of: story, ftb, config/);
+  fs.writeFileSync(storyFile, '{ broken');
+  await assert.rejects(() => callSnap('snapshot_create', { name: 'broken-live' }), /live story\.json is not valid JSON/);
+  check('broken live create leaves no dir', !fs.existsSync(path.join(tmpRun, '.snapshots', 'TestWorld', 'broken-live')));
+  fs.rmSync(path.join(tmpRun, '.snapshots', 'TestWorld', 'pre-r22', 'story', 'story.json'));
+  await assert.rejects(() => callSnap('snapshot_restore', { snapshot: 'pre-r22', scopes: ['story'] }), /snapshot has no story\/story\.json/);
+  fs.rmSync(tmpRun, { recursive: true, force: true });
+}
+
+// ---------------------------------------------------------------- waker helpers
+{
+  const tmpState = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'sw-dsh-state-')), 'state.json');
+  const def = loadState(tmpState);
+  check('loadState defaults', def.lastSeq === 0 && def.sessionId === null && def.world === null && def.wokenQuestKeys.length === 0 && def.lastWakeMs === 0, def);
+  saveState(tmpState, { lastSeq: 5, sessionId: 's', world: 'W', wokenQuestKeys: ['a'], lastWakeMs: 100 });
+  check('saveState atomic (no .tmp left)', !fs.existsSync(tmpState + '.tmp') && loadState(tmpState).lastSeq === 5);
+  check('defaultStateFile uses DSH_HOME', defaultStateFile({ DSH_HOME: '/x/dsh' }, '/home/u') === path.join('/x/dsh', 'storyweaver', 'waker-state.json'));
+  check('questKey sorts players', questKey({ data: { code: 'A', players: ['b', 'a'] } }) === 'A|a,b');
+  check('WAKE_TYPES default six', WAKE_TYPES.join(',') === 'player_join,player_leave,player_death,advancement,quest_completed,player_message');
+
+  const st = { lastSeq: 0, sessionId: 's1', world: 'W', wokenQuestKeys: [], lastWakeMs: 0 };
+  const notes1 = syncEpoch(st, { world: 'W2', latestSeq: 5 }, { log: () => {} });
+  check('syncEpoch world change resets', notes1.length === 1 && st.world === 'W2' && st.lastSeq === 0 && st.sessionId === null && notes1[0].startsWith('world changed'), notes1);
+  st.lastSeq = 10;
+  const notes2 = syncEpoch(st, { world: 'W2', latestSeq: 3 }, { log: () => {} });
+  check('syncEpoch epoch reset', notes2.length === 1 && st.lastSeq === 0 && notes2[0].startsWith('seq epoch reset'), notes2);
+
+  const prompt = buildPrompt([{ seq: 1, type: 'player_message', data: { message: 'hi' } }], { language: 'zh_cn', channels: ['chat'] });
+  check('buildPrompt names native tools', prompt.includes('storyweaver_get_state') && prompt.includes('storyweaver_ftb_write_chapter') && prompt.includes('[seq 1] player_message') && prompt.includes('narration rate limited'), prompt.slice(0, 200));
+  check('buildPrompt no channels', buildPrompt([], { language: 'en_us', channels: [] }).includes('没有启用的播报频道'));
+}
+
+// ---------------------------------------------------------------- waker wakeOnce (in-process client)
+function makeClient() {
+  const cl = {
+    createCount: 0, selectCount: 0, prompts: [], promptFailRemaining: 0,
+    async createSession({ cwd, agentPreset }) { cl.createCount++; return 'sess-' + cl.createCount; },
+    async selectModel(sessionId) { cl.selectCount++; },
+    async promptSession(sessionId, text) { if (cl.promptFailRemaining > 0) { cl.promptFailRemaining--; throw new Error('session lost'); } cl.prompts.push({ sessionId, text }); },
+  };
+  return cl;
+}
+{
+  // reset mod feed
+  mod.events = [];
+  mod.nextSeq = 1;
+  mod.state.latestSeq = 0;
+  mod.state.world = 'WakeWorld';
+  const mctx = { modUrl, token: mod.token };
+
+  // (a) no hits: only a chat event (not a wake type)
+  addEvent('chat', { player: 'Dev', message: 'quiet' });
+  const state = { lastSeq: 0, sessionId: null, world: 'WakeWorld', wokenQuestKeys: [], lastWakeMs: 0 };
+  const client = makeClient();
+  const r0 = await wakeOnce({ state, ...mctx, client, wakeTypes: ['player_join'], log: false });
+  check('no hits advances lastSeq, no session', r0.woke === false && state.lastSeq === 1 && state.sessionId === null && client.createCount === 0, { r0, state });
+
+  // (b) hit: player_join creates session, selects model, prompts with native tool names
+  addEvent('player_join', { player: 'Dev' });
+  const r1 = await wakeOnce({ state, ...mctx, client, wakeTypes: ['player_join'], log: false, now: 1000_000, minWakeIntervalMs: 0 });
+  check('hit wakes session', r1.woke === true && r1.sessionId === 'sess-1' && client.createCount === 1 && client.selectCount === 1 && client.prompts.length === 1, r1);
+  check('prompt mentions event + native tool', client.prompts[0].text.includes('player_join') && client.prompts[0].text.includes('storyweaver_get_state'));
+  check('state after wake', state.lastSeq === 2 && state.sessionId === 'sess-1' && state.lastWakeMs === 1_000_000, state);
+
+  // (c) prompt failure: rebuild session and retry once
+  addEvent('player_join', { player: 'Dev2' });
+  client.promptFailRemaining = 1;
+  const r2 = await wakeOnce({ state, ...mctx, client, wakeTypes: ['player_join'], log: false, now: 1_001_000, minWakeIntervalMs: 0 });
+  check('failure rebuilds session + retries once', r2.woke === true && state.sessionId === 'sess-2' && client.createCount === 2 && client.prompts.length === 2, { r2, state, create: client.createCount, prompts: client.prompts.length });
+
+  // (d) double failure throws, lastSeq stays
+  addEvent('player_join', { player: 'Dev3' });
+  const seqBefore = state.lastSeq;
+  client.promptFailRemaining = 2;
+  await assert.rejects(() => wakeOnce({ state, ...mctx, client, wakeTypes: ['player_join'], log: false, now: 2_000_000, minWakeIntervalMs: 0 }), /session lost/);
+  check('double failure does not advance lastSeq', state.lastSeq === seqBefore && state.sessionId === null, state);
+  const r2b = await wakeOnce({ state, ...mctx, client, wakeTypes: ['player_join'], log: false, now: 2_000_000, minWakeIntervalMs: 0 });
+  check('retry after double failure recovers', r2b.woke === true && state.sessionId === 'sess-4', { r2b, state });
+
+  // (e) quest_completed dedupe: same batch duplicate + later tick duplicate
+  addEvent('quest_completed', { code: 'Q1', players: ['B', 'A'], title: 'First' });
+  addEvent('quest_completed', { code: 'Q1', players: ['A', 'B'], title: 'First again' });
+  const r3 = await wakeOnce({ state, ...mctx, client, wakeTypes: ['quest_completed'], log: false, now: 2_001_000, minWakeIntervalMs: 0 });
+  check('quest dedupe collapses batch duplicate', r3.woke === true && r3.events.length === 1 && state.wokenQuestKeys.includes('Q1|A,B'), { r3, keys: state.wokenQuestKeys });
+  addEvent('quest_completed', { code: 'Q1', players: ['A', 'B'], title: 'First dup later' });
+  const r4 = await wakeOnce({ state, ...mctx, client, wakeTypes: ['quest_completed'], log: false, now: 2_002_000, minWakeIntervalMs: 0 });
+  check('quest dedupe across ticks suppresses wake', r4.woke === false && state.lastSeq === mod.state.latestSeq, r4);
+  addEvent('quest_completed', { code: 'Q2', players: ['A', 'B'], title: 'Second' });
+  const r5 = await wakeOnce({ state, ...mctx, client, wakeTypes: ['quest_completed'], log: false, now: 2_003_000, minWakeIntervalMs: 0 });
+  check('new quest key wakes', r5.woke === true && r5.events.length === 1 && state.wokenQuestKeys.length === 2, r5);
+
+  // (f) min wake interval: defer then merge
+  state.lastWakeMs = 3_000_000;
+  addEvent('player_message', { player: 'Dev', message: 'first' });
+  addEvent('player_message', { player: 'Dev', message: 'second' });
+  const d1 = await wakeOnce({ state, ...mctx, client, wakeTypes: ['player_message'], log: false, now: 3_010_000, minWakeIntervalMs: 30000 });
+  check('min interval defers and keeps lastSeq', d1.woke === false && d1.deferred === true && d1.events.length === 2 && state.lastSeq === mod.state.latestSeq - 2, { d1, lastSeq: state.lastSeq, latest: mod.state.latestSeq });
+  const d2 = await wakeOnce({ state, ...mctx, client, wakeTypes: ['player_message'], log: false, now: 3_040_000, minWakeIntervalMs: 30000 });
+  check('after interval merged wake', d2.woke === true && d2.events.length === 2 && state.lastWakeMs === 3_040_000 && state.lastSeq === mod.state.latestSeq, { d2, state });
+
+  // (g) pagination: 600 events in 2 pages (512 + 88)
+  mod.events = [];
+  mod.nextSeq = 1;
+  mod.state.latestSeq = 0;
+  const big = { lastSeq: 0, sessionId: 'sess-x', world: 'WakeWorld', wokenQuestKeys: [], lastWakeMs: 0 };
+  const clientBig = makeClient();
+  for (let i = 0; i < 600; i++) addEvent('player_join', { player: 'P' + i });
+  const r6 = await wakeOnce({ state: big, ...mctx, client: clientBig, wakeTypes: ['player_join'], log: false, now: 5_000_000, minWakeIntervalMs: 0 });
+  const text6 = clientBig.prompts[0]?.text || '';
+  check('pagination reads all pages', r6.woke === true && r6.events.length === 600 && big.lastSeq === 600 && text6.includes('[seq 1]') && text6.includes('[seq 600]'), { woke: r6.woke, n: r6.events.length, lastSeq: big.lastSeq });
+
+  // (h) world change resets session and seq
+  mod.state.world = 'AnotherWorld';
+  mod.state.latestSeq = 1;
+  mod.events = [{ seq: 1, type: 'player_join', data: { player: 'New' } }];
+  mod.nextSeq = 2;
+  const r7 = await wakeOnce({ state: big, ...mctx, client: clientBig, wakeTypes: ['player_join'], log: false, now: 6_000_000, minWakeIntervalMs: 0 });
+  check('world change resets epoch + session', r7.woke === true && r7.notes.some((n) => n.startsWith('world changed')) && big.world === 'AnotherWorld' && big.sessionId !== 'sess-x' && big.lastSeq === 1, { r7, big });
+
+  // (i) MAX_QUEST_KEYS cap
+  check('quest key cap constant', MAX_QUEST_KEYS === 1000);
+}
+
+// ---------------------------------------------------------------- startWakerLoop (live poll + stop)
+{
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sw-dsh-loop-'));
+  const stateFile = path.join(tmpDir, 'waker-state.json');
+  mod.state.world = 'LoopWorld';
+  mod.events = [{ seq: 1, type: 'player_join', data: { player: 'LoopDev' } }];
+  mod.state.latestSeq = 1;
+  const client = makeClient();
+  const logs = [];
+  const stop = startWakerLoop({
+    stateFile, client, cwd: 'x', preset: 'storyweaver',
+    getConfig: () => ({ modUrl, token: mod.token, wakerEnabled: true, wakeTypes: ['player_join'], pollMs: 500, minWakeIntervalMs: 0 }),
+    log: (m) => logs.push(m), logError: (m) => logs.push('ERR ' + m),
+  });
+  await new Promise((r) => setTimeout(r, 900));
+  stop();
+  const saved = loadState(stateFile);
+  check('startWakerLoop wakes + saves state', client.prompts.length >= 1 && saved.lastSeq === 1 && saved.sessionId !== null && logs.some((l) => l.includes('woke session')), { prompts: client.prompts.length, saved, logs });
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+}
+
+server.close();
+console.log(`\n${passed} checks passed` + (process.exitCode ? ' (with failures)' : ''));

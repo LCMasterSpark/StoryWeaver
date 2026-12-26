@@ -2,6 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import z from '@deepseek-ai/schemastery';
+import { MOD_TOOLS, callModTool } from './modtools.js';
+import { SNAPSHOT_TOOLS } from './snapshots.js';
+import { startWakerLoop, defaultStateFile } from './waker.js';
 
 /** Row id in cordis.patch.yml; also the settings namespace of this plugin's config. */
 export const name = 'storyweaver';
@@ -10,6 +13,8 @@ export const inject = ['webServer', 'settings', 'tools'];
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..', '..', '..');
 const MOD_CONFIG = path.join(REPO, 'mod', 'run', 'config', 'storyweaver-common.toml');
+const RUN_DIR = path.join(REPO, 'mod', 'run');
+const SNAPSHOT_ROOT = path.join(RUN_DIR, '.snapshots');
 const NS = 'storyweaver';
 const BRIDGE_PREFIX = '/api/storyweaver';
 const MAX_JSON_BODY_BYTES = 64 * 1024;
@@ -217,6 +222,10 @@ export function apply(ctx) {
     };
     // Never send the stored token back to the browser; the field is write-only there.
     const publicValue = () => ({ ...currentValue(), token: '' });
+    const modCtx = () => {
+      const value = currentValue();
+      return { modUrl: normalizeModUrl(value.modUrl), token: effectiveToken(value), runDir: RUN_DIR, snapshotRoot: SNAPSHOT_ROOT };
+    };
 
     const ALLOWED_PATHS = new Set(['modUrl', 'token', 'wakerEnabled', 'wakeTypes', 'pollMs', 'minWakeIntervalMs', 'persona']);
     const VALIDATORS = {
@@ -320,22 +329,24 @@ export function apply(ctx) {
       },
     ];
 
-    const tool = {
-      name: 'storyweaver_get_state',
-      description:
-        'Read the live StoryWeaver Minecraft world state from the local mod bridge (world, players, time, narration settings, event sequence). Returns JSON text.',
-      parameters: {},
+    const ALL_TOOLS = [...MOD_TOOLS, ...SNAPSHOT_TOOLS];
+    const makeTool = (def) => ({
+      name: 'storyweaver_' + def.name,
+      description: def.description,
+      parameters: def.parameters,
       output: {
         schema: { type: 'string' },
         render(args, value) {
           return [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value) }];
         },
       },
-      async execute() {
-        const data = await modGetState(currentValue());
-        return JSON.stringify(data);
+      async execute(args) {
+        const mctx = modCtx();
+        const a = args && typeof args === 'object' ? args : {};
+        if (def.name.startsWith('snapshot_')) return await def.call(mctx, a);
+        return await callModTool(mctx, def.name, a);
       },
-    };
+    });
 
     sctx.effect(() => {
       const disposers = routeDefs.map((route) => sctx.webServer.register(route));
@@ -343,7 +354,70 @@ export function apply(ctx) {
         for (const dispose of disposers) dispose();
       };
     }, 'storyweaver: routes');
-    sctx.effect(() => sctx.tools.register(tool), 'storyweaver: tools');
-    log('host plugin ready (row storyweaver, routes /api/storyweaver/*, tool storyweaver_get_state)');
+    sctx.effect(() => {
+      const disposers = ALL_TOOLS.map((def) => sctx.tools.register(makeTool(def)));
+      return () => {
+        for (const dispose of disposers) {
+          try { dispose(); } catch { /* ignore */ }
+        }
+      };
+    }, 'storyweaver: tools');
+
+    // In-process waker: available once the desktop runtime exposes session control services.
+    try {
+      sctx.inject(['sessionController', 'agentDefaultModel'], (wctx) => {
+        const stateFile = defaultStateFile();
+        const client = {
+          async createSession({ cwd, agentPreset }) {
+            const value = await wctx.sessionController.create({ cwd, agentPreset });
+            if (!value || !value.sessionId) throw new Error('sessionController.create returned no sessionId');
+            return value.sessionId;
+          },
+          async selectModel(sessionId) {
+            const selection = wctx.agentDefaultModel.currentSelection();
+            if (!selection) throw new Error('agentDefaultModel.currentSelection() returned nothing');
+            await wctx.sessionController.selectModel({
+              sessionId,
+              provider: selection.provider,
+              model: selection.model,
+              reasoningEffort: selection.reasoningEffort,
+            });
+          },
+          async promptSession(sessionId, text) {
+            const requestId = 'storyweaver-waker-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
+            await wctx.sessionController.prompt(
+              { sessionId, mode: 'queue', content: [{ type: 'text', text }], requestId },
+              AbortSignal.timeout(120_000),
+            );
+          },
+        };
+        wctx.effect(() => {
+          log('waker loop starting; state file ' + stateFile);
+          return startWakerLoop({
+            stateFile,
+            client,
+            cwd: REPO,
+            preset: 'storyweaver',
+            getConfig: () => {
+              const v = currentValue();
+              return {
+                modUrl: normalizeModUrl(v.modUrl),
+                token: effectiveToken(v),
+                wakerEnabled: v.wakerEnabled,
+                wakeTypes: v.wakeTypes,
+                pollMs: v.pollMs,
+                minWakeIntervalMs: v.minWakeIntervalMs,
+              };
+            },
+            log: (m) => log('waker: ' + m),
+            logError: (m) => log('waker error: ' + m),
+          });
+        }, 'storyweaver: waker');
+      });
+    } catch (error) {
+      log('sessionController/agentDefaultModel unavailable, waker disabled:', error && error.message ? error.message : error);
+    }
+
+    log('host plugin ready (row storyweaver, routes /api/storyweaver/*, ' + ALL_TOOLS.length + ' storyweaver_* tools, in-process waker)');
   });
 }

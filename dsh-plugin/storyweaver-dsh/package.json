@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "main": "lib/index.js",
-  "description": "StoryWeaver DSH plugin: host config schema, config web page and native tools, a StoryWeaver agent preset, and the legacy bridge MCP client row",
+  "description": "StoryWeaver DSH plugin: host config schema, config web page, 16 native storyweaver_* tools, in-process waker, a StoryWeaver agent preset, and the legacy bridge MCP client row",
   "exports": {
     ".": "./lib/index.js",
     "./client": "./lib/client.js",
@@ -12,9 +12,16 @@
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
-  "files": ["lib/", "cordis.patch.yml", "locale/*.json", "icon.svg"],
+  "files": [
+    "lib/",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg"
+  ],
   "dsh": {
-    "bundle": { "patch": "./cordis.patch.yml" },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
     "client": {
       "inject": [
         "@deepseek-ai/dsh-client-ui-plugin-manager",
@@ -23,7 +30,9 @@
       ],
       "platform": "web"
     },
-    "engines": { "dsh": ">=0.3.0-rc.1 <0.4.0-0" }
+    "engines": {
+      "dsh": ">=0.3.0-rc.1 <0.4.0-0"
+    }
   },
   "peerDependencies": {
     "@deepseek-ai/schemastery": ">=3.18.4 <4",
@@ -32,9 +41,20 @@
     "react": "^18.2.0"
   },
   "peerDependenciesMeta": {
-    "@deepseek-ai/schemastery": { "optional": true },
-    "@deepseek-ai/dsh-settings": { "optional": true },
-    "@deepseek-ai/dsh-tools": { "optional": true },
-    "react": { "optional": true }
+    "@deepseek-ai/schemastery": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-settings": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-tools": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    }
+  },
+  "scripts": {
+    "test": "node test/test.mjs"
   }
 }
