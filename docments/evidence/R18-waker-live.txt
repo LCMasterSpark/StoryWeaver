@@ -1,0 +1,39 @@
+# R18 waker live verification (2026-12-27 00:03-00:07 +08:00)
+
+## 1. Live stop/start of mcp-server (25586)
+- stopped job bash-037b07dbcd3046a5 (R17 mcp-server); new mcp-server started via node bridge/mcp-server.mjs
+tools/list count: 16
+ftb_get_progress,ftb_list_chapters,ftb_list_quests,ftb_reload,ftb_write_chapter,get_events,get_state,say,snapshot_create,snapshot_list,snapshot_restore,story_add_summary,story_get,story_open_chapter,story_set_worldview,title
+- DSH plugin include:storyweaver-mcp disabled -> enabled to reconnect (warning better-sidebar unrelated)
+
+## 2. Epoch reset + wake on live world (runClient23, events seq 1..2)
+- seeded state: {"lastSeq":999,"sessionId":null,"world":"New World","wokenQuestKeys":["stale"]}
+- waker log (job bash-4789f40bb0854985):
+[2026-12-26T16:03:36.988Z] [storyweaver-waker] watching http://127.0.0.1:25585 -> DSH http://127.0.0.1:54209 preset=storyweaver types=player_join,player_leave,player_death,advancement,quest_completed every 5000ms
+[2026-12-26T16:03:37.004Z] [storyweaver-waker] seq epoch reset (latestSeq 2 < lastSeq 999)
+[2026-12-26T16:03:37.203Z] [storyweaver-waker] woke session session-fa77d742-b763-4ef4-8b1a-6f571dddc926 for player_join (lastSeq=2)
+- state file after wake:
+{
+  "lastSeq": 2,
+  "sessionId": "session-fa77d742-b763-4ef4-8b1a-6f571dddc926",
+  "world": "New World",
+  "wokenQuestKeys": []
+}
+
+## 3. Game restart (runClient24) -> seq returns to 1..2; waker state seeded lastSeq=3 (old epoch high-water) + stale quest key
+- runclient24.log: 00:05:53 StoryWeaver hooked FTB Quests quest_completed events / loaded story book / bridge bound to http://127.0.0.1:25585; 00:05:55 Dev joined the game
+- /state:
+{"world":"New World","difficulty":"normal","dayTime":1416,"gameTime":456483,"ticks":1774,"playerCount":1,"latestSeq":2,"bufferedEvents":2,"narration":true,"language":"zh_cn","channels":["chat","title"],"players":[{"name":"Dev","uuid":"380df991-f603-344c-a090-369bad2a924a","dimension":"minecraft:overworld","x":111.45,"y":32.0,"z":-10.7,"health":20.0,"maxHealth":20.0,"food":20,"xpLevel":1,"gameMode":"survival"}]}
+- /events?since=0&limit=10:
+{"events":[{"seq":1,"timeMs":1798301153765,"type":"server_started","data":{"bridgePort":25585,"world":"New World"}},{"seq":2,"timeMs":1798301155449,"type":"player_join","data":{"uuid":"380df991-f603-344c-a090-369bad2a924a","player":"Dev"}}],"latestSeq":2}
+- waker log (job bash-1be55b0ea5384e8b):
+[2026-12-26T16:06:32.902Z] [storyweaver-waker] watching http://127.0.0.1:25585 -> DSH http://127.0.0.1:54209 preset=storyweaver types=player_join,player_leave,player_death,advancement,quest_completed every 5000ms
+[2026-12-26T16:06:32.918Z] [storyweaver-waker] seq epoch reset (latestSeq 2 < lastSeq 3)
+[2026-12-26T16:06:32.944Z] [storyweaver-waker] woke session session-fa77d742-b763-4ef4-8b1a-6f571dddc926 for player_join (lastSeq=2)  # same world -> reused sessionId
+- state file after wake:
+{
+  "lastSeq": 2,
+  "sessionId": "session-fa77d742-b763-4ef4-8b1a-6f571dddc926",
+  "world": "New World",
+  "wokenQuestKeys": []
+}

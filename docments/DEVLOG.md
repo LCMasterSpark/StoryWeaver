@@ -4,6 +4,27 @@
 
 ---
 
+## R18 — 桥/唤醒器韧性、去重与排查文档（2026-12-26/27）
+
+**目标**：游戏 / 桥 / DSH 任一段停启不丢事件与剧情；重复事件不二次唤醒；排查文档齐备。
+
+**不做**：不做常驻进程守护/自动重启（停启方式写进文档）；不改 mod 事件采集语义与既有端点；不引入第三方依赖；不做跨世界/跨会话迁移。
+
+**验收标准**：`node bridge/test.mjs` 覆盖纪元重置、>512 分页、quest 去重、会话丢失重建、失败不推进 lastSeq、原子 state；实机停启 mcp-server / waker / runClient 各一次续接正确；`docments/TROUBLESHOOTING.md` 入库；证据 `docments/evidence/R18-*` + DEVLOG + commit `R18:`。
+
+**改动**
+- `bridge/waker.mjs`：state 增 `world`、`wokenQuestKeys`（默认 `{lastSeq:0,sessionId:null,world:null,wokenQuestKeys:[]}`）；`saveState` 原子写（tmp+rename），`loadState` 容错（缺失/坏文件回默认）；`syncEpoch`：`/state.latestSeq < lastSeq` → 纪元重置（lastSeq=0、清 quest keys），世界变化 → 清 lastSeq/sessionId/wokenQuestKeys 并新建会话；`wakeOnce` 先拉 `/state` 再 `syncEpoch`，事件按 `limit=512` 分页拉全（MAX_PAGES=40）；`quest_completed` 以 `code + 排序 players` 为键去重（state 保留上限 1000）；无命中事件只推进 lastSeq；命中才建/复用会话 + 选模型 + prompt，prompt 失败清 sessionId 重建并重试一次，仍失败抛错且不推进 lastSeq；成功后 lastSeq=latest 并落 quest keys；日志带 ISO 时间戳；main 循环 tick 异常只记日志不退出。
+- `bridge/test.mjs`：stub mod 支持 `modState`/`modEvents` 与 `/story/reload`；stub DSH 支持 `promptFailRemaining`；新增用例：纪元重置、世界变化重建会话、1100 事件分 3 页、quest 同批/跨 tick/players 排序去重、prompt 失败重建重试一次、双失败不推进 lastSeq 且下次重试成功、`saveState` 无 `.tmp` 残留、`loadState` 缺失/坏文件默认。
+- `docments/TROUBLESHOOTING.md`（新）：9 节（端口与启动顺序 25585/25586/LAN、Windows 进程定位、MCP 工具消失/401、waker 不唤醒/重复唤醒、配置不热重载、seq 归 1、日志取证路径、LAN 端口重取、常见报错速查表）；`docments/README.md` 文档清单加链接。
+
+**验收证据**
+- `node bridge/test.mjs` 全部 PASS（`all bridge checks passed`，exit 0）。
+- 实机 A（runClient23 在线，`/state` latestSeq 2、events seq1 server_started / seq2 player_join Dev）：停原 mcp-server job → 重新起 `node bridge/mcp-server.mjs`（pid 46316）→ `tools/list` 16 个工具；`include:storyweaver-mcp` disable→enable 重连；seed `bridge/.waker-state.json` `{lastSeq:999,sessionId:null,world:"New World",wokenQuestKeys:["stale"]}` → 启 waker：日志 `seq epoch reset (latestSeq 2 < lastSeq 999)` → `woke session session-fa77d742-b763-4ef4-8b1a-6f571dddc926 for player_join (lastSeq=2)`；state 落盘 `{lastSeq:2,sessionId:"session-fa77…",world:"New World",wokenQuestKeys:[]}`；DSH 会话目录存在。
+- 实机 B（重启游戏续接）：停 waker 与 runClient23，确认 java 退出；seed state `{lastSeq:3,sessionId:"session-fa77…",world:"New World",wokenQuestKeys:["stale"]}`；启 runClient24 → CUA 进世界（00:05:53 桥 25585 上线，00:05:55 Dev joined，`/state` latestSeq 2 新纪元 seq1 server_started / seq2 player_join）；启 waker：日志 `seq epoch reset (latestSeq 2 < lastSeq 3)` → 复用同一 `session-fa77…` 唤醒 `player_join (lastSeq=2)`；state 更新 `{lastSeq:2,sessionId:"session-fa77…",world:"New World",wokenQuestKeys:[]}`。
+- 证据 `docments/evidence/R18-waker-live.txt`（mcp 重启/tools 16、DSH 重连、A/B 两段 waker 日志、/state、/events、runClient24 日志、state 文件）。
+
+**偏差与遗留**：进程守护仍为手动/脚本停启（见 TROUBLESHOOTING）；prompt 失败重建只在 mock 注入验证，实机未制造失败；R19 继续 S5 遗留（`!` 聊天入口、say/title 频率上限、最小唤醒间隔、配置页扩展、`/storyweaver config reload`）。
+
 ## R17 — 快照与回滚（2026-12-26）
 
 **目标**：提供「快照 → 破坏 → 回滚 → 在线生效」闭环：`bridge/snapshots.mjs` + MCP 工具 `snapshot_create {name}` / `snapshot_list` / `snapshot_restore {snapshot, scopes?}`；快照落 `mod/run/.snapshots/<world>/<name>/`（`manifest.json` + `story/story.json` + `ftb/quests/` + `config/storyweaver-common.toml`）；mod 加 `POST /story/reload`（坏 JSON 不破坏内存旧书）。
@@ -632,3 +653,7 @@
 - 2026-12-26 R17：快照三域（story / ftb quests / config）放 `mod/run/.snapshots/<world>/<name>/`（`mod/run` 已被 `.gitignore` 的 `run/` 忽略）；不拍 `saves/` 整存档（运行中复制区块/level.dat 不安全，停服整体备份写进文档）。
 - 2026-12-26 R17：`POST /story/reload` 先解析校验成功才替换 root，坏 JSON 返回 400 并保留内存旧书；story-only restore 只调 `/story/reload`、ftb restore 只调 `/ftb/reload`。
 - 2026-12-26 R17：snapshot_restore 的 config 作用域为原子写回 TOML + note「需重启 runClient 生效」，不做配置热重载（留给 R19 `/storyweaver config reload`）；restore 返回附带 `reloaded` 响应（story 书 JSON + ftb reload 结果）。
+
+- 2026-12-27 R18：waker state 增 `world` 与 `wokenQuestKeys`；`/state.latestSeq < lastSeq` 视为服务器 epoch 重置（seq 每纪元从 1 起，重算 lastSeq=0 并清 quest keys），世界变化则连 sessionId 一并清空重建会话。
+- 2026-12-27 R18：事件分页 `limit=512`（MAX_PAGES=40）；`quest_completed` 以 `code + 排序 players` 去重（state 上限 1000）；无命中只推进 lastSeq；prompt 失败清 sessionId 重建+重试一次，双失败抛错不推进 lastSeq；`saveState` 原子 tmp+rename。
+- 2026-12-27 R18：排查文档落 `docments/TROUBLESHOOTING.md`（9 节）；本机停启用 PowerShell `Win32_Process` 按 CommandLine 匹配（MSYS `$!`/kill 不适用）。

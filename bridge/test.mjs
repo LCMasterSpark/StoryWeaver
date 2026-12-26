@@ -5,7 +5,7 @@
 //     session/prompt, reuse of the stored sessionId, no wake without new events)
 import http from 'node:http';
 import { startMcpServer } from './mcp-server.mjs';
-import { wakeOnce, buildPrompt, WAKE_TYPES } from './waker.mjs';
+import { wakeOnce, buildPrompt, WAKE_TYPES, loadState, saveState } from './waker.mjs';
 import { DshApi } from './dsh-api.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -28,16 +28,18 @@ const allEvents = [
   { seq: 2, timeMs: 2, type: 'chat', data: { player: 'Dev', message: 'hi' } },
   { seq: 3, timeMs: 3, type: 'quest_completed', data: { player: 'Dev', questId: 2, code: '0000000000000002', title: 'First Fire', chapterId: 1 } },
 ];
+let modState = { world: 'TestWorld', latestSeq: 3, playerCount: 1, dayTime: 42, players: [{ name: 'Dev' }], language: 'zh_cn', channels: ['chat'] };
+let modEvents = allEvents;
 const modServer = http.createServer(async (req, res) => {
   const body = await readBody(req);
   const url = new URL(req.url, 'http://x');
   modCalls.push({ method: req.method, url: req.url, auth: req.headers.authorization || '', body });
   if (req.headers.authorization !== 'Bearer testtoken') return json(res, 401, { ok: false, error: 'unauthorized' });
-  if (req.method === 'GET' && url.pathname === '/state') return json(res, 200, { world: 'TestWorld', playerCount: 1, dayTime: 42, players: [{ name: 'Dev' }], language: 'zh_cn', channels: ['chat'] });
+  if (req.method === 'GET' && url.pathname === '/state') return json(res, 200, modState);
   if (req.method === 'GET' && url.pathname === '/events') {
     const since = Number(url.searchParams.get('since') || 0);
     const limit = Number(url.searchParams.get('limit') || 100);
-    return json(res, 200, { events: allEvents.filter((e) => e.seq > since).slice(0, limit), latestSeq: 3 });
+    return json(res, 200, { events: modEvents.filter((e) => e.seq > since).slice(0, limit), latestSeq: modState.latestSeq });
   }
   if (req.method === 'POST' && url.pathname === '/tool/say') return json(res, 200, { ok: true, delivered: 1 });
   if (req.method === 'POST' && url.pathname === '/tool/title') return json(res, 200, { ok: true, delivered: 1 });
@@ -225,6 +227,7 @@ check('batch request returns responses for requests only', Array.isArray(batch.j
 // ---------- stub DSH Web API ----------
 const dshCalls = [];
 let dshSeq = 0;
+let promptFailRemaining = 0;
 const dshServer = http.createServer(async (req, res) => {
   const body = JSON.parse((await readBody(req)) || '{}');
   dshCalls.push({ url: req.url, cookie: req.headers.cookie || '', body });
@@ -233,7 +236,13 @@ const dshServer = http.createServer(async (req, res) => {
   if (req.url === '/api/session/create') return ok({ sessionId: 'sess-test' });
   if (req.url === '/api/models/catalog') return ok({ default: { provider: 'stub-provider', model: 'stub-model', reasoningEffort: 'high' } });
   if (req.url === '/api/session/selectModel') return ok({ selected: body.payload?.args?.request });
-  if (req.url === '/api/session/prompt') return ok({ accepted: true });
+  if (req.url === '/api/session/prompt') {
+    if (promptFailRemaining > 0) {
+      promptFailRemaining--;
+      return json(res, 200, { type: 'server-response', rpcId: body.rpcId, result: { ok: false, error: { code: 'session-lost', message: 'stub prompt failure' } } });
+    }
+    return ok({ accepted: true });
+  }
   return json(res, 404, { error: 'not found' });
 });
 const dshPort = await listen(dshServer);
@@ -273,6 +282,111 @@ const r4 = await wakeOnce({ state: state4, modUrl, token: 'testtoken', wakeTypes
 const promptsAfter = dshCalls.filter((c) => c.url === '/api/session/prompt');
 const questPrompt = promptsAfter[promptsAfter.length - 1]?.body?.payload?.args?.request?.content?.[0]?.text || '';
 check('waker wakes on quest_completed with the completed quest in the prompt', r4.woke === true && r4.events.length === 1 && r4.events[0].type === 'quest_completed' && /quest_completed/.test(questPrompt) && /First Fire/.test(questPrompt) && r4.sessionId === 'quest-session', JSON.stringify(r4));
+
+// ---------- R18: waker hardening (epoch reset, world change, paging, dedupe, retry, state) ----------
+const resetStub = () => {
+  modState = { world: 'TestWorld', latestSeq: 3, playerCount: 1, dayTime: 42, players: [{ name: 'Dev' }], language: 'zh_cn', channels: ['chat'] };
+  modEvents = allEvents;
+};
+const promptCount = () => dshCalls.filter((c) => c.url === '/api/session/prompt').length;
+const createCount = () => dshCalls.filter((c) => c.url === '/api/session/create').length;
+
+resetStub();
+modState.world = 'EpochWorld';
+modState.latestSeq = 2;
+modEvents = [
+  { seq: 1, timeMs: 1, type: 'chat', data: { player: 'Dev', message: 'a' } },
+  { seq: 2, timeMs: 2, type: 'player_join', data: { player: 'Dev' } },
+];
+const stateEpoch = { lastSeq: 10, sessionId: 'epoch-session', world: 'EpochWorld', wokenQuestKeys: ['stale-key'] };
+const promptsBeforeEpoch = promptCount();
+const rEpoch = await wakeOnce({ state: stateEpoch, modUrl, token: 'testtoken', wakeTypes: ['player_join'], dsh, cwd: 'D:/cwd', preset: 'storyweaver', log: false });
+check('epoch reset: latestSeq < lastSeq restarts from 0 and wakes on the new epoch events',
+  rEpoch.woke === true && stateEpoch.lastSeq === 2 && stateEpoch.sessionId === 'epoch-session' && stateEpoch.wokenQuestKeys.length === 0 && rEpoch.events.length === 1 && rEpoch.events[0].seq === 2 && promptCount() === promptsBeforeEpoch + 1,
+  JSON.stringify({ rEpoch, stateEpoch }));
+
+resetStub();
+modState.world = 'OtherWorld';
+const stateWorld = { lastSeq: 3, sessionId: 'old-world-session', world: 'TestWorld', wokenQuestKeys: ['old-key'] };
+const createsBeforeWorld = createCount();
+const promptsBeforeWorld = promptCount();
+const rWorld = await wakeOnce({ state: stateWorld, modUrl, token: 'testtoken', wakeTypes: ['player_join'], dsh, cwd: 'D:/cwd', preset: 'storyweaver', log: false });
+check('world change resets seq + quest keys and creates a fresh DSH session',
+  rWorld.woke === true && stateWorld.world === 'OtherWorld' && stateWorld.sessionId === 'sess-test' && createCount() === createsBeforeWorld + 1 && promptCount() === promptsBeforeWorld + 1 && stateWorld.lastSeq === 3 && stateWorld.wokenQuestKeys.length === 0,
+  JSON.stringify({ rWorld, stateWorld }));
+
+resetStub();
+modState.world = 'PageWorld';
+modState.latestSeq = 1100;
+modEvents = Array.from({ length: 1100 }, (_, i) => ({ seq: i + 1, timeMs: i + 1, type: i === 1099 ? 'player_join' : 'chat', data: { player: 'Dev', message: 'm' + i } }));
+const evCallsBefore = modCalls.filter((c) => c.url.startsWith('/events?')).length;
+const statePage = { lastSeq: 0, sessionId: 'page-session', world: 'PageWorld', wokenQuestKeys: [] };
+const rPage = await wakeOnce({ state: statePage, modUrl, token: 'testtoken', wakeTypes: ['player_join'], dsh, cwd: 'D:/cwd', preset: 'storyweaver', log: false });
+const evCalls = modCalls.filter((c) => c.url.startsWith('/events?')).slice(evCallsBefore);
+check('paging: fetches /events in 512-event pages until the feed is drained',
+  rPage.woke === true && statePage.lastSeq === 1100 && rPage.events.length === 1 && rPage.events[0].seq === 1100 && evCalls.length === 3 && evCalls.every((c) => c.url.includes('limit=512')) && evCalls[0].url.includes('since=0') && evCalls[1].url.includes('since=512') && evCalls[2].url.includes('since=1024'),
+  JSON.stringify({ rPage, evCalls: evCalls.map((c) => c.url) }));
+
+resetStub();
+modState.world = 'QuestWorld';
+modState.latestSeq = 2;
+modEvents = [
+  { seq: 1, timeMs: 1, type: 'quest_completed', data: { player: 'ClaudeBot', players: ['ClaudeBot'], questId: 5, code: 'AAAAAAAAAAAAAAAA', title: 'Q', chapterId: 1 } },
+  { seq: 2, timeMs: 2, type: 'quest_completed', data: { player: 'ClaudeBot', players: ['ClaudeBot'], questId: 5, code: 'AAAAAAAAAAAAAAAA', title: 'Q', chapterId: 1 } },
+];
+const stateDedupe = { lastSeq: 0, sessionId: 'dedupe-session', world: 'QuestWorld', wokenQuestKeys: [] };
+const promptsBeforeDedupe = promptCount();
+const rDedupe = await wakeOnce({ state: stateDedupe, modUrl, token: 'testtoken', wakeTypes: ['quest_completed'], dsh, cwd: 'D:/cwd', preset: 'storyweaver', log: false });
+check('quest dedupe: duplicate quest_completed in one batch wakes once and records the quest key',
+  rDedupe.woke === true && rDedupe.events.length === 1 && rDedupe.events[0].seq === 1 && stateDedupe.lastSeq === 2 && stateDedupe.wokenQuestKeys.length === 1 && stateDedupe.wokenQuestKeys[0] === 'AAAAAAAAAAAAAAAA|ClaudeBot' && promptCount() === promptsBeforeDedupe + 1,
+  JSON.stringify({ rDedupe, stateDedupe }));
+const stateDedupe2 = { lastSeq: 1, sessionId: 'dedupe-session', world: 'QuestWorld', wokenQuestKeys: ['AAAAAAAAAAAAAAAA|ClaudeBot'] };
+const promptsBeforeDedupe2 = promptCount();
+const rDedupe2 = await wakeOnce({ state: stateDedupe2, modUrl, token: 'testtoken', wakeTypes: ['quest_completed'], dsh, cwd: 'D:/cwd', preset: 'storyweaver', log: false });
+check('quest dedupe: a duplicate quest_completed in a later tick does not wake (seq still advances)',
+  rDedupe2.woke === false && stateDedupe2.lastSeq === 2 && promptCount() === promptsBeforeDedupe2, JSON.stringify({ rDedupe2, stateDedupe2 }));
+modEvents = [{ seq: 2, timeMs: 2, type: 'quest_completed', data: { players: ['ClaudeBot', 'Dev'], code: 'BBBBBBBBBBBBBBBB', title: 'Q2' } }];
+const stateDedupe3 = { lastSeq: 1, sessionId: 'dedupe-session', world: 'QuestWorld', wokenQuestKeys: ['BBBBBBBBBBBBBBBB|ClaudeBot,Dev'] };
+const rDedupe3 = await wakeOnce({ state: stateDedupe3, modUrl, token: 'testtoken', wakeTypes: ['quest_completed'], dsh, cwd: 'D:/cwd', preset: 'storyweaver', log: false });
+check('quest dedupe key sorts players (order-insensitive)', rDedupe3.woke === false && stateDedupe3.lastSeq === 2, JSON.stringify({ rDedupe3, stateDedupe3 }));
+
+resetStub();
+modState.world = 'RetryWorld';
+modState.latestSeq = 3;
+modEvents = [{ seq: 3, timeMs: 3, type: 'player_join', data: { player: 'Dev' } }];
+const stateRetry = { lastSeq: 2, sessionId: 'lost-session', world: 'RetryWorld', wokenQuestKeys: [] };
+const promptsBeforeRetry = promptCount();
+const createsBeforeRetry = createCount();
+promptFailRemaining = 1;
+const rRetry = await wakeOnce({ state: stateRetry, modUrl, token: 'testtoken', wakeTypes: ['player_join'], dsh, cwd: 'D:/cwd', preset: 'storyweaver', log: false });
+const retryPrompts = dshCalls.filter((c) => c.url === '/api/session/prompt').slice(promptsBeforeRetry).map((c) => c.body.payload.args.request.sessionId);
+check('prompt failure on a stored session rebuilds the session and retries once',
+  rRetry.woke === true && stateRetry.sessionId === 'sess-test' && stateRetry.lastSeq === 3 && createCount() === createsBeforeRetry + 1 && retryPrompts.length === 2 && retryPrompts[0] === 'lost-session' && retryPrompts[1] === 'sess-test',
+  JSON.stringify({ rRetry, stateRetry, retryPrompts }));
+
+const stateFail = { lastSeq: 2, sessionId: 'fail-session', world: 'RetryWorld', wokenQuestKeys: [] };
+promptFailRemaining = 2;
+let failThrew = null;
+try {
+  await wakeOnce({ state: stateFail, modUrl, token: 'testtoken', wakeTypes: ['player_join'], dsh, cwd: 'D:/cwd', preset: 'storyweaver', log: false });
+} catch (e) {
+  failThrew = e;
+}
+check('both prompt attempts failing throws and leaves lastSeq + quest keys untouched',
+  failThrew !== null && /stub prompt failure/.test(String(failThrew?.message || failThrew)) && stateFail.lastSeq === 2 && stateFail.wokenQuestKeys.length === 0,
+  JSON.stringify({ stateFail, err: String(failThrew?.message || failThrew) }));
+promptFailRemaining = 0;
+const rAfterFail = await wakeOnce({ state: stateFail, modUrl, token: 'testtoken', wakeTypes: ['player_join'], dsh, cwd: 'D:/cwd', preset: 'storyweaver', log: false });
+check('the failed tick is retried on the next wake and then advances lastSeq', rAfterFail.woke === true && stateFail.lastSeq === 3, JSON.stringify({ rAfterFail, stateFail }));
+
+const stateFile = path.join(tmpRun, 'waker-state.json');
+saveState(stateFile, { lastSeq: 7, sessionId: 's', world: 'W', wokenQuestKeys: ['k1', 'k2'] });
+const loaded = loadState(stateFile);
+check('saveState writes atomically (no leftover .tmp) and loadState round-trips',
+  !fs.existsSync(stateFile + '.tmp') && loaded.lastSeq === 7 && loaded.sessionId === 's' && loaded.world === 'W' && loaded.wokenQuestKeys.join(',') === 'k1,k2', JSON.stringify(loaded));
+check('loadState returns defaults for a missing state file', JSON.stringify(loadState(path.join(tmpRun, 'nope-state.json'))) === JSON.stringify({ lastSeq: 0, sessionId: null, world: null, wokenQuestKeys: [] }));
+fs.writeFileSync(stateFile, '{ broken state');
+check('loadState returns defaults for a corrupt state file', loadState(stateFile).lastSeq === 0 && loadState(stateFile).sessionId === null);
 
 await new Promise((r) => mcp.server.close(r));
 await new Promise((r) => modServer.close(r));

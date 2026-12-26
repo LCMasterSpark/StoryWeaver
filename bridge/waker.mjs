@@ -1,6 +1,9 @@
 // StoryWeaver event waker: polls the mod's /events feed and prompts a DSH session
 // (agent preset `storyweaver`) when something noteworthy happens.
 // First wake creates the session; later wakes reuse the sessionId kept in the state file.
+// R18 hardening: epoch reset when the game restarts (EventStore seq starts over), paged
+// /events pulls (512/page), quest_completed dedupe (code + sorted players), session
+// rebuild + one retry on prompt failure, atomic state save, timestamped logs.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -20,22 +23,58 @@ export const WAKE_TYPES = (process.env.STORYWEAVER_WAKE_TYPES || 'player_join,pl
   .split(',').map((s) => s.trim()).filter(Boolean);
 const STATE_FILE = process.env.STORYWEAVER_WAKER_STATE || path.join(HERE, '.waker-state.json');
 
-function loadState(file) {
-  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return { lastSeq: 0, sessionId: null }; }
-}
-function saveState(file, state) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify(state, null, 2));
+const PAGE_LIMIT = 512;
+const MAX_PAGES = 40; // ponytail: 40 pages = ~20k events per tick; raise only if a tick ever starves the 512-event ring
+export const MAX_QUEST_KEYS = 1000;
+
+const stamp = () => new Date().toISOString();
+function log(msg) { console.log(`[${stamp()}] [storyweaver-waker] ${msg}`); }
+function logErr(msg) { console.error(`[${stamp()}] [storyweaver-waker] ${msg}`); }
+
+export function loadState(file) {
+  try {
+    const s = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (!s || typeof s !== 'object' || Array.isArray(s)) throw new Error('state is not an object');
+    return {
+      lastSeq: Number.isFinite(s.lastSeq) ? s.lastSeq : 0,
+      sessionId: typeof s.sessionId === 'string' && s.sessionId ? s.sessionId : null,
+      world: typeof s.world === 'string' && s.world ? s.world : null,
+      wokenQuestKeys: Array.isArray(s.wokenQuestKeys) ? s.wokenQuestKeys.filter((k) => typeof k === 'string') : [],
+    };
+  } catch {
+    return { lastSeq: 0, sessionId: null, world: null, wokenQuestKeys: [] };
+  }
 }
 
-async function fetchEvents(modUrl, token, since) {
-  const res = await fetch(modUrl + '/events?since=' + since + '&limit=512', {
+export function saveState(file, state) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = file + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(state, null, 2));
+  fs.renameSync(tmp, file);
+}
+
+async function fetchEvents(modUrl, token, since, limit) {
+  const res = await fetch(modUrl + '/events?since=' + since + '&limit=' + limit, {
     headers: token ? { Authorization: 'Bearer ' + token } : {},
     signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) throw new Error('mod /events HTTP ' + res.status);
   const data = await res.json();
   return Array.isArray(data.events) ? data.events : [];
+}
+
+async function fetchAllEvents(modUrl, token, since) {
+  const all = [];
+  let cursor = since || 0;
+  for (let pages = 0; pages < MAX_PAGES; pages++) {
+    const page = await fetchEvents(modUrl, token, cursor, PAGE_LIMIT);
+    if (!page.length) break;
+    all.push(...page);
+    const last = page.reduce((m, e) => Math.max(m, Number(e.seq) || 0), cursor);
+    if (page.length < PAGE_LIMIT || last <= cursor) break;
+    cursor = last;
+  }
+  return all;
 }
 
 async function fetchState(modUrl, token) {
@@ -66,38 +105,104 @@ export function buildPrompt(events, state = {}) {
   ].join('\n');
 }
 
+export function questKey(event) {
+  const d = event?.data || {};
+  const players = Array.isArray(d.players) ? d.players : (d.player ? [d.player] : []);
+  return String(d.code || '') + '|' + [...new Set(players.map(String))].sort().join(',');
+}
+
+// Keep the state coherent with a (possibly restarted) game server:
+// - world change -> new world: reset seq, drop the old session, clear quest dedupe keys
+// - latestSeq < lastSeq -> EventStore seq restarted (game restart): reset seq + clear quest keys
+export function syncEpoch(state, stateInfo, { logChanges = true } = {}) {
+  const notes = [];
+  if (!Array.isArray(state.wokenQuestKeys)) state.wokenQuestKeys = [];
+  const world = stateInfo && typeof stateInfo.world === 'string' && stateInfo.world ? stateInfo.world : null;
+  if (world && state.world && state.world !== world) {
+    notes.push(`world changed (${state.world} -> ${world}): resetting lastSeq, session and quest keys`);
+    state.world = world;
+    state.lastSeq = 0;
+    state.sessionId = null;
+    state.wokenQuestKeys = [];
+  } else if (world && !state.world) {
+    state.world = world;
+  }
+  const latestSeq = Number.isFinite(stateInfo?.latestSeq) ? stateInfo.latestSeq : null;
+  if (latestSeq !== null && latestSeq < (state.lastSeq || 0)) {
+    notes.push(`seq epoch reset (latestSeq ${latestSeq} < lastSeq ${state.lastSeq})`);
+    state.lastSeq = 0;
+    state.wokenQuestKeys = [];
+  }
+  if (logChanges) for (const n of notes) log(n);
+  return notes;
+}
+
 export async function wakeOnce(opts) {
   const { state, modUrl, token, dsh } = opts;
   const wakeTypes = opts.wakeTypes ?? WAKE_TYPES;
-  const events = await fetchEvents(modUrl, token, state.lastSeq || 0);
-  const latest = events.reduce((m, e) => Math.max(m, e.seq || 0), state.lastSeq || 0);
-  const hit = events.filter((e) => wakeTypes.includes(e.type));
-  if (!hit.length) { state.lastSeq = latest; return { woke: false, events: [] }; }
-  const api = dsh || new DshApi(opts.dshUrl || DSH_URL);
-  if (!state.sessionId) {
-    state.sessionId = await api.createSession({ cwd: opts.cwd || CWD, agentPreset: opts.preset || PRESET });
-    // A DSH session created through the API has no model until selectModel is called.
-    const selection = opts.model ?? (await api.modelCatalog()).default;
-    if (!selection) throw new Error('DSH modelCatalog has no default model; pass opts.model');
-    await api.selectModel(state.sessionId, selection);
-  }
+  const quiet = opts.log === false;
   const stateInfo = await fetchState(modUrl, token);
-  await api.promptSession(state.sessionId, buildPrompt(hit, stateInfo));
+  const notes = syncEpoch(state, stateInfo, { logChanges: !quiet });
+  const events = await fetchAllEvents(modUrl, token, state.lastSeq || 0);
+  const latest = events.reduce((m, e) => Math.max(m, e.seq || 0), state.lastSeq || 0);
+  const seen = new Set(state.wokenQuestKeys || []);
+  const hits = [];
+  for (const e of events) {
+    if (!wakeTypes.includes(e.type)) continue;
+    if (e.type === 'quest_completed') {
+      const k = questKey(e);
+      if (seen.has(k)) {
+        if (!quiet) log('ignored duplicate quest_completed: ' + k);
+        continue;
+      }
+      seen.add(k); // also collapse duplicates inside the same batch
+    }
+    hits.push(e);
+  }
+  if (!hits.length) { state.lastSeq = latest; return { woke: false, events: [], notes }; }
+  const api = dsh || new DshApi(opts.dshUrl || DSH_URL);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      if (!state.sessionId) {
+        state.sessionId = await api.createSession({ cwd: opts.cwd || CWD, agentPreset: opts.preset || PRESET });
+        // A DSH session created through the API has no model until selectModel is called.
+        const selection = opts.model ?? (await api.modelCatalog()).default;
+        if (!selection) throw new Error('DSH modelCatalog has no default model; pass opts.model');
+        await api.selectModel(state.sessionId, selection);
+      }
+      await api.promptSession(state.sessionId, buildPrompt(hits, stateInfo));
+      break;
+    } catch (e) {
+      state.sessionId = null;
+      if (attempt === 0) {
+        if (!quiet) log('prompt failed (' + (e?.message ?? e) + '); recreating session and retrying once');
+        continue;
+      }
+      throw e;
+    }
+  }
   state.lastSeq = latest;
-  return { woke: true, events: hit, sessionId: state.sessionId };
+  for (const e of hits) {
+    if (e.type !== 'quest_completed') continue;
+    const k = questKey(e);
+    if (!state.wokenQuestKeys.includes(k)) state.wokenQuestKeys.push(k);
+  }
+  if (state.wokenQuestKeys.length > MAX_QUEST_KEYS) state.wokenQuestKeys = state.wokenQuestKeys.slice(-MAX_QUEST_KEYS);
+  return { woke: true, events: hits, sessionId: state.sessionId, notes };
 }
 
 async function main() {
   const token = readModToken();
   const state = loadState(STATE_FILE);
-  console.log(`[storyweaver-waker] watching ${MOD_URL} -> DSH ${DSH_URL} preset=${PRESET} types=${WAKE_TYPES.join(',')} every ${POLL_MS}ms`);
+  log(`watching ${MOD_URL} -> DSH ${DSH_URL} preset=${PRESET} types=${WAKE_TYPES.join(',')} every ${POLL_MS}ms`);
   for (;;) {
     try {
       const r = await wakeOnce({ state, modUrl: MOD_URL, token, dshUrl: DSH_URL });
       saveState(STATE_FILE, state);
-      if (r.woke) console.log(`[storyweaver-waker] woke session ${r.sessionId} for ${r.events.map((e) => e.type).join(', ')} (lastSeq=${state.lastSeq})`);
+      if (r.woke) log(`woke session ${r.sessionId} for ${r.events.map((e) => e.type).join(', ')} (lastSeq=${state.lastSeq})`);
     } catch (e) {
-      console.error('[storyweaver-waker] tick failed: ' + (e?.message ?? e));
+      logErr('tick failed: ' + (e?.message ?? e));
+      try { saveState(STATE_FILE, state); } catch (se) { logErr('state save failed: ' + (se?.message ?? se)); }
     }
     if (process.argv.includes('--once')) return;
     await new Promise((r) => setTimeout(r, POLL_MS));
@@ -105,4 +210,4 @@ async function main() {
 }
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
-if (isMain) main().catch((e) => { console.error('[storyweaver-waker] fatal: ' + (e?.message ?? e)); process.exit(1); });
+if (isMain) main().catch((e) => { logErr('fatal: ' + (e?.message ?? e)); process.exit(1); });
