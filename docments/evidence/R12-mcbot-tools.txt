@@ -1,0 +1,21 @@
+R12 DSH session mcbot tool evidence (2026-12-26)
+
+=== session 1 (get-position / find-blocks / list-inventory) ===
+[tool/call] mcp__mcbot__get-position "{}"
+[tool/result] isError=false Current position: (0, 90, -5)
+[tool/call] mcp__mcbot__find-blocks "{\"blockType\":\"oak_log\",\"count\":5,\"maxDistance\":48}"
+[tool/result] isError=false Found 5 oak_log block(s) within 48 blocks: | 1. (3, 90, -5) | 2. (3, 89, -5) | 3. (3, 91, -5) | 4. (3, 92, -5) | 5. (3, 93, -5)
+[tool/call] mcp__mcbot__list-inventory "{}"
+[tool/result] isError=false Inventory is empty
+[assistant] 1) **get-position:** `Current position: (0, 90, -5)` |  | 2) **find-blocks** (`oak_log`, count 5, maxDistance 48): | ``` | Found 5 oak_log block(s) within 48 blocks: | 1. (3, 90, -5) | 2. (3, 89, -5) | 3. (3, 91, -5) | 4. (3, 92, -5) | 5. (3, 93, -5) | ``` |  | 3) **list-inventory:** `Inventory is empty`
+[turn/end] {"kind":"completed"}
+
+=== session 2 (read-chat / send-chat / get-position) ===
+[tool/call] mcp__mcbot__read-chat "{\"count\":5}"
+[tool/result] isError=false Found 1 chat message(s): |  | 1. 2026-12-26T09:40:45.659Z - Dev: Hello ClaudeBot, this is Dev - R12 chat test | 
+[tool/call] mcp__mcbot__send-chat "{\"message\":\"ClaudeBot here via mcbot - R12 send-chat test\"}"
+[tool/result] isError=false Sent message: "ClaudeBot here via mcbot - R12 send-chat test"
+[tool/call] mcp__mcbot__get-position "{}"
+[tool/result] isError=false Current position: (0, 90, -5)
+[assistant] All three calls ran once, in order: |  | 1. **read-chat (count 5)** — 1 message found: |    `2026-12-26T09:40:45.659Z - Dev: Hello ClaudeBot, this is Dev - R12 chat test` | 2. **send-chat** — raw result: `Sent message: "ClaudeBot here via mcbot - R12 send-chat test"` | 3. **get-position** — raw result: `Current position: (0, 90, -5)`
+[turn/end] {"kind":"completed"}

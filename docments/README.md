@@ -28,7 +28,7 @@ MC mod (Forge 1.20.1 → 1.21.1 NeoForge)  ←HTTP 127.0.0.1+token→  bridge (N
 
 ## 当前状态
 
-R1–R11 已完成（块 1：S1–S3 地基与最小骨架；块 2 方向一 R6：FTB 只读接入；R7：FTB 写任务；R8：任务完成事件回传；R9：剧情书起步；R10：闭环验收与播报设置最小集）：仓库/流程文档；PCL 1.20.1 Forge 实例 + FTB 三件套；`mod/` Forge 脚手架（modid `storyweaver`）；本地 HTTP 桥（127.0.0.1:25585 + Bearer token，`/state`、`/events`、`/tool/say`、`/tool/title`）、事件采集（join/leave/death/advancement/chat）、core JUnit 测试；`bridge/` Node MCP server + 事件唤醒器；`dsh-plugin/storyweaver-dsh`（`storyweaver` preset + `mcp__storyweaver__*` 工具）。端到端已验证：加入世界/进度事件唤醒 DSH 会话，宿主调用工具并向游戏内 say/title（见 [DEVLOG.md](DEVLOG.md)）。
+R1–R12 已完成（块 1：S1–S3 地基与最小骨架；块 2 方向一 R6：FTB 只读接入；R7：FTB 写任务；R8：任务完成事件回传；R9：剧情书起步；R10：闭环验收与播报设置最小集）：仓库/流程文档；PCL 1.20.1 Forge 实例 + FTB 三件套；`mod/` Forge 脚手架（modid `storyweaver`）；本地 HTTP 桥（127.0.0.1:25585 + Bearer token，`/state`、`/events`、`/tool/say`、`/tool/title`）、事件采集（join/leave/death/advancement/chat）、core JUnit 测试；`bridge/` Node MCP server + 事件唤醒器；`dsh-plugin/storyweaver-dsh`（`storyweaver` preset + `mcp__storyweaver__*` 工具）。端到端已验证：加入世界/进度事件唤醒 DSH 会话，宿主调用工具并向游戏内 say/title（见 [DEVLOG.md](DEVLOG.md)）。
 
 R6 已完成：FTB Quests 只读工具 `ftb_list_chapters` / `ftb_list_quests` / `ftb_get_progress`（mod 侧 `GET /ftb/*` + MCP 工具，Bearer 鉴权），runClient 加载 FTB 四件套读真实任务书（实测 7 mods）。
 
@@ -42,4 +42,6 @@ R10 已完成：游戏内完整闭环「事件 → 剧情 → 新任务（after_
 
 R11 已完成：mcbot 接入——把 `yuniko-software/minecraft-mcp-server` v2.0.4（Mineflayer + stdio MCP）封装成 DSH bundle `dsh-plugin/mcbot-dsh`（`@deepseek-ai/dsh-mcp-client` stdio，DSH runtime node 起 `vendor/minecraft-mcp-server/dist/main.js`，`--host 127.0.0.1 --port 25565 --username ClaudeBot`），安装后 `include:mcbot` active；DSH 会话（standard preset）可见并调用 21 个 `mcp__mcbot__*` 工具（无 MC 时 `get-position` 按预期回传连接错误）。
 
-下一步：块 3（mcbot 接入与试玩，R11–R15）进行中——R11 已完成；下一步 R12（runClient 世界「Open to LAN」，实测 bot 进入 Forge 1.20.1 世界与核心工具 + `send-chat`）。
+R12 已完成：runClient 世界 `/publish true survival` 开 LAN（端口 51076，1.20.1 语法 `publish [<allowCommands>] [<gameMode>]`，端口随机），ClaudeBot 真实进入 Forge 1.20.1 LAN 世界（integrated server 离线模式）；DSH `standard` 会话通过 `mcp__mcbot__*` 调 `get-position` → `(0, 90, -5)`、`find-blocks oak_log` → 5 个原木、`list-inventory` → 空、`read-chat` 读到 Dev 聊天、`send-chat` 消息出现在玩家聊天栏与 mod 事件流（seq3 player_join / seq4 advancement / seq5–7 chat）。mineflayer 4.39.1 兼容 1.20.1，无需换分支。
+
+下一步：块 3 进行中——R12 已完成；下一步 R13（用 mcbot 试玩到点燃并进入下界，记录进度/位置/截图/日志/卡点）。

@@ -1,0 +1,26 @@
+R12 LAN/bot evidence (2026-12-26)
+- /publish attempts: "Invalid boolean, expected 'true' or 'false' but found '25565'" -> "Unknown game mode: 25565" -> `/publish true survival` OK
+- LAN: IntegratedServer Started serving on 51076; "Local game hosted on port [51076]"; MC pid 46036 listens on 0.0.0.0:51076
+- cordis.patch.yml --port changed 25565 -> 51076; include:mcbot disabled->enabled
+- state after send-chat: {"world":"New World","playerCount":2,"latestSeq":7,...,"players":[{"name":"Dev",...,"x":7.42,"y":84.0,"z":-0.58},{"name":"ClaudeBot","uuid":"313c66c6-...","dimension":"minecraft:overworld","x":0.5,"y":90.0,"z":-4.5}]}
+- events: seq3 player_join ClaudeBot; seq4 advancement recipes/decorations/crafting_table; seq5 chat "LLM-powered bot ready to receive instructions!"; seq6 chat Dev; seq7 chat ClaudeBot "ClaudeBot here via mcbot - R12 send-chat test"
+- /state before: narration=false, language=en_us, channels=[] (left from R10 Run C)
+
+--- latest.log excerpt ---
+[2612月2026 17:35:48.480] [Server thread/INFO] [storyweaver/]: StoryWeaver hooked FTB Quests quest_completed events
+[2612月2026 17:35:48.483] [Server thread/INFO] [storyweaver-story/]: StoryWeaver loaded story book from .\saves\New World\.\storyweaver\story.json
+[2612月2026 17:35:48.496] [Server thread/INFO] [storyweaver-bridge/]: StoryWeaver bridge bound to http://127.0.0.1:25585
+[2612月2026 17:35:50.172] [Server thread/INFO] [net.minecraft.server.players.PlayerList/]: Dev[local:E:83971354] logged in with entity id 223 at (7.42255127928901, 84.0, -0.5800418250154242)
+[2612月2026 17:35:50.228] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Dev joined the game
+[2612月2026 17:38:03.925] [Server thread/INFO] [net.minecraft.client.server.IntegratedServer/]: Started serving on 51076
+[2612月2026 17:38:03.937] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Dev: Local game hosted on port [51076]]
+[2612月2026 17:38:03.947] [Render thread/INFO] [net.minecraft.client.gui.components.ChatComponent/]: [System] [CHAT] Local game hosted on port [51076]
+[2612月2026 17:39:12.510] [Server thread/INFO] [net.minecraft.server.players.PlayerList/]: ClaudeBot[/127.0.0.1:58282] logged in with entity id 1008 at (0.5, 90.0, -4.5)
+[2612月2026 17:39:12.516] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: ClaudeBot joined the game
+[2612月2026 17:39:12.520] [Render thread/INFO] [net.minecraft.client.gui.components.ChatComponent/]: [System] [CHAT] ClaudeBot joined the game
+[2612月2026 17:39:13.612] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Not Secure] <ClaudeBot> LLM-powered bot ready to receive instructions!
+[2612月2026 17:39:13.626] [Render thread/INFO] [net.minecraft.client.gui.components.ChatComponent/]: [Not Secure] [CHAT] <ClaudeBot> LLM-powered bot ready to receive instructions!
+[2612月2026 17:40:45.657] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Not Secure] <Dev> Hello ClaudeBot, this is Dev - R12 chat test
+[2612月2026 17:40:45.664] [Render thread/INFO] [net.minecraft.client.gui.components.ChatComponent/]: [CHAT] <Dev> Hello ClaudeBot, this is Dev - R12 chat test
+[2612月2026 17:41:00.659] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Not Secure] <ClaudeBot> ClaudeBot here via mcbot - R12 send-chat test
+[2612月2026 17:41:00.668] [Render thread/INFO] [net.minecraft.client.gui.components.ChatComponent/]: [Not Secure] [CHAT] <ClaudeBot> ClaudeBot here via mcbot - R12 send-chat test

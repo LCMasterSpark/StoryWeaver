@@ -4,6 +4,34 @@
 
 ---
 
+## R12 — mcbot 功能测试（LAN 世界真实 bot 连接 + 核心工具）（2026-12-26）
+
+**目标**：runClient 世界「Open to LAN」，bot（ClaudeBot）加入；实测 `get-position` / `find-blocks` / `list-inventory` / `read-chat` / `send-chat` 等核心工具。验收：bot 真实进入 Forge 1.20.1 LAN 世界；读取类工具返回真实数据；`send-chat` 在玩家聊天栏可见。
+**不做**：R13 试玩到进下界（下轮）、R14 bot 驱动真实事件、R15 收尾、块 4、AI ADD MODS；不改 mod/bridge 业务代码。
+
+**改动**
+- `dsh-plugin/mcbot-dsh/cordis.patch.yml`：`--port 25565` → `51076`（1.20.1 LAN 端口由 `/publish` 随机选：`Local game hosted on port [51076]`），注释说明按日志改端口；改后 `include:mcbot` disable→enable 重启 MCP client 进程（`mcp:mcbot` 重新出现在 MCP server 列表）。
+- 无 mod/bridge 代码改动。
+
+**验收证据**（留档 `docments/evidence/R12-chat.png`、`R12-mcbot-tools.txt`、`R12-log.txt`）
+- runClient18 入世界：17:35:48 `StoryWeaver loaded story book`、`bridge bound to http://127.0.0.1:25585`；17:35:50 `Dev joined the game`；`/state` 正常。
+- 开 LAN：`/publish 25565` → `Invalid boolean, expected 'true' or 'false' but found '25565'`；`/publish true 25565` → `Unknown game mode: 25565`（1.20.1 语法 `publish [<allowCommands>] [<gameMode>]`，无端口参数）；`/publish true survival` 成功 → `Started serving on 51076`、`[Dev: Local game hosted on port [51076]]`；MC 进程监听 `0.0.0.0:51076`。
+- bot 登录：17:39:12 `ClaudeBot[/127.0.0.1:58282] logged in with entity id 1008 at (0.5, 90.0, -4.5)`、`ClaudeBot joined the game`（integrated server 离线模式，无正版会话可入）。mod 事件流：seq3 `player_join ClaudeBot`、seq4 `advancement recipes/decorations/crafting_table`、seq5 `chat "LLM-powered bot ready to receive instructions!"`（bot 自动招呼）。
+- DSH 会话 `session-ed20c36e-9a75-49a3-96f4-9d03a16c6018`（agentPreset standard）调 `mcp__mcbot__*`：`get-position` → `Current position: (0, 90, -5)`；`find-blocks oak_log count 5 maxDistance 48` → 5 个橡木原木 `(3,89..93,-5)`；`list-inventory` → `Inventory is empty`。
+- 玩家 Dev 游戏内聊天 `Hello ClaudeBot, this is Dev - R12 chat test`（`posttype`，17:40:45）→ 事件 seq6 `chat Dev`；DSH 会话 `session-2d588a5a-c45e-46a5-9651-93238b98cd41` 调 `read-chat count 5` → `Found 1 chat message(s): 2026-12-26T09:40:45.659Z - Dev: Hello ClaudeBot, this is Dev - R12 chat test`；调 `send-chat "ClaudeBot here via mcbot - R12 send-chat test"` → 服务端日志 17:41:00 `[Not Secure] <ClaudeBot> ClaudeBot here via mcbot - R12 send-chat test`（Render thread ChatComponent 同步）→ 事件 seq7 `chat ClaudeBot`；`/state` playerCount=2（Dev+ClaudeBot）、ClaudeBot 在 `(0.5,90,-4.5) minecraft:overworld`。截图 `R12-chat.png`：打开聊天框可见 bot 加入与两条消息。
+- 结论：**mineflayer 4.39.1 对 Forge 1.20.1 LAN 兼容**，无需换 AhmadTariq1337/Kagurazaka135 分支；读取类工具返回真实数据、`send-chat` 在玩家聊天栏可见。
+
+**失败与回退**
+- 截图脚本最初 DPI-unaware（PowerShell CopyFromScreen 只截到左上 1707×1067；按 ×1.5 换算坐标点击打到别处、无副作用）→ 改为截图/点击都先 `SetProcessDPIAware()`、用物理像素坐标；随后统一走 DSH 官方 CUA（`app.getWindow` 的 `click([x,y])`、`getScreenshot()`、`pressKey`）与既有 `posttype.py`。
+- `/publish` 参数误判为端口 → 由报错得知第二参数是 gameMode；改用 `/publish true survival`。
+- LAN 端口随机（51076）→ 改 `cordis.patch.yml` 的 `--port` 并重启 `include:mcbot`（disable→enable）；每次 publish 需重复，R15 脚本化。
+- bot 坐标 `(0,90,-5)` 与世界出生点 `(0.5,90,-4.5)` 一致（在出生平台上空/平台），玩家 Dev 在 `(7.42,84,-0.58)` 的石头坑底；R13 需先让 bot 移动。
+
+**偏差与遗留**
+- LAN 端口未自动化；当前世界 `narration=false`、`language=en_us`、`channels=[]`（R10 Run C 残留），R14 要播报需改 common config 并重启 runClient（Forge 不热重载）。
+- runClient18 仍开着（R13 继续同一 LAN 会话）；`cordis.patch.yml` 改动未 commit（随 R12 一起提交）。
+- 下一步 R13：用 mcbot 驱动 bot 从出生点出发，采集橡木→工作台/木镐→石镐→铁矿→钻石→黑曜石（挖或岩浆+水浇铸）→打火石→造并点燃下界传送门→真正进入下界；记录进度/位置/截图/日志/卡点与对 `/events` 的影响。
+
 ## R11 — mcbot 接入（yuniko minecraft-mcp-server → DSH bundle `mcbot`）（2026-12-26）
 
 **目标**：把 `yuniko-software/minecraft-mcp-server`（Mineflayer + stdio MCP）封装成 DSH bundle `dsh-plugin/mcbot-dsh`（`@deepseek-ai/dsh-mcp-client` stdio transport，node 用 DSH runtime），安装进 DSH。验收：`plugin_manager install_bundle` 应用成功且 enabled；DSH 会话能看到并调用 `mcp__mcbot__*` 工具。
@@ -437,3 +465,8 @@
 - 2026-12-26 R11：mcbot 以 `@local/mcbot-dsh` link 方式安装，stdio 的 command 用 DSH runtime node 绝对路径、args 指向 vendor 的 `dist/main.js`、cwd 为 vendor；DSH `@deepseek-ai/dsh-mcp-client` 的 `serverName: mcbot` 决定工具前缀 `mcp__mcbot__`（rawName 连字符保留）。
 - 2026-12-26 R11：上游 minecraft-mcp-server v2.0.4 在 pnpm 严格 node_modules 下缺 `prismarine-item` 声明（`furnace-tools.ts` 实际 import），在 vendor package.json 补 `prismarine-item: ^1.18.0`；prepare 脚本依赖 npm，构建时手动 `tsc -p tsconfig.build.json`。
 - 2026-12-26 R11：无 MC 运行时 bot `ECONNREFUSED 127.0.0.1:25565` 只进 stderr；`SUPPORTED_MINECRAFT_VERSION='1.21.11'` 仅是连不上时提示文案，不限制 mineflayer 版本；R12 实测 1.20.1 LAN 连接。
+
+- 2026-12-26 R12：1.20.1 开 LAN 用 `/publish [<allowCommands>] [<gameMode>]`（无端口参数，端口随机；本次 51076，写在 `[Dev: Local game hosted on port [51076]]` 日志行）；bot 无正版会话也能进 LAN（integrated server 离线模式）。
+- 2026-12-26 R12：改 mcbot 目标端口需改 `dsh-plugin/mcbot-dsh/cordis.patch.yml` 的 `--port` 后对 `include:mcbot` 执行 disable→enable（重启 `@deepseek-ai/dsh-mcp-client` 子进程）；R15 做自动读取端口的启动脚本/文档。
+- 2026-12-26 R12：真机验证 mineflayer 4.39.1 对 Forge 1.20.1 LAN 兼容（无协议报错），无需换上游分支；bot 自动发的开场 chat、player_join、advancement 已真实进 mod `/events`（R14 可直接用）。
+- 2026-12-26 R12：电脑操控统一走 DSH 官方 CUA（`win.getScreenshot()` 返回 858×527 窗口图；`win.click([x,y])` 为截图坐标；`win.pressKey('Escape')` 有效），聊天命令注入仍用 `posttype.py`；截图/点击脚本必须 DPI-aware。
