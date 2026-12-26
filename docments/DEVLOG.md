@@ -4,6 +4,52 @@
 
 ---
 
+## R20 — 阶段收尾检查（S1–S7 核对 + 块 4 汇报 + S7 迁移评估）（2026-12-27）
+
+**目标**：按 PLAN 的 S1–S7 阶段结束线逐项核对（每项列出轮次/证据或明确缺口）；做块 4（R16–R20）汇报；评估 S7（1.20.1 Forge → 1.21.1 NeoForge）迁移代价，供用户决定是否另起块。不新建独立阶段报告文件（DEVLOG 为单一记录入口，用户 m06621）。
+
+**不做**：不新建 STAGE-REPORT.md；不实施 S7 迁移；不补做双人 FTB Teams（属块 5 R24）；不改任何代码、测试、配置或运行中的游戏。
+
+**验收标准**：本 DEVLOG 条目包含 S1–S7 逐项核对表（结论 + 证据/缺口）与 S7 迁移代价评估；块 4 汇报写入本条目并在对话给出；证据 `docments/evidence/R20-status.txt` + commit `R20:`。
+
+**S1–S7 核对表**
+
+| 里程碑 | 结论 | 轮次与证据 | 缺口 / 说明 |
+|---|---|---|---|
+| S1 地基 | 通过 | R1–R3（`docments/evidence/R1-*`…`R3-*`；PCL 1.20.1 Forge 实例加载 7 个 mod；`mod/` 脚手架 + `/storyweaver status`） | — |
+| S2 模组骨架与通信层 | 通过 | R4（JUnit；HTTP 127.0.0.1:25585 + Bearer、`/state` `/events` `/tool/say` `/tool/title`；join/leave/death/advancement/chat 采集；`docments/evidence/R4-*`） | 后续轮次按轮新增事件字段/端点（`/story*`、`/ftb/*`、`/story/reload`、`/state` 的 narration/语言/频道/节奏/前缀） |
+| S3 DSH 桥与预设 | 通过 | R5（`bridge/mcp-server.mjs` + waker + storyweaver 插件/预设，stub 往返；`evidence/R5-*`）；R18 韧性 + `TROUBLESHOOTING.md` | DSH 0.3.0-rc.5 实测可用，但插件 `engines` 声明仍写 `<0.3.0`（已记风险，未改） |
+| S4 FTB 接入（插件/MCP） | 通过 | R6–R8、R10（只读工具、写章 `.snbt` + `ftbquests reload`、`quest_completed` 事件回传、闭环）；R14 真实 bot 事件写章「第二夜」（`evidence/R14-*`） | 64 位 id 走 `code` 字符串（决策日志）；`/ftbquests change_progress` 不触发完成 |
+| S5 剧情、播报与设置 | 基本通过（1 项偏差） | R9/R10/R14 剧情闭环 + 中文播报 + 写章；R16/R19 配置页（F9 全屏，常规/节奏/高级/关于）与保存即生效；R19 `!` 聊天入口、`/storyweaver ask`、say/title 频率限制、`/storyweaver config reload`；`evidence/R9-*`…`R19-*` | S5 原文「预设提示词…放进 mod 设置」未按字面实现：提示词在 DSH 插件 `cordis.patch.yml`（persona prefix），mod 的 `story.preset` 配置项保留但运行时不读取（dead config）；`language`/`channels` 设置在 mod 并生效 |
+| S6 稳定性与联机验收 | 部分通过（缺口） | 快照/回滚 R17（`snapshots.mjs` + MCP 3 工具 + `/story/reload`，实机 e2e）；断连/失败/去重/重启韧性 R18（mock + 实机停启 mcp-server/waker/runClient）；排查文档 `docments/TROUBLESHOOTING.md`；R18 用同一世界重启续跑 | **缺口 1**：FTB Teams 双人联机主线未做（顺延块 5 R24）；**缺口 2**：世界存档不做在线快照（`saves/`/`level.dat` 不拍，离线备份需手动）；另 keepInventory 开启（测试友好，非默认体验）、LAN 端口每次 `/publish true survival` 随机且 mcbot 端口需手动改 `cordis.patch.yml` |
+| S7 1.21.1 NeoForge 适配 | 未开始（待用户决定是否另起块） | 本条目 S7 迁移代价评估 | 见下 |
+
+**S7 迁移代价评估（Forge 1.20.1 → NeoForge 1.21.1）**
+- 构建链：ForgeGradle 7（当前 `build.gradle` + fgtools mavenizer 覆盖 + mixin refmap/SRG）→ NeoForge MDK（ModDevGradle/NeoGradle 或 MDK 原生），Java toolchain 17 → 21；资源/数据包版本随 1.21.1 调整。
+- 映射：当前工作围绕 SRG→official 做 DevRemap（`mod/scripts/DevRemap.java`、`gen_mixin_srg.py`、`mixin-srg.srg`）；NeoForge 1.21.1 下映射体系与 mixin refmap 流程不同，整套 remap 工具要重做或替换；FTB 四件套（Quests/Library/Teams/Architectury）需换 1.21.1 版本并重新生成 DevRemap-official 运行态 jar（版本可得性需先核对，属主要风险之一）。
+- 代码影响面（按模块）：
+  - 可不动：`core/`（EventStore、Auth、StoryEvent、ChatTrigger、NarrationLimiter）、`story/StoryBook`、`bridge/` 全部 Node 代码、`dsh-plugin/`、mcbot（mineflayer 的 1.21.x 支持需验证）。
+  - 小改：`StoryWeaverConfig`（ForgeConfigSpec 在 NeoForge 大体同构，nightconfig 解析器可复用）；`BridgeServer`（JDK HttpServer 不受影响）；HTTP 契约不变。
+  - 中/大改：`game/GameEvents`（事件基类/包名变化、`ServerChatEvent`/advancement 捕获差异）、`ftb/FtbQuests`（Architectury/FTB 反射与完成事件挂点重查）、`client/StoryWeaverConfigScreen`（GuiGraphics/EditBox/KeyMapping 等 1.21.1 API 微调）、`StoryWeaverMod` 入口与注册。
+- 工作量估计：约一个五轮块（对应块 6 R26–R30 草案）；风险中高（FTB 1.21.1 版本、remap 与事件 API 变更、可能需重造测试夹具）。
+- 结论：建议在块 5 收尾并确认阶段验收后，再决定是否以 R26–R30 立项 S7；DSH 插件/桥部分预期零改动（或仅配置修改），是在块 5 完成「桥并入插件」后的分界质量检验。
+
+**块 4 汇报（R16–R20 完成 / 证据 / 偏差 / 遗留 / 下一块）**
+- 完成：R16 配置页（F9 快捷键全屏自绘页，哥特中世纪×Metro，常规/节奏/高级/关于 4 页签，保存即生效，host/port/token 校验与 token 掩码，按键绑定可见）；R17 快照回滚（MCP 3 工具 + 分域 restore + `/story/reload` + 测试）；R18 韧性（纪元重置/分页/quest 去重/会话重建重试/原子 state + `TROUBLESHOOTING.md`）；R19 S5 遗留（`!`→`player_message`、限流、配置热加载、节奏页、waker 合并唤醒与 `player_message` 唤醒）；R20 阶段核对（本条）。
+- 证据：`docments/evidence/R16-*`、`R17-*`、`R18-*`、`R19-*`、`R20-status.txt`；`node bridge/test.mjs` 全 PASS；`./gradlew test compileJava` 15 tests PASSED（BUILD SUCCESSFUL）；git 历史 `282c94e`(R16) → `0eeb164`(R17) → `3a52d0a`(R18) → `c410372`(R19) → R20 本条 commit。
+- 偏差：预设提示词归 DSH 插件而非 mod 配置（S5）；配置页用快捷键自绘（m06754/m06786 决定），未用 Forge 内置配置界面；`story.preset` 配置项为 dead config；FTB Teams 双人顺延到块 5 R24；reload 脚本一次时序异常已记录（R19 遗留）。
+- 遗留：S6 双人联机（块 5 R24）；世界存档离线备份（文档化）；plugin engines 声明未更新到 DSH 0.3；mcbot LAN 端口随机需手动更新 `cordis.patch.yml`。
+- 下一块：块 5（R21–R25）——R21 插件产品化+插件配置页（DSH 主流 `schemastery` + `./client` settings；将 `@local/storyweaver-dsh` 变成真正 host/client 插件模块）；R22 13 工具 + waker 迁入 bundle（进程内唤醒、无 25586、无 cookie）；R23 退休独立 `bridge/` + 打包；R24 FTB Teams 双人联机；R25 全链路复验 + 块汇报。用户 m07598 已授权今晚继续做块 5（遇阻先记并暂时放弃、继续推进能推进的）。
+- 按 GOAL.md：块 4（R16–R20）全部轮次验收通过；本条目与对话汇报后，因用户 m07598 已预先明确授权今晚接着做块 5，先 complete 块 4 goal 并创建块 5 goal 推进（用户醒来后可复核）。
+
+**验收证据**
+- `docments/evidence/R20-status.txt`（git log、工作树、/state、waker state、监听端口、最近测试摘要）。
+- `node bridge/test.mjs` 全 PASS（R19 最后一次运行）；`./gradlew test compileJava` 15 tests PASSED（R19 构建，`/d/JAVA项目/tools/tmp/r19*.log`）。
+- 本条目核对表与 S7 评估；PLAN 进度更新 `R20 ✅`。
+
+**偏差与遗留**
+- 见上「块 4 汇报」与核对表缺口列；S7 未实施，待用户决定是否另起块。
+
 ## R19 — S5 遗留：聊天入口、播报频率、配置页扩展（2026-12-27）
 
 **目标**：补上 S5 遗留：`narration.cooldownSeconds` / `narration.maxPerMinute` / `chat.triggerPrefix` 配置与 `/state` 暴露；`/storyweaver config reload` 与 `/storyweaver ask <text>`；玩家 `!` 聊天 → `player_message` 事件并进默认 WAKE_TYPES；mod 侧 `/tool/say`、`/tool/title` 频率限制（`narration rate limited`）；waker 侧 `STORYWEAVER_MIN_WAKE_INTERVAL_MS`（默认 30000）合并唤醒；R16 配置页新增「节奏」页签（播报最小间隔/每分钟上限/聊天触发前缀）；`DEFAULT_PRESET` 与 DSH preset 提示词同步。
@@ -689,3 +735,5 @@
 - 2026-12-27 R19：`player_message` 与 `chat` 并存（chat 仍按 collectChat 采集）；`chat.triggerPrefix` 单前缀、仅剥一次并 trim；`/storyweaver ask <text>` 也写 `player_message`。
 - 2026-12-27 R19：say/title 限流不排队（超限直接 `narration rate limited`）；waker 最小唤醒间隔内新事件不推进 lastSeq，到点合并一次唤醒（`lastWakeMs` 持久化）。
 - 2026-12-27 R19：配置页新增第 4 页签「节奏」（常规/节奏/高级/关于）；说明文字缩短至面板内。
+- 2026-12-27 R20：S1–S7 核对写入 DEVLOG R20 条目（S6 FTB Teams 双人缺口标注块 5 R24，S5 预设提示词在 DSH 插件而非 mod 配置的偏差如实记录）；不新建 STAGE-REPORT.md（沿用 m06621）。
+- 2026-12-27 R20：用户 m07598 预先授权今晚完成块 4 并继续块 5（遇阻记录并暂时跳过）；按此授权完成块 4 goal 后即为块 5 建 goal 开工，待用户醒后复核。

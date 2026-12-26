@@ -1,0 +1,41 @@
+=== R20 stage status 2026-12-26T16:54:00Z ===
+
+## git log (recent)
+c410372 R19: S5 leftovers — chat ! trigger -> player_message, narration limiter (cooldown/max-per-minute, rate limited), /storyweaver config reload, RHYTHM tab in config screen, waker min wake interval coalescing + player_message wake; tests + live verified
+3a52d0a R18: waker resilience (epoch reset, 512 pagination, quest dedupe, session rebuild retry, atomic state) + TROUBLESHOOTING; live A/B restart verified
+0eeb164 R17: snapshot & rollback (snapshots.mjs + MCP snapshot_create/list/restore; POST /story/reload; tests + live e2e)
+282c94e R16: in-game config screen (F9 full-screen gothic-medieval x Metro; settings save->TOML+/state; validation; lang; keybind)
+3e16071 docs: block 4 plan (R16 mod config page F9 gothic-medieval x Metro; R17 snapshots; R18 waker; R19 S5 leftovers; R20 stage check) and block 5 plan (R21 plugin config page, R22 tools+waker, R23 retire bridge, R24 Teams 2-player, R25 re-verify); user m06786 go-ahead
+5d75794 docs: record GitHub upload (private repo LCMasterSpark/StoryWeaver)
+a1ea1a8 docs: block 5 draft (bridge into DSH plugin) + long-term roadmap; distinguish product plugin storyweaver-dsh from mcbot-dsh scaffolding plugin
+058e7d2 docs: drop STAGE-REPORT.md; R20 S1-S7 checklist folds into DEVLOG entry (user m06621)
+dbe69f5 docs: block 4 detailed plan (R16-R20); user m06563 confirmed block 3 complete
+99d9701 R15: mcbot wrap-up — one-click start/stop scripts, repo driver/call scripts, MCBOT.md (LAN port, tools, troubleshooting, takeover scope)
+6e2c742 R14: bot real events drive AI FTB (narration zh_cn; write chapter + reload; waker wake on join/quest/advancement/death/leave)
+4fcf52a R13: mcbot real play (tools patched: raw craft, smelt-all, use-block, exact equip); collected live event data
+
+## working tree
+?? docments/evidence/R20-status.txt
+
+## mod/run snapshot dirs
+pre-r17
+
+## /state
+{"world":"New World","difficulty":"normal","dayTime":1416,"gameTime":498069,"ticks":7360,"playerCount":1,"latestSeq":2,"bufferedEvents":2,"narration":true,"language":"zh_cn","channels":["chat","title"],"narrationCooldownSeconds":0,"narrationMaxPerMinute":0,"chatTriggerPrefix":"!","players":[{"name":"Dev","uuid":"380df991-f603-344c-a090-369bad2a924a","dimension":"minecraft:overworld","x":111.45,"y":32.0,"z":-10.7,"health":20.0,"maxHealth":20.0,"food":20,"xpLevel":1,"gameMode":"survival"}]}
+
+## waker state
+{
+  "lastSeq": 2,
+  "sessionId": "session-bb6daf4d-9626-468d-a374-d608ed55e327",
+  "world": "New World",
+  "wokenQuestKeys": [],
+  "lastWakeMs": 1798303676377
+}
+## listeners
+  TCP    127.0.0.1:25585        0.0.0.0:0              LISTENING       45512
+  TCP    127.0.0.1:25586        0.0.0.0:0              LISTENING       46316
+
+## gradle test summary (last run, R19)
+15 tests completed, 1 failed
+
+## bridge test (last run)

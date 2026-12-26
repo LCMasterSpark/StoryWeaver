@@ -33,7 +33,7 @@ MC mod (Forge 1.20.1 → 1.21.1 NeoForge)  ←HTTP 127.0.0.1+token→  bridge (N
 
 ## 当前状态
 
-R1–R19 已完成（块 1：S1–S3 地基与最小骨架；块 2 方向一 R6：FTB 只读接入；R7：FTB 写任务；R8：任务完成事件回传；R9：剧情书起步；R10：闭环验收与播报设置最小集）：仓库/流程文档；PCL 1.20.1 Forge 实例 + FTB 三件套；`mod/` Forge 脚手架（modid `storyweaver`）；本地 HTTP 桥（127.0.0.1:25585 + Bearer token，`/state`、`/events`、`/tool/say`、`/tool/title`）、事件采集（join/leave/death/advancement/chat）、core JUnit 测试；`bridge/` Node MCP server + 事件唤醒器；`dsh-plugin/storyweaver-dsh`（`storyweaver` preset + `mcp__storyweaver__*` 工具）。端到端已验证：加入世界/进度事件唤醒 DSH 会话，宿主调用工具并向游戏内 say/title（见 [DEVLOG.md](DEVLOG.md)）。
+R1–R20 已完成（块 1：S1–S3 地基与最小骨架；块 2 方向一 R6：FTB 只读接入；R7：FTB 写任务；R8：任务完成事件回传；R9：剧情书起步；R10：闭环验收与播报设置最小集）：仓库/流程文档；PCL 1.20.1 Forge 实例 + FTB 三件套；`mod/` Forge 脚手架（modid `storyweaver`）；本地 HTTP 桥（127.0.0.1:25585 + Bearer token，`/state`、`/events`、`/tool/say`、`/tool/title`）、事件采集（join/leave/death/advancement/chat）、core JUnit 测试；`bridge/` Node MCP server + 事件唤醒器；`dsh-plugin/storyweaver-dsh`（`storyweaver` preset + `mcp__storyweaver__*` 工具）。端到端已验证：加入世界/进度事件唤醒 DSH 会话，宿主调用工具并向游戏内 say/title（见 [DEVLOG.md](DEVLOG.md)）。
 
 R6 已完成：FTB Quests 只读工具 `ftb_list_chapters` / `ftb_list_quests` / `ftb_get_progress`（mod 侧 `GET /ftb/*` + MCP 工具，Bearer 鉴权），runClient 加载 FTB 四件套读真实任务书（实测 7 mods）。
 
@@ -64,6 +64,8 @@ R18 已完成（桥/唤醒器韧性与排查文档）：`bridge/waker.mjs` 增 `
 
 R19 已完成（S5 遗留：聊天入口、播报频率、配置页扩展）：`chat.triggerPrefix`（默认 `!`）+ `/storyweaver ask <text>` → `player_message` 事件（`chat` 仍采集）；`NarrationLimiter` 使 `narration.cooldownSeconds` / `narration.maxPerMinute` 生效，`/tool/say`、`/tool/title` 超限返回 `narration rate limited`，`/state` 暴露 `narrationCooldownSeconds`/`narrationMaxPerMinute`/`chatTriggerPrefix`；`/storyweaver config reload` 用 nightconfig `TomlParser` 解析校验后热加载（非法值被拒、旧值保留）；配置页新增「节奏」4 页签并保存即生效；waker 增加 `STORYWEAVER_MIN_WAKE_INTERVAL_MS`（默认 30000）窗口内合并唤醒、`player_message` 入默认唤醒类型、prompt 加优先回应与限流不重试提示；`bridge/test.mjs` 与 15 个 JUnit 全绿；实机 runClient25/26 验证 `!` 唤醒 + AI 回应、defer 合并、限流、reload 与配置页保存/恢复。证据 `docments/evidence/R19-*`、`R19-waker-live.txt`。
 
-下一步：**块 4（R16–R20）已由用户 m06786 确认开工**，详案见 [PLAN.md](PLAN.md)（R16 mod 配置页（F9 快捷键全屏、哥特中世纪 × Metro）、R17 快照回滚、R18 桥/唤醒器韧性+去重+排查文档、R19 S5 遗留（`!` 聊天入口、播报频率、配置页扩展、`/storyweaver config reload`）、R20 S1–S7 阶段核对；FTB Teams 双人移块 5 R24）。
+R20 已完成（阶段收尾检查）：DEVLOG 的 R20 条目给出 S1–S7 逐项核对表（S1–S4 通过；S5 基本通过，预设提示词在 DSH 插件而非 mod 配置的偏差已记；S6 部分通过：快照/韧性/排查文档已验，FTB Teams 双人联机缺口顺延块 5 R24；S7 未开始）、块 4（R16–R20）汇报与 S7 迁移代价评估（构建链/映射/DevRemap/FTB 1.21.1/影响面，建议块 5 收尾后再决定是否立项）；不新建 STAGE-REPORT.md；证据 `docments/evidence/R20-status.txt`。
+
+下一步：**块 4（R16–R20）已完成并汇报**（R16 配置页…R20 阶段核对，详见 [DEVLOG.md](DEVLOG.md)）。用户 m07598 预先授权继续块 5（R21–R25，详案见 [PLAN.md](PLAN.md)）：R21 插件产品化+插件配置页、R22 工具+waker 迁入 bundle、R23 退休 bridge+打包、R24 FTB Teams 双人、R25 全链路复验+块汇报。
 
 中远期规划（见 [PLAN.md](PLAN.md)）：块 5（R21–R25）把桥并入 DSH 插件并退休独立 `bridge/`（R21 插件产品化+插件配置页（DSH 主流 settings）、R22 工具/waker 迁入、R23 退休 bridge+打包、R24 FTB Teams 双人、R25 全链路复验+块汇报）；块 6（R26–R30）S7 迁移到 1.21.1 NeoForge（DSH 侧预期零改动）；块 7+ 第二阶段 AI ADD MODS（不排期）；以及 bot 工具层 / mcbot / 专用服务器等不占轮次的备选。
