@@ -1,0 +1,148 @@
+{
+ "events": [
+  {
+   "seq": 1,
+   "timeMs": 1798285967245,
+   "type": "server_started",
+   "data": {
+    "bridgePort": 25585,
+    "world": "New World"
+   }
+  },
+  {
+   "seq": 2,
+   "timeMs": 1798285968762,
+   "type": "player_join",
+   "data": {
+    "uuid": "380df991-f603-344c-a090-369bad2a924a",
+    "player": "Dev"
+   }
+  },
+  {
+   "seq": 3,
+   "timeMs": 1798286057674,
+   "type": "player_join",
+   "data": {
+    "uuid": "313c66c6-e732-3e25-9fbc-ee84b2e331bc",
+    "player": "ClaudeBot"
+   }
+  },
+  {
+   "seq": 4,
+   "timeMs": 1798286058638,
+   "type": "chat",
+   "data": {
+    "message": "LLM-powered bot ready to receive instructions!",
+    "player": "ClaudeBot"
+   }
+  },
+  {
+   "seq": 5,
+   "timeMs": 1798286265262,
+   "type": "chat",
+   "data": {
+    "message": "我在矿道里，火把快用完了，先回地面找木头。",
+    "player": "ClaudeBot"
+   }
+  },
+  {
+   "seq": 6,
+   "timeMs": 1798286563008,
+   "type": "quest_completed",
+   "data": {
+    "timeMs": 1798286563004,
+    "players": [
+     "ClaudeBot"
+    ],
+    "code": "20387D7A5B3A3F0A",
+    "questId": 2321743572379516682,
+    "teamName": "ClaudeBot#313c66c6",
+    "teamId": "313c66c6-e732-3e25-9fbc-ee84b2e331bc",
+    "chapterId": 4674224510228087123,
+    "title": "护住这点火"
+   }
+  },
+  {
+   "seq": 7,
+   "timeMs": 1798286731207,
+   "type": "quest_completed",
+   "data": {
+    "timeMs": 1798286731207,
+    "players": [
+     "ClaudeBot"
+    ],
+    "code": "35969EAECEEF31AE",
+    "questId": 3861448204150059438,
+    "teamName": "ClaudeBot#313c66c6",
+    "teamId": "313c66c6-e732-3e25-9fbc-ee84b2e331bc",
+    "chapterId": 2077408720298912914,
+    "title": "种下第一垄"
+   }
+  },
+  {
+   "seq": 8,
+   "timeMs": 1798287116514,
+   "type": "quest_completed",
+   "data": {
+    "timeMs": 1798287116514,
+    "players": [
+     "ClaudeBot"
+    ],
+    "code": "35969EAECEEF31AE",
+    "questId": 3861448204150059438,
+    "teamName": "ClaudeBot#313c66c6",
+    "teamId": "313c66c6-e732-3e25-9fbc-ee84b2e331bc",
+    "chapterId": 2077408720298912914,
+    "title": "种下第一垄"
+   }
+  },
+  {
+   "seq": 9,
+   "timeMs": 1798287419823,
+   "type": "player_death",
+   "data": {
+    "player": "ClaudeBot",
+    "cause": "lava",
+    "uuid": "313c66c6-e732-3e25-9fbc-ee84b2e331bc"
+   }
+  },
+  {
+   "seq": 10,
+   "timeMs": 1798287778679,
+   "type": "advancement",
+   "data": {
+    "player": "ClaudeBot",
+    "title": "Hot Stuff",
+    "advancement": "minecraft:story/lava_bucket"
+   }
+  },
+  {
+   "seq": 11,
+   "timeMs": 1798287842278,
+   "type": "player_leave",
+   "data": {
+    "uuid": "313c66c6-e732-3e25-9fbc-ee84b2e331bc",
+    "player": "ClaudeBot"
+   }
+  },
+  {
+   "seq": 12,
+   "timeMs": 1798287914433,
+   "type": "player_join",
+   "data": {
+    "uuid": "313c66c6-e732-3e25-9fbc-ee84b2e331bc",
+    "player": "ClaudeBot"
+   }
+  },
+  {
+   "seq": 13,
+   "timeMs": 1798287915059,
+   "type": "chat",
+   "data": {
+    "message": "LLM-powered bot ready to receive instructions!",
+    "player": "ClaudeBot"
+   }
+  }
+ ],
+ "latestSeq": 13
+}

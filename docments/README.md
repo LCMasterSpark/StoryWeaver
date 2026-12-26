@@ -28,7 +28,7 @@ MC mod (Forge 1.20.1 → 1.21.1 NeoForge)  ←HTTP 127.0.0.1+token→  bridge (N
 
 ## 当前状态
 
-R1–R13 已完成（块 1：S1–S3 地基与最小骨架；块 2 方向一 R6：FTB 只读接入；R7：FTB 写任务；R8：任务完成事件回传；R9：剧情书起步；R10：闭环验收与播报设置最小集）：仓库/流程文档；PCL 1.20.1 Forge 实例 + FTB 三件套；`mod/` Forge 脚手架（modid `storyweaver`）；本地 HTTP 桥（127.0.0.1:25585 + Bearer token，`/state`、`/events`、`/tool/say`、`/tool/title`）、事件采集（join/leave/death/advancement/chat）、core JUnit 测试；`bridge/` Node MCP server + 事件唤醒器；`dsh-plugin/storyweaver-dsh`（`storyweaver` preset + `mcp__storyweaver__*` 工具）。端到端已验证：加入世界/进度事件唤醒 DSH 会话，宿主调用工具并向游戏内 say/title（见 [DEVLOG.md](DEVLOG.md)）。
+R1–R14 已完成（块 1：S1–S3 地基与最小骨架；块 2 方向一 R6：FTB 只读接入；R7：FTB 写任务；R8：任务完成事件回传；R9：剧情书起步；R10：闭环验收与播报设置最小集）：仓库/流程文档；PCL 1.20.1 Forge 实例 + FTB 三件套；`mod/` Forge 脚手架（modid `storyweaver`）；本地 HTTP 桥（127.0.0.1:25585 + Bearer token，`/state`、`/events`、`/tool/say`、`/tool/title`）、事件采集（join/leave/death/advancement/chat）、core JUnit 测试；`bridge/` Node MCP server + 事件唤醒器；`dsh-plugin/storyweaver-dsh`（`storyweaver` preset + `mcp__storyweaver__*` 工具）。端到端已验证：加入世界/进度事件唤醒 DSH 会话，宿主调用工具并向游戏内 say/title（见 [DEVLOG.md](DEVLOG.md)）。
 
 R6 已完成：FTB Quests 只读工具 `ftb_list_chapters` / `ftb_list_quests` / `ftb_get_progress`（mod 侧 `GET /ftb/*` + MCP 工具，Bearer 鉴权），runClient 加载 FTB 四件套读真实任务书（实测 7 mods）。
 
@@ -47,5 +47,7 @@ R12 已完成：runClient 世界 `/publish true survival` 开 LAN（端口 51076
 
 R13 已完成（用户 m06058/m06097 调整验收：不追求抵达下界，把现阶段能测的都测了）：mcbot vendor 修 4 处（`craft-raw.ts` raw window_click 合成修 1.20.1 上 mineflayer 多格配方 updateSlot:0 超时/丢物品；smelt-item 全烧循环；`use-block` 装水/右键）；bot 真实游玩伐木→工作台→木/石/铁/钻石镐、铁桶×2、水桶×2、打火石、钻石×3；事件累计 329 条（advancement 279、chat 13、player_join 11、player_leave 9、quest_completed 9、player_death 7），ClaudeBot 完成 AI 任务 8 次。详见 [DEVLOG.md](DEVLOG.md)。
 
-下一步：块 3 进行中——R13 已完成（范围经用户 m06058/m06097 调整），下一步 R14（AI FTB 主线测试：开启 narration/language=zh_cn 重启 runClient，启动 mcp-server 与 waker，用 bot 真实事件驱动 AI FTB 闭环并收集数据）。
+R14 已完成（AI FTB 主线实机）：`narration=true`、`language=zh_cn` 重启 runClient19，`/publish true survival`（端口 54720），启动 `bridge/mcp-server.mjs`（:25586）与 `bridge/waker.mjs`；bot 真实事件驱动同一 storyweaver 会话（`session-46a233a1-8916-42aa-a375-7ca168c7cf3a`，47 次 tool/call）：player_join / quest_completed（护住这点火、种下第一垄）/ advancement（Hot Stuff）/ player_death（lava）/ player_leave 全部唤醒并中文播报；seq7 当轮 AI 经 MCP 写新章「第二夜」+ `ftb_reload`（6 章 16 任务）+ 改剧情（story.json），游戏内任务书可见；chat 入 /events（默认不唤醒）。证据 `docments/evidence/R14-*`（events、会话解码、日志、聊天截图、任务书截图、chapters/story/waker 状态）。
+
+下一步：块 3 进行中——R13/R14 已完成，下一步 R15（mcbot 一键启动脚本 / LAN 端口与排查文档 / 接管范围评估 / 块 3 汇报）。
 

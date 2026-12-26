@@ -4,6 +4,37 @@
 
 ---
 
+## R14 — AI FTB 主线实机：bot 真实事件 → waker → storyweaver 会话 → 播报/写章/任务书（2026-12-26）
+
+**目标**：开启 narration/language=zh_cn 重启 runClient，启动 mcp-server 与 waker，用 bot 真实事件（chat/advancement/player_death/quest_completed/player_join/player_leave）驱动 AI FTB 闭环并收集数据（用户 m06058/m06097：不追求下界，把现阶段能测的都测了）。
+**不做**：代码改动（本轮只改运行配置与证据）、下界。
+
+**改动**
+- `mod/run/config/storyweaver-common.toml`（本地 run，不入库）：`narration=true`、`language=zh_cn`（channels 保持 `["chat","title"]`）。
+- `dsh-plugin/mcbot-dsh/cordis.patch.yml`：LAN 端口注释与 `--port` 更新为 R14 的 54720（R12: 51076）。
+- 无 mod/Java/JS 代码改动。
+
+**实机流程**（runClient19；CUA 进世界；`mcbot_driver.mjs 54720`；`bridge/mcp-server.mjs` :25586；`bridge/waker.mjs`）
+- 19:52 进世界（日志 `StoryWeaver hooked FTB Quests quest_completed events` / `loaded story book` / `bridge bound to http://127.0.0.1:25585`）；`/state` narration=true、language=zh_cn、channels=["chat","title"]；Dev `/publish true survival` → `Started serving on 54720`。
+- waker 状态 `bridge/.waker-state.json`（lastSeq/sessionId）；全程复用同一 storyweaver 会话 `session-46a233a1-8916-42aa-a375-7ca168c7cf3a`。
+
+**验收证据**（`docments/evidence/R14-*`）
+- `R14-events.json`（/events seq 1–13）：1 server_started、2 player_join Dev、3 player_join ClaudeBot、4 chat（bot 开场）、5 chat（bot「我在矿道里…」）、6 quest_completed「护住这点火」、7 quest_completed「种下第一垄」、8 quest_completed（同一任务再次发出，见观察）、9 player_death（cause lava）、10 advancement「Hot Stuff」（minecraft:story/lava_bucket）、11 player_leave、12 player_join（重连）、13 chat（bot 开场）。
+- `R14-ai-session.txt`（DSH 会话解码，47 次 tool/call）：每次唤醒 AI 先 get_state/get_events/ftb_get_progress 等，再按事件 say/title/story_add_summary；seq7 当轮由 AI 调 `ftb_write_chapter`（`second_night`「第二夜」3 任务：item minecraft:wheat ×3 / item minecraft:oak_door ×1 / checkmark）、`ftb_reload`（`{ok:true,command:"ftbquests reload",result:1,chapters:6,quests:16}`）、story_open_chapter/story_set_worldview。
+- `R14-narration-log.txt`：服务端日志中的中文播报、事件公告（advancement 等）。
+- `R14-chat-narration.png`：游戏内聊天栏中文播报 + bot 聊天 + LAN 端口（CUA 858×527）；`R14-quest-book.png`：`/ftbquests open_book` 任务书 6 章，选中「第二夜」见 3 个任务；`R14-ftb-chapters.json`、`R14-story.json`、`R14-waker-state.json`。
+- 唤醒路径核对：player_join（首轮+重连）→ AI 播报；quest_completed（护住这点火、种下第一垄×2）→ AI 播报/写章/改剧情；advancement（Hot Stuff）→ AI 播报 + summary；player_death（lava）→ AI title「岩浆吞了一个名字」+ say + worldview/summary；player_leave → AI 播报 + summary；chat → 入 /events（不在默认 WAKE_TYPES，未唤醒，按设计）。
+
+**失败与回退/观察**
+- bot 在 y32 隧道掘进到熔岩湖边（(96,32,-16) 向西挖）时，新挖开的石头格被相邻熔岩源流进（(92,32,-16) 处熔岩）→ `ClaudeBot tried to swim in lava`，player_death seq9；重生 (7,86,0)，背包保留（keepInventory 开启）。这次意外死亡覆盖 player_death 唤醒；随后 bot 走回 (95,32,-16)，空桶对熔岩源（(92,32,-16)，level 2）装成 lava_bucket（`Hot Stuff` seq10）。
+- 装岩浆勘误：use-block 对 level 6/4 的流动熔岩装桶无效（`held now: bucket`）；须找 source（(92,32,-16) 成功，装走后 (91,32,-16) 变 air）。
+- 重复 `quest_completed`（seq7 与 seq8 同为 code 35969EAECEEF31AE，seq8 在 AI write_chapter+reload 之后约 5 分钟）：waker 按新 seq 再唤醒 AI，AI 又播报一次；未额外完成任务。记为已知噪声（后续可去重/合并）。
+- waker prompt 中 JSON 的 64 位 questId/chapterId 被 JS 舍入（…56682→…2379517000）；工具按 code 字符串工作，不影响。
+
+**偏差与遗留**
+- 无代码改动；R13 的 vendor 补丁已入 commit 4fcf52a。
+- 下一轮 R15：mcbot 一键启动脚本、LAN 端口与排查文档、接管范围评估、块 3 汇报（等用户确认块 4）。
+
 ## R13 — mcbot 试玩：真实游玩 + 工具补丁 + 事件数据（2026-12-26）
 
 **目标**：用 mcbot 实际游玩存档并收集真实事件数据。**用户调整（m06058/m06097）**：不追求抵达下界，把现阶段能测的都测了；玩到哪算哪，重点记录 bot 行为、卡点与事件流。

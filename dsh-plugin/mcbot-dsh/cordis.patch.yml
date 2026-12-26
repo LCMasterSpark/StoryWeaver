@@ -4,7 +4,7 @@
 # Tools are exposed as mcp__mcbot__<tool> (get-position, find-blocks, list-inventory,
 # read-chat, send-chat, ...). The bot connects to a LAN world at 127.0.0.1:25565.
 # LAN port is chosen by the game on each /publish; update --port below to match
-# the "Local game hosted on port N" log line (R12: 51076).
+# the "Local game hosted on port N" log line (R12: 51076, R14: 54720).
 - insert:
     - id: mcbot
       name: '@deepseek-ai/dsh-mcp-client'
@@ -17,7 +17,7 @@
           - '--host'
           - '127.0.0.1'
           - '--port'
-          - '51076'
+          - '54720'
           - '--username'
           - 'ClaudeBot'
         cwd: 'D:/JAVA项目/拼好整合包/dsh-plugin/mcbot-dsh/vendor/minecraft-mcp-server'
