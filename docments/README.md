@@ -40,4 +40,4 @@ R9 已完成：逐世界剧情书 `story.json` 与 `story_*` 工具（`story_get
 
 R10 已完成：游戏内完整闭环「事件 → 剧情 → 新任务（after_dawn 章「天亮之后」）→ 完成 → 新剧情」；播报设置最小集 `settings.language`（zh_cn/en_us）、`settings.channels`（chat/title，受 `narration` 约束）经 `/state` 暴露并注入唤醒提示，say/title 对未启用频道与 narration=false 返回明确错误；`ftb_list_quests` 增加 `code` 参数修 64 位 id 精度。块 2（R6–R10）全部完成，证据见 [DEVLOG.md](DEVLOG.md)。
 
-下一步：五轮块 2 已完成并汇报，待用户确认五轮块 3（R11–R15 草案，含 mcbot 接入）。
+下一步：五轮块 2 已完成并汇报，待用户确认五轮块 3（mcbot 接入与试玩，R11–R15）与块 4（主线推进，R16–R20）草案。

@@ -50,18 +50,30 @@
 | R9 | 剧情书起步：`story.json`（世界观/章节/摘要）+ `story_*` 工具；预设提示词正式版（世界观发展、派任务、写剧情、工具纪律、播报规范） | story.json 落盘可读；连续两段事件推进连贯 |
 | R10 | 闭环验收与播报设置最小集：真实流程「事件 → 剧情 → 新任务 → 完成 → 新剧情」；narration/语言/频道设置 | 游戏内完整走一圈；证据入 DEVLOG + commit |
 
-**进度（截至 2026-12-26）**：R1 ✅ R2 ✅ R3 ✅ R4 ✅ R5 ✅ R6 ✅ R7 ✅ R8 ✅ R9 ✅ **R10 ✅**（闭环「事件→剧情→新任务→完成→新剧情」真机走通；narration/language/channels 三组设置验证：Run A 默认全开、Run B 只留 chat+en_us、Run C narration=false 拒播；`ftb_list_quests` 增加 `code` 修 64 位 id 精度）；**块 2 全部轮次完成，待用户确认块 3（R11–R15 草案）**。
+**进度（截至 2026-12-26）**：R1 ✅ R2 ✅ R3 ✅ R4 ✅ R5 ✅ R6 ✅ R7 ✅ R8 ✅ R9 ✅ **R10 ✅**（闭环「事件→剧情→新任务→完成→新剧情」真机走通；narration/language/channels 三组设置验证：Run A 默认全开、Run B 只留 chat+en_us、Run C narration=false 拒播；`ftb_list_quests` 增加 `code` 修 64 位 id 精度）；**块 2 全部轮次完成，待用户确认块 3（mcbot 接入与试玩，R11–R15）与块 4（主线推进，R16–R20）草案**。
 
-块 2 结束汇报：完成 / 证据 / 偏差 / 遗留 / 下一块建议。**块 2 状态（2026-12-26）**：R6–R10 全部完成并已汇报，待用户确认块 3 草案（含 mcbot 接入）后再建新 goal 并开工。
+块 2 结束汇报：完成 / 证据 / 偏差 / 遗留 / 下一块建议。**块 2 状态（2026-12-26）**：R6–R10 全部完成并已汇报，待用户确认块 3（mcbot 接入与试玩）草案后再建新 goal 并开工。
 
-### 五轮块 3（R11–R15）：草案（待块 2 结束后按汇报修订并经用户确认）— 含 mcbot 接入
+### 五轮块 3（R11–R15）：「mcbot 接入与试玩」（草案；按用户 2026-12-26 要求从原块 3 拆出，待确认）
 
 | 轮次 | 目标 | 验收标准 |
 |---|---|---|
-| R11 | **mcbot 接入**：把 `yuniko-software/minecraft-mcp-server`（Mineflayer + stdio MCP，861★，工具约 19 个：位置/移动/飞行/背包/方块/熔炉/实体/聊天/游戏模式）做成新的 DSH bundle（`dsh-plugin/mcbot-dsh`，`@deepseek-ai/dsh-mcp-client` stdio transport，node 用 DSH runtime），连接 runClient 经「Open to LAN」开放的世界 | DSH 会话能看到并调用 `mcp__mcbot__*` 工具；bot 真实进入我们的 Forge 1.20.1 LAN 世界；`get-position`、`find-blocks`、`list-inventory`、`read-chat` 返回真实数据，`send-chat` 在玩家聊天栏可见。若 1.20.1 协议/Forge 世界不兼容（README 测试版本为 MC 1.21.11），记录错误并改试 AhmadTariq1337 或 Kagurazaka135 的分支，结论写 DEVLOG |
-| R12 | 用 mcbot 驱动真实事件：bot 在游戏内执行聊天、采集/吃食物、死亡、获得进度等动作，触发我们的 `/events` 与 waker | 事件流出现 `chat`/`advancement`/`player_death` 等真实事件；waker 唤醒会话并播报；不再依赖手工桌面输入；证据入 DEVLOG |
-| R13 | S6 稳定性：配置/存档/任务书快照与回滚；桥/唤醒器异常处理与重连；日志与排查文档 | 快照→破坏→回滚验证通过；桥停启/游戏重连不丢事件与剧情；故障场景有排查文档 |
-| R14 | S6 联机验收：FTB Teams 双人（房主+好友或第二客户端/bot 模拟）与任务进度归属 | 双人进入世界并各自看到任务进度；一次主线流程跑通；证据入 DEVLOG |
-| R15 | S5 遗留清零 + 阶段收尾检查：补块 2 遗留的剧情/设置项；按 S1–S7 清单逐项核对阶段结束线 | 块 2 遗留清单清零；S1–S7 逐项有验收证据；决定是否进入 S7（1.21.1 NeoForge 适配）或另起块 |
+| R11 | **安装 mcbot 插件**：拉取 `yuniko-software/minecraft-mcp-server`（Mineflayer + stdio MCP）并封装为 DSH bundle `dsh-plugin/mcbot-dsh`（`@deepseek-ai/dsh-mcp-client` stdio transport，node 用 DSH runtime 依赖），安装进 DSH | `plugin_manager install_bundle` 应用成功且 enabled；DSH 会话能看到 `mcp__mcbot__*` 工具 |
+| R12 | **mcbot 功能测试**：runClient 世界「Open to LAN」，bot 加入；实测 `get-position` / `find-blocks` / `list-inventory` / `read-chat` / `send-chat` 等核心工具 | bot 真实进入 Forge 1.20.1 LAN 世界；读取类工具返回真实数据、`send-chat` 在玩家聊天栏可见；若 1.20.1 协议/Forge 不兼容（README 测试版本为 1.21.11）则记录错误并改试 AhmadTariq1337 或 Kagurazaka135 的分支，结论写 DEVLOG |
+| R13 | **用 mcbot 试玩 MC**：让 bot 在世界里实际活动一段时间（移动 / 采集 / 合成 / 聊天 / 吃东西等），观察它能做什么、卡在哪、对事件流的影响 | 试玩记录（动作清单、日志、截图）；观察 bot 动作真实触发的 `chat` / `advancement` / `player_death` 等事件进入 `/events`；结论写 DEVLOG |
+| R14 | **mcbot 驱动真实事件验收**：用 bot 动作（聊天、采集、死亡、进度、任务完成）代替手工 `posttype` 触发 `/events` 与 waker，跑一次会话唤醒与播报 | 事件流出现真实 `chat` / `advancement` / `player_death` / `quest_completed`；waker 唤醒会话并播报；不再依赖手工桌面输入；证据入 DEVLOG |
+| R15 | **mcbot 收尾与评估**：一键启动脚本 / bot 参数与 LAN 端口说明 / 排查记录；评估它对主线验收的接管范围；块 3 汇报 | 启动与排查文档齐备；块汇报并等用户确认块 4 |
 
-块 3 说明：`mcbot` 是自用验收工具，不占 S1–S7 里程碑；其余轮次内容随块 2 的进展与汇报调整，最终以用户确认的版本为准。
+块 3 说明：`mcbot` 是自用验收/试玩工具，不占 S1–S7 里程碑。
+
+### 五轮块 4（R16–R20）：「主线推进 — 稳定性、联机与阶段收尾」（草案；原块 3 其余轮次顺延，待块 3 结束后按汇报修订）
+
+| 轮次 | 目标 | 验收标准 |
+|---|---|---|
+| R16 | S6 稳定性 I：配置 / 存档 / 任务书快照与回滚 | 快照 → 破坏 → 回滚验证通过；证据入 DEVLOG |
+| R17 | S6 稳定性 II：桥 / 唤醒器异常处理与重连、日志与排查文档（含 `player_leave` 实测等） | 桥停启 / 游戏重连不丢事件与剧情；故障场景有排查文档 |
+| R18 | S6 联机验收：FTB Teams 双人（房主+好友或第二客户端/bot 模拟）与任务进度归属 | 双人进入世界并各自看到任务进度；一次主线流程跑通；证据入 DEVLOG |
+| R19 | S5 遗留清零：补块 2 遗留的剧情 / 设置项（游戏内配置与聊天入口、播报频率 / 语言 / 频道细化等） | 块 2 遗留清单逐项关闭；证据入 DEVLOG |
+| R20 | 阶段收尾检查：按 S1–S7 清单逐项核对阶段结束线 | S1–S7 逐项有验收证据；决定是否进入 S7（1.21.1 NeoForge 适配）或另起块 |
+
+块 4 说明：待块 3 结束后按汇报再修订，最终以用户确认的版本为准。
