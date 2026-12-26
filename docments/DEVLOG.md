@@ -277,3 +277,4 @@
 - 2026-12-26 R7：写章节的 `id` 用 FTB `newID()` 生成 16 位 hex code；chapter `subtitle` 写成字符串列表（FTB `Chapter.readData` 按 ListTag 读）；先写 `.tmp` 再 move。
 - 2026-12-26 R7：写路径只接受 `[A-Za-z0-9_-]{1,64}` 的 filename，并解析到 `chapters` 目录后校验 parent；已有文件需 `overwrite=true`。
 - 2026-12-26 R7：测试脚本 `D:/JAVA项目/tools/tw/r7_http.py`（urllib 带 token）、`r7_mcp.py`（MCP JSON-RPC）留作后续轮次真机验收工具（不入库）；证据文件 R7-* 入库。
+- 2026-12-26（R7 后）：goal 粒度改为一个五轮块（如块 2 R6–R10），不再一轮一个 goal。R7 的单轮 goal 已 complete；新建块 2 剩余轮次（R8–R10）的块级 goal，块内每轮照常 commit `R#:`，块末验收通过并汇报后才 complete。
