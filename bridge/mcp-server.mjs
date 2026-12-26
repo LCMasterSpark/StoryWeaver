@@ -6,6 +6,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SNAPSHOT_TOOLS, callSnapshotTool } from './snapshots.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..');
@@ -13,7 +14,7 @@ export const DEFAULT_MOD_URL = 'http://127.0.0.1:25585';
 export const DEFAULT_PORT = 25586;
 const PROTOCOLS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05', '2024-10-07'];
 const SERVER_INFO = { name: 'storyweaver', version: '0.1.0' };
-const INSTRUCTIONS = 'StoryWeaver host tools for a modded Minecraft world: read state and recent game events, broadcast chat with say, announce with title, read and edit the per-world story book (story.json) with story_get / story_set_worldview / story_open_chapter / story_add_summary, read the FTB Quests book with ftb_list_chapters / ftb_list_quests / ftb_get_progress, and add new quest chapters with ftb_write_chapter + ftb_reload (files on disk only; the mod validates every field).';
+const INSTRUCTIONS = 'StoryWeaver host tools for a modded Minecraft world: read state and recent game events, broadcast chat with say, announce with title, read and edit the per-world story book (story.json) with story_get / story_set_worldview / story_open_chapter / story_add_summary, read the FTB Quests book with ftb_list_chapters / ftb_list_quests / ftb_get_progress, add new quest chapters with ftb_write_chapter + ftb_reload (files on disk only; the mod validates every field), and save/restore snapshots of the story book, FTB book and config with snapshot_create / snapshot_list / snapshot_restore.';
 
 // Returns STORYWEAVER_TOKEN, or the bearer token the mod wrote into its config file.
 export function readModToken() {
@@ -188,6 +189,7 @@ const TOOLS = [
       additionalProperties: false,
     },
   },
+  ...SNAPSHOT_TOOLS,
 ];
 
 async function callMod(ctx, method, urlPath, body) {
@@ -211,6 +213,7 @@ async function callMod(ctx, method, urlPath, body) {
 
 async function callTool(ctx, name, args) {
   const a = args && typeof args === 'object' ? args : {};
+  if (name.startsWith('snapshot_')) return await callSnapshotTool(ctx, name, a, (m, u, b) => callMod(ctx, m, u, b));
   if (name === 'get_state') return await callMod(ctx, 'GET', '/state');
   if (name === 'get_events') {
     const q = new URLSearchParams();
@@ -309,6 +312,8 @@ export function startMcpServer(opts = {}) {
   const ctx = {
     modUrl: String(opts.modUrl || process.env.STORYWEAVER_MOD_URL || DEFAULT_MOD_URL).replace(/\/+$/, ''),
     token: typeof opts.token === 'function' ? opts.token : typeof opts.token === 'string' ? () => opts.token : readModToken,
+    runDir: opts.runDir || process.env.STORYWEAVER_RUN_DIR || path.join(REPO, 'mod', 'run'),
+    snapshotRoot: opts.snapshotRoot || process.env.STORYWEAVER_SNAPSHOT_ROOT || path.join(REPO, 'mod', 'run', '.snapshots'),
   };
   const server = http.createServer(async (req, res) => {
     if (req.method !== 'POST') {

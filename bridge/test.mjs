@@ -7,6 +7,9 @@ import http from 'node:http';
 import { startMcpServer } from './mcp-server.mjs';
 import { wakeOnce, buildPrompt, WAKE_TYPES } from './waker.mjs';
 import { DshApi } from './dsh-api.mjs';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
 let failed = 0;
 function check(name, cond, detail = '') {
@@ -52,6 +55,7 @@ const modServer = http.createServer(async (req, res) => {
     if (b.fail) return json(res, 500, { ok: false, error: 'ftbquests reload failed (result=0, success=false)' });
     return json(res, 200, { ok: true, command: 'ftbquests reload', result: 1, chapters: 2, quests: 5 });
   }
+  if (req.method === 'POST' && url.pathname === '/story/reload') return json(res, 200, storyBook);
   if (req.method === 'GET' && url.pathname === '/story') return json(res, 200, storyBook);
   if (req.method === 'POST' && url.pathname === '/story/worldview') {
     const b = JSON.parse(body || '{}');
@@ -78,7 +82,17 @@ const modPort = await listen(modServer);
 const modUrl = 'http://127.0.0.1:' + modPort;
 
 // ---------- MCP server ----------
-const mcp = await startMcpServer({ port: 0, modUrl, token: 'testtoken' });
+const tmpRun = fs.mkdtempSync(path.join(os.tmpdir(), 'sw-test-run-'));
+const liveStory = path.join(tmpRun, 'saves', 'TestWorld', 'storyweaver', 'story.json');
+const liveQuests = path.join(tmpRun, 'config', 'ftbquests', 'quests');
+const liveConfig = path.join(tmpRun, 'config', 'storyweaver-common.toml');
+fs.mkdirSync(path.dirname(liveStory), { recursive: true });
+fs.writeFileSync(liveStory, JSON.stringify({ version: 1, worldview: 'original world', tone: '', chapters: [], summaries: [], nextChapterId: 1, lastEventSeq: 0, updatedAt: 0 }));
+fs.mkdirSync(path.join(liveQuests, 'chapters'), { recursive: true });
+fs.writeFileSync(path.join(liveQuests, 'chapters', 'orig.snbt'), '{orig:1}\n');
+fs.writeFileSync(path.join(liveQuests, 'data.snbt'), '{version:13}\n');
+fs.writeFileSync(liveConfig, 'token = "testtoken"\n');
+const mcp = await startMcpServer({ port: 0, modUrl, token: 'testtoken', snapshotRoot: path.join(tmpRun, '.snapshots'), runDir: tmpRun });
 const mcpUrl = 'http://127.0.0.1:' + mcp.port + '/mcp';
 async function rpc(body) {
   const res = await fetch(mcpUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' }, body: JSON.stringify(body) });
@@ -98,7 +112,7 @@ check('notification gets 202 with empty body', note.status === 202 && note.text 
 
 const listed = await rpc({ jsonrpc: '2.0', id: id(), method: 'tools/list' });
 const toolNames = (listed.json?.result?.tools || []).map((t) => t.name).sort().join(',');
-check('tools/list exposes state/events/say/title + story + FTB read/write/reload tools', toolNames === 'ftb_get_progress,ftb_list_chapters,ftb_list_quests,ftb_reload,ftb_write_chapter,get_events,get_state,say,story_add_summary,story_get,story_open_chapter,story_set_worldview,title', toolNames);
+check('tools/list exposes state/events/say/title + story + FTB + snapshot tools', toolNames === 'ftb_get_progress,ftb_list_chapters,ftb_list_quests,ftb_reload,ftb_write_chapter,get_events,get_state,say,snapshot_create,snapshot_list,snapshot_restore,story_add_summary,story_get,story_open_chapter,story_set_worldview,title', toolNames);
 check('every tool has an inputSchema', (listed.json?.result?.tools || []).every((t) => t.inputSchema?.type === 'object'));
 
 const call = (name, args) => rpc({ jsonrpc: '2.0', id: id(), method: 'tools/call', params: { name, arguments: args ?? {} } });
@@ -163,6 +177,44 @@ check('story_add_summary without text returns isError', sumBad.json.result.isErr
 const unknown = await call('nope');
 check('tools/call unknown tool returns isError', unknown.json.result.isError === true, unknown.text);
 
+// ---------- snapshots ----------
+const snapText = (r) => r.json.result.content[0].text;
+const snapCreate = await call('snapshot_create', { name: 'pre-r17' });
+const snapCreateData = JSON.parse(snapText(snapCreate));
+check('snapshot_create copies story + ftb + config into the world snapshot folder', snapCreate.json.result.isError === false && snapCreateData.ok === true && snapCreateData.world === 'TestWorld' && snapCreateData.scopes.join(',') === 'story,ftb,config' && fs.existsSync(path.join(tmpRun, '.snapshots', 'TestWorld', 'pre-r17', 'manifest.json')) && fs.existsSync(path.join(tmpRun, '.snapshots', 'TestWorld', 'pre-r17', 'story', 'story.json')) && fs.existsSync(path.join(tmpRun, '.snapshots', 'TestWorld', 'pre-r17', 'ftb', 'quests', 'chapters', 'orig.snbt')), snapText(snapCreate));
+const snapDup = await call('snapshot_create', { name: 'pre-r17' });
+check('snapshot_create refuses to overwrite an existing snapshot', snapDup.json.result.isError === true && /already exists/.test(snapText(snapDup)), snapText(snapDup));
+const snapBadName = await call('snapshot_create', { name: '../escape' });
+check('snapshot_create rejects unsafe names', snapBadName.json.result.isError === true && /must match/.test(snapText(snapBadName)), snapText(snapBadName));
+const snapList = await call('snapshot_list');
+const snapListData = JSON.parse(snapText(snapList));
+check('snapshot_list shows the created snapshot', snapListData.ok === true && snapListData.snapshots.length === 1 && snapListData.snapshots[0].name === 'pre-r17' && snapListData.snapshots[0].valid === true, snapText(snapList));
+const snapMissing = await call('snapshot_restore', { snapshot: 'nope' });
+check('snapshot_restore reports unknown snapshots', snapMissing.json.result.isError === true && /snapshot not found/.test(snapText(snapMissing)), snapText(snapMissing));
+const snapBadRestoreName = await call('snapshot_restore', { snapshot: '../escape' });
+check('snapshot_restore rejects unsafe names', snapBadRestoreName.json.result.isError === true && /must match/.test(snapText(snapBadRestoreName)), snapText(snapBadRestoreName));
+const snapBadScopes = await call('snapshot_restore', { snapshot: 'pre-r17', scopes: ['bogus'] });
+check('snapshot_restore rejects unknown scopes', snapBadScopes.json.result.isError === true && /scopes must be/.test(snapText(snapBadScopes)), snapText(snapBadScopes));
+
+fs.writeFileSync(liveStory, JSON.stringify({ version: 1, worldview: 'changed world', tone: '', chapters: [], summaries: [], nextChapterId: 1, lastEventSeq: 0, updatedAt: 0 }));
+fs.rmSync(path.join(liveQuests, 'chapters', 'orig.snbt'));
+fs.writeFileSync(path.join(liveQuests, 'chapters', 'new.snbt'), '{new:1}\n');
+fs.writeFileSync(liveConfig, 'token = "changed"\n');
+const ftbReloadsBefore = modCalls.filter((c) => c.method === 'POST' && c.url === '/ftb/reload').length;
+const snapRestoreStory = await call('snapshot_restore', { snapshot: 'pre-r17', scopes: ['story'] });
+const snapRestoreStoryData = JSON.parse(snapText(snapRestoreStory));
+check('snapshot_restore story scope restores story.json and asks the mod to reload only the story book', snapRestoreStory.json.result.isError === false && snapRestoreStoryData.restored.join(',') === 'story' && JSON.parse(fs.readFileSync(liveStory, 'utf8')).worldview === 'original world' && fs.existsSync(path.join(liveQuests, 'chapters', 'new.snbt')) && fs.readFileSync(liveConfig, 'utf8').includes('changed') && modCalls.some((c) => c.method === 'POST' && c.url === '/story/reload') && modCalls.filter((c) => c.method === 'POST' && c.url === '/ftb/reload').length === ftbReloadsBefore, snapText(snapRestoreStory));
+const snapRestoreAll = await call('snapshot_restore', { snapshot: 'pre-r17' });
+const snapRestoreAllData = JSON.parse(snapText(snapRestoreAll));
+check('snapshot_restore restores ftb quests + config too and triggers ftb reload', snapRestoreAll.json.result.isError === false && snapRestoreAllData.restored.join(',') === 'story,ftb,config' && fs.existsSync(path.join(liveQuests, 'chapters', 'orig.snbt')) && !fs.existsSync(path.join(liveQuests, 'chapters', 'new.snbt')) && fs.readFileSync(liveConfig, 'utf8').includes('"testtoken"') && modCalls.filter((c) => c.method === 'POST' && c.url === '/ftb/reload').length === ftbReloadsBefore + 1, snapText(snapRestoreAll));
+
+fs.writeFileSync(liveStory, '{ broken json');
+const snapBrokenLive = await call('snapshot_create', { name: 'broken-live' });
+check('snapshot_create refuses a live story.json that is not valid JSON', snapBrokenLive.json.result.isError === true && /not valid JSON/.test(snapText(snapBrokenLive)) && !fs.existsSync(path.join(tmpRun, '.snapshots', 'TestWorld', 'broken-live')), snapText(snapBrokenLive));
+fs.rmSync(path.join(tmpRun, '.snapshots', 'TestWorld', 'pre-r17', 'story', 'story.json'));
+const snapMissingStory = await call('snapshot_restore', { snapshot: 'pre-r17' });
+check('snapshot_restore refuses a snapshot without story/story.json', snapMissingStory.json.result.isError === true && /no story/.test(snapText(snapMissingStory)), snapText(snapMissingStory));
+
 const batch = await rpc([
   { jsonrpc: '2.0', id: 1001, method: 'tools/list' },
   { jsonrpc: '2.0', method: 'notifications/initialized' },
@@ -225,5 +277,6 @@ check('waker wakes on quest_completed with the completed quest in the prompt', r
 await new Promise((r) => mcp.server.close(r));
 await new Promise((r) => modServer.close(r));
 await new Promise((r) => dshServer.close(r));
+fs.rmSync(tmpRun, { recursive: true, force: true });
 console.log(failed ? `\n${failed} check(s) FAILED` : '\nall bridge checks passed');
 process.exitCode = failed ? 1 : 0;

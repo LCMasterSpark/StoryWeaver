@@ -34,7 +34,7 @@ public final class StoryBook {
 
     private final Path file;
     private final EventStore events;
-    private final JsonObject root;
+    private JsonObject root;
 
     public StoryBook(Path file, EventStore events) {
         this.file = file;
@@ -43,6 +43,30 @@ public final class StoryBook {
     }
 
     public synchronized JsonObject get() {
+        return root.deepCopy();
+    }
+
+    /**
+     * Re-read the story book from disk (for snapshot restore). Invalid JSON, a non-object
+     * document or a missing file never replaces the in-memory book: the old book stays live.
+     */
+    public synchronized JsonObject reload() {
+        if (!Files.isRegularFile(file)) {
+            throw new Invalid("story book file not found: " + file.getFileName());
+        }
+        JsonElement parsed;
+        try {
+            parsed = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8));
+        } catch (IOException | RuntimeException e) {
+            throw new Invalid("story book is unreadable: " + e.getMessage());
+        }
+        if (!parsed.isJsonObject()) {
+            throw new Invalid("story book is not a JSON object");
+        }
+        JsonObject fresh = parsed.getAsJsonObject();
+        normalize(fresh);
+        root = fresh;
+        LOGGER.info("StoryWeaver reloaded story book from {}", file);
         return root.deepCopy();
     }
 

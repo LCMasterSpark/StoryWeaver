@@ -32,7 +32,7 @@ MC mod (Forge 1.20.1 → 1.21.1 NeoForge)  ←HTTP 127.0.0.1+token→  bridge (N
 
 ## 当前状态
 
-R1–R16 已完成（块 1：S1–S3 地基与最小骨架；块 2 方向一 R6：FTB 只读接入；R7：FTB 写任务；R8：任务完成事件回传；R9：剧情书起步；R10：闭环验收与播报设置最小集）：仓库/流程文档；PCL 1.20.1 Forge 实例 + FTB 三件套；`mod/` Forge 脚手架（modid `storyweaver`）；本地 HTTP 桥（127.0.0.1:25585 + Bearer token，`/state`、`/events`、`/tool/say`、`/tool/title`）、事件采集（join/leave/death/advancement/chat）、core JUnit 测试；`bridge/` Node MCP server + 事件唤醒器；`dsh-plugin/storyweaver-dsh`（`storyweaver` preset + `mcp__storyweaver__*` 工具）。端到端已验证：加入世界/进度事件唤醒 DSH 会话，宿主调用工具并向游戏内 say/title（见 [DEVLOG.md](DEVLOG.md)）。
+R1–R17 已完成（块 1：S1–S3 地基与最小骨架；块 2 方向一 R6：FTB 只读接入；R7：FTB 写任务；R8：任务完成事件回传；R9：剧情书起步；R10：闭环验收与播报设置最小集）：仓库/流程文档；PCL 1.20.1 Forge 实例 + FTB 三件套；`mod/` Forge 脚手架（modid `storyweaver`）；本地 HTTP 桥（127.0.0.1:25585 + Bearer token，`/state`、`/events`、`/tool/say`、`/tool/title`）、事件采集（join/leave/death/advancement/chat）、core JUnit 测试；`bridge/` Node MCP server + 事件唤醒器；`dsh-plugin/storyweaver-dsh`（`storyweaver` preset + `mcp__storyweaver__*` 工具）。端到端已验证：加入世界/进度事件唤醒 DSH 会话，宿主调用工具并向游戏内 say/title（见 [DEVLOG.md](DEVLOG.md)）。
 
 R6 已完成：FTB Quests 只读工具 `ftb_list_chapters` / `ftb_list_quests` / `ftb_get_progress`（mod 侧 `GET /ftb/*` + MCP 工具，Bearer 鉴权），runClient 加载 FTB 四件套读真实任务书（实测 7 mods）。
 
@@ -56,6 +56,8 @@ R14 已完成（AI FTB 主线实机）：`narration=true`、`language=zh_cn` 重
 R15 已完成（mcbot 收尾）：`scripts/start-storyweaver.sh` 一键起 MCP server + waker + driver（`stop-storyweaver.sh` 停），仓库版文件协议驱动脚本入库；`docments/MCBOT.md` 固化 LAN `/publish true survival`、bot 参数、23 工具、vendor 补丁、排查表、接管范围评估；停旧 job 后一键启动实测：bot 重连 (95,32,-16) → player_leave/player_join 唤醒 AI → `get-position` 走脚本队列返回真实数据（证据 `docments/evidence/R15-start-script.txt`）。
 
 R16 已完成（mod 配置页）：游戏内 F9（可改键，不进 Mods 菜单）打开全屏自绘配置页（哥特中世纪 × Metro：石砖底/金线菱饰/磁贴页签与开关）；常规页编辑播报总开关、聊天栏/标题播报、语言（中文/English）、收集玩家聊天；高级页校验桥接 host/port/token（默认掩码，可切换明文）；保存即写回运行时配置 + `storyweaver-common.toml`，`/state` 即时回读；非法端口/非回环 host/空 token 被拒并红字提示；关于页显示桥接/世界/在线/当前设置。证据 `docments/evidence/R16-*`。
+
+R17 已完成（快照与回滚）：MCP 新增 `snapshot_create` / `snapshot_list` / `snapshot_restore`（`bridge/snapshots.mjs`），快照 `mod/run/.snapshots/<world>/<name>/` 含 `manifest.json` + `story/story.json` + `ftb/quests/` + `config/storyweaver-common.toml`；支持按 `scopes` 只回滚 story/ftb/config；mod 新增 `POST /story/reload`（坏 JSON 报 400 且内存旧书保留）；runClient23 实测：建 `pre-r17` → 开测试章 + 写测试章节 + reload（7 章 17 任务）→ 写坏 `story.json` → reload 400、`story_get` 仍旧书 → restore 后 `story_get` / `ftb_list_chapters` 与快照前完全一致且测试章消失，任务书正常打开；错误用例（未知快照/越界名/坏 scopes/坏 live story）均有明确报错。`node bridge/test.mjs` 与 `./gradlew test compileJava` 全绿（11 tests）。证据 `docments/evidence/R17-*`。
 
 下一步：**块 4（R16–R20）已由用户 m06786 确认开工**，详案见 [PLAN.md](PLAN.md)（R16 mod 配置页（F9 快捷键全屏、哥特中世纪 × Metro）、R17 快照回滚、R18 桥/唤醒器韧性+去重+排查文档、R19 S5 遗留（`!` 聊天入口、播报频率、配置页扩展、`/storyweaver config reload`）、R20 S1–S7 阶段核对；FTB Teams 双人移块 5 R24）。
 

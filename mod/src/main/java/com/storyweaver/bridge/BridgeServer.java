@@ -131,6 +131,8 @@ public final class BridgeServer {
                 send(ex, 200, onServer(() -> FtbQuests.reload(server)));
             } else if ("GET".equals(method) && "/story".equals(path)) {
                 send(ex, 200, onServer(story::get));
+            } else if ("POST".equals(method) && "/story/reload".equals(path)) {
+                send(ex, 200, onServer(story::reload));
             } else if ("POST".equals(method) && "/story/worldview".equals(path)) {
                 JsonObject request = readJsonBody(ex);
                 send(ex, 200, onServer(() -> story.setWorldview(stringField(request, "worldview"), stringField(request, "tone"))));

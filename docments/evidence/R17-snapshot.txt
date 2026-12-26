@@ -1,0 +1,49 @@
+== snapshot tree
+mod/run/.snapshots/New World/pre-r17
+mod/run/.snapshots/New World/pre-r17/config
+mod/run/.snapshots/New World/pre-r17/config/storyweaver-common.toml
+mod/run/.snapshots/New World/pre-r17/ftb
+mod/run/.snapshots/New World/pre-r17/ftb/quests
+mod/run/.snapshots/New World/pre-r17/ftb/quests/chapter_groups.snbt
+mod/run/.snapshots/New World/pre-r17/ftb/quests/chapters
+mod/run/.snapshots/New World/pre-r17/ftb/quests/data.snbt
+mod/run/.snapshots/New World/pre-r17/manifest.json
+mod/run/.snapshots/New World/pre-r17/story
+mod/run/.snapshots/New World/pre-r17/story/story.json
+
+== manifest.json
+{
+  "version": 1,
+  "name": "pre-r17",
+  "world": "New World",
+  "createdAtMs": 1798300135619,
+  "createdAt": "2026-12-26T15:48:55.619Z",
+  "scopes": [
+    "story",
+    "ftb",
+    "config"
+  ]
+}
+
+== runclient23.log (reload lines)
+165:[23:48:08] [Server thread/INFO] [FTB Quests/]: Loading quests from D:\JAVA项目\拼好整合包\mod\run\config\ftbquests\quests
+180:[23:48:55] [Server thread/INFO] [FTB Quests/]: Loading quests from D:\JAVA项目\拼好整合包\mod\run\config\ftbquests\quests
+182:[23:48:55] [Server thread/INFO] [minecraft/MinecraftServer]: Quest data reloaded from file!
+183:[23:48:55] [Server thread/INFO] [minecraft/MinecraftServer]: Note: Quest reloading is a quest developer convenience tool and not recommended for use on live servers.
+185:[23:48:55] [Server thread/INFO] [storyweaver-story/]: StoryWeaver reloaded story book from .\saves\New World\.\storyweaver\story.json
+186:[23:48:55] [Server thread/INFO] [FTB Quests/]: Loading quests from D:\JAVA项目\拼好整合包\mod\run\config\ftbquests\quests
+188:[23:48:55] [Server thread/INFO] [minecraft/MinecraftServer]: Quest data reloaded from file!
+
+== /state after R17
+{"world":"New World","difficulty":"normal","dayTime":1416,"gameTime":439293,"ticks":2584,"playerCount":1,"latestSeq":2,"bufferedEvents":2,"narration":true,"language":"zh_cn","channels":["chat","title"],"players":[{"name":"Dev","uuid":"380df991-f603-344c-a090-369bad2a924a","dimension":"minecraft:overworld","x":111.45,"y":32.0,"z":-10.7,"health":20.0,"maxHealth":20.0,"food":20,"xpLevel":1,"gameMode":"survival"}]}
+== story.json after restore (head)
+{
+  "version": 1,
+  "worldview": "被称作“新世界”的荒原：白昼很短，长夜来得早。篝火是这里唯一肯听人说话的火——谁把它续着，夜就待谁为客。但地底深处另有一条火河（岩浆），它不认客人，只认灰；行者下到深处，便是在�
+== quest chapters on disk after restore
+after_dawn.snbt
+awakening.snbt
+dawn.snbt
+ember.snbt
+nightfall_watch.snbt
+second_night.snbt

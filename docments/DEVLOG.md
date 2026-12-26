@@ -4,6 +4,31 @@
 
 ---
 
+## R17 — 快照与回滚（2026-12-26）
+
+**目标**：提供「快照 → 破坏 → 回滚 → 在线生效」闭环：`bridge/snapshots.mjs` + MCP 工具 `snapshot_create {name}` / `snapshot_list` / `snapshot_restore {snapshot, scopes?}`；快照落 `mod/run/.snapshots/<world>/<name>/`（`manifest.json` + `story/story.json` + `ftb/quests/` + `config/storyweaver-common.toml`）；mod 加 `POST /story/reload`（坏 JSON 不破坏内存旧书）。
+**不做**：不拍 `saves/` 整存档（区块/level.dat 运行中复制不安全；关游戏后整体备份 `saves/` 写进文档）；不做定时/自动快照；不改 mod HTTP 既有端点语义；不热重载配置（恢复配置后需重启 runClient，文档注明）。
+
+**验收标准**：`node bridge/test.mjs` 与 `./gradlew test` 全绿（含快照往返/名字越界/缺快照/坏 JSON 重读）；实机经 MCP：`snapshot_create pre-r17` → `story_open_chapter` + `ftb_write_chapter` + `ftb_reload` 改变状态 → 破坏 `story.json`（非法 JSON，`/story/reload` 返回错误且 `story_get` 仍旧书）→ `snapshot_restore` + reload → `story_get` / `ftb_list_chapters` 与快照前一致；无快照/越界报错；证据 `docments/evidence/R17-*` + DEVLOG + commit `R17:`。
+
+**改动**
+- `bridge/snapshots.mjs`（新）：`SNAPSHOT_NAME_RE=/^[A-Za-z0-9_-]{1,64}$/`、`SNAPSHOT_SCOPES=['story','ftb','config']`、`SNAPSHOT_TOOLS`（3 个工具 schema）、`snapshotCreate/snapshotList/snapshotRestore/callSnapshotTool`；快照根默认 `mod/run/.snapshots/`（ctx.runDir / ctx.snapshotRoot 可被 `STORYWEAVER_RUN_DIR`、`STORYWEAVER_SNAPSHOT_ROOT` 或 `startMcpServer` 选项覆盖）；目录 `<root>/<world>/<name>/` = `manifest.json` + `story/story.json` + `ftb/quests/` + `config/storyweaver-common.toml`。create：校验名字/重名/三源存在/live story 为合法 JSON → 复制并写 manifest（version/name/world/createdAtMs/createdAt/scopes），异常清理半成品目录；list：读 manifest 按 createdAtMs 排序并标 valid；restore：校验名字与 scopes，`/state` 取 world 并核对 manifest.world；story 先校验快照 JSON 再原子写回（tmp+rename）并 `POST /story/reload`；ftb 用 `cpSync` 到 `.restore-tmp`、删旧、rename 后 `POST /ftb/reload`；config 原子复制并给 note「config restored; restart runClient for changed bridge settings to take effect」；返回 `{ok,snapshot,world,restored,reloaded,notes}`。错误文案：snapshot already exists / snapshot name must match [A-Za-z0-9_-]{1,64} / snapshot not found / scopes must be a non-empty array of: story, ftb, config / live story.json is not valid JSON; fix it before creating a snapshot / snapshot has no story/story.json。
+- `bridge/mcp-server.mjs`：import + `...SNAPSHOT_TOOLS` 接入（共 16 工具），`callTool` 加 `snapshot_` 前缀分支转到 `callSnapshotTool`；ctx 增加 `runDir`/`snapshotRoot`；INSTRUCTIONS 追加快照工具说明。
+- `mod/src/main/java/com/storyweaver/story/StoryBook.java`：`root` 去 final；新增 `public synchronized JsonObject reload()`（文件不存在→`Invalid("story book file not found: …")`、不可读/坏 JSON→`Invalid("story book is unreadable: …")`、非对象→`Invalid("story book is not a JSON object")`；成功 normalize 并替换 root + 日志 "StoryWeaver reloaded story book from …"；任何失败保留旧 root）。`get()`/`addSummary()` 等按当前 root 工作。
+- `mod/src/main/java/com/storyweaver/bridge/BridgeServer.java`：新增 `POST /story/reload` → `send(ex, 200, onServer(story::reload))`（`StoryBook.Invalid` → 400 `{ok:false,error}`）。
+- 测试：新增 `mod/src/test/java/com/storyweaver/story/StoryBookReloadTest.java`（3 例：合法磁盘重读、坏 JSON 抛 Invalid 且旧书保留、非对象/缺文件）；`bridge/test.mjs` 新增快照用例（临时 runDir：create 往返/重名失败/越界名失败/list 含 1 个 valid/未知快照 restore 失败/越界名 restore 失败/坏 scopes 失败/仅 story 恢复（quests/config 不动、只发 /story/reload、ftb reload 次数不变）/默认全量恢复（orig.snbt 回来、new.snbt 消失、config 复原、ftb reload +1）/坏 live story 拒建且无目录/快照缺 story 时 restore 报 no story）。
+- 本机工具（不入库）：`tools/tmp/r17_e2e.mjs` 端到端脚本（MCP HTTP + 直接 POST /story/reload + 写坏 story.json），输出存证。
+
+**验收证据**（`docments/evidence/R17-*`）
+- `node bridge/test.mjs`：全部 PASS，末尾 `all bridge checks passed`，exit 0；`./gradlew test compileJava`：BUILD SUCCESSFUL（17s），11 tests PASSED（原 8 + StoryBookReloadTest 3）。
+- runClient23 实机（世界 New World；桥 127.0.0.1:25585，narration true / zh_cn / channels chat+title）：`snapshot_create pre-r17` → scopes story,ftb,config（manifest `createdAt 2026-12-26T15:48:55.619Z`）；`snapshot_list` 1 个 valid；`story_open_chapter R17 回滚测试章` + `story_add_summary` + `ftb_write_chapter r17_rollback_test` + `ftb_reload`（`chapters:7,quests:17`）→ 磁盘写坏 `story.json`（`{ broken r17 story json`）→ `POST /story/reload` HTTP 400 `story book is unreadable: … MalformedJsonException`，`story_get` 仍是内存旧书（与改动后一致）→ `snapshot_restore pre-r17` → `restored [story,ftb,config]`，reloaded story 书（3 章：夜落之前/天亮之后/第二夜，nextChapterId 4）+ ftb 6 章 16 任务 → `story_get` 与 `ftb_list_chapters` 和快照前 JSON 完全一致（`story_after equals story_before=true`、`chapters_after equals chapters_before=true`），测试章与测试摘要均消失；游戏内 `/ftbquests open_book` 正常打开回滚后的任务书（`R17-quest-book.png`）。错误用例：`snapshot_restore nope` → `snapshot not found: nope (world New World)`；`snapshot_create ../escape` → `snapshot name must match …`；`snapshot_restore pre-r17 scopes:['bogus']` → `scopes must be a non-empty array of: story, ftb, config`。
+- 文件：`R17-e2e.txt`（逐项输出）、`R17-story-before.json`/`R17-story-after.json`、`R17-chapters-before.json`/`R17-chapters-after.json`、`R17-snapshot.txt`（快照目录树、manifest、runclient23 重载日志、`/state`、磁盘章节清单）、`R17-quest-book.png`。
+
+**偏差与遗留**
+- 快照不含 `saves/` 区块与 `level.dat`（关服后整体备份 `saves/` 写入文档）；config 恢复写回 TOML 但不热重载，note 提示需重启 runClient（R19 再做 `/storyweaver config reload`）。
+- 实机使用 `/ftbquests open_book`（Dev 聊天命令）配合 CUA 截图确认回滚后任务书可正常打开；快照目录在 `mod/run/` 下，已被 `.gitignore` 的 `run/` 忽略，不入库。
+- 实机 `story_before` 为本次测试前当前书（lastEventSeq 19，最后摘要为 R15 的「门口踱步」条目）；`story.json` 磁盘被写坏期间 mod 内存旧书未受影响，restore 后日志出现 `StoryWeaver reloaded story book from …`（runclient23.log:185），另 165/180/186 行为开局加载与 ftb reload 的 `Loading quests from …`。
+
 ## R16 — mod 配置页：快捷键全屏配置页（哥特中世纪 × Metro）（2026-12-26）
 
 **目标**：按用户 m06754/m06786，在 mod 内实现自绘全屏配置页：游戏内快捷键（默认 F9，可改键）打开，背景与控件为哥特中世纪 × Metro 风格；编辑播报开关/频道/语言/收集聊天并「保存并生效」，高级页签校验桥接 host/port/token；关于页显示状态。
@@ -604,3 +629,6 @@
 - 2026-12-26 R16：1.20.1 `Screen.render` 不调用 `renderBackground` → 自绘页在 `render()` 开头自行 `drawBackground(g)`；`ForgeConfigSpec.save()` 实测能写回 TOML 并即时反映到 `/state`（GET 动态读值）。
 - 2026-12-26 R16：CUA `pressKey('0')/typeText` 不向 MC EditBox 送字符 → `tools/tw/wintype.py`（PostMessage VK_END/VK_BACK + WM_CHAR）输入；`win.scroll` 只吃 `{x,y,deltaLinesX,deltaLinesY}` 且窗口须前台；CUA 点击前必须同调用内先截图（`SCREENSHOT_REQUIRED`）。
 - 2026-12-26 R16：验证中误点 English 并保存使 TOML 变 `en_us`，随后经 UI 点中文保存改回 `zh_cn`；终态 `host/port/token/narration/collectChat/language/channels` 全部恢复原值。
+- 2026-12-26 R17：快照三域（story / ftb quests / config）放 `mod/run/.snapshots/<world>/<name>/`（`mod/run` 已被 `.gitignore` 的 `run/` 忽略）；不拍 `saves/` 整存档（运行中复制区块/level.dat 不安全，停服整体备份写进文档）。
+- 2026-12-26 R17：`POST /story/reload` 先解析校验成功才替换 root，坏 JSON 返回 400 并保留内存旧书；story-only restore 只调 `/story/reload`、ftb restore 只调 `/ftb/reload`。
+- 2026-12-26 R17：snapshot_restore 的 config 作用域为原子写回 TOML + note「需重启 runClient 生效」，不做配置热重载（留给 R19 `/storyweaver config reload`）；restore 返回附带 `reloaded` 响应（story 书 JSON + ftb reload 结果）。
