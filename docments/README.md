@@ -72,6 +72,9 @@ R23 已完成（退休独立桥 + 打包分发）：删除 `bridge/`（dsh-api/m
 
 R24 已完成（FTB Teams 双人联机，产品形态）：第二客户端 `runClient --args='--username Dev2'` 与 Dev 共用 `mod/run`，经 LAN `10.12.44.95:52657` 进入世界（playerCount 2）；Dev `/ftbteams party create` + `/ftbteams party invite Dev2`，Dev2 接受邀请后同队 `Dev_s_Party#e888abaf`（`/ftb/progress` 两端一致）；Dev 用 `/give` 完成三个共享任务（种下第一垄 / 收第一茬麦子 / 一扇能关上的门），`quest_completed` 均带 `teamId` 与 `players:["Dev","Dev2"]`，waker 去重后合并唤醒 AI；AI 用原生 `storyweaver_*` 工具读两队进度并中文 `say`/`title`，两客户端聊天可见；两客户端任务书均可打开「第二夜」章并看到共享进度。证据 `docments/evidence/R24-*`。
 
-下一步：**块 4（R16–R20）已完成并汇报**（R16 配置页…R20 阶段核对，详见 [DEVLOG.md](DEVLOG.md)）。用户 m07598 预先授权继续块 5（R21–R25，详案见 [PLAN.md](PLAN.md)）：R21 插件产品化+插件配置页 ✅、R22 工具+waker 迁入 bundle ✅、R23 退休 bridge+打包 ✅、R24 FTB Teams 双人 ✅、R25 全链路复验+块汇报（进行中）。
+
+R25 已完成（全链路复验 + 故障路径 + 阶段收口）：真实 `!` player_message（seq20/21）触发进程内 waker → AI 以原生工具写新章「第三夜」（third_night，3 quests）+ `ftb_reload`（7 章 19 题）+ 中文 say/title，双端可见；故障路径验证：插件重载（state 保持不重复唤醒、后续事件正常唤醒）、mod 未起（`/api/storyweaver/test` → `{"ok":false,"error":"fetch failed"}`、`/describe` 存活、waker 不崩溃不推进）、重开世界并换 LAN 端口 52625（seq 纪元重置 → 正常唤醒并播报）；S1–S7 核对表与块 5 汇报见 [DEVLOG.md](DEVLOG.md) R25 条目；已知遗留：`ftb_reload` 后刚完成任务「打一把铁镐」进度回退 0/1（待下一块修）、DSH 设置页截图待补、干净 profile 首次安装未实测、S7 未开始；证据 `docments/evidence/R25-*`。
+
+下一步：**块 4（R16–R20）已完成并汇报**（R16 配置页…R20 阶段核对，详见 [DEVLOG.md](DEVLOG.md)）。用户 m07598 预先授权继续块 5（R21–R25，详案见 [PLAN.md](PLAN.md)）：R21 插件产品化+插件配置页 ✅、R22 工具+waker 迁入 bundle ✅、R23 退休 bridge+打包 ✅、R24 FTB Teams 双人 ✅、R25 全链路复验+块汇报 ✅。
 
 中远期规划（见 [PLAN.md](PLAN.md)）：块 5（R21–R25）把桥并入 DSH 插件并退休独立 `bridge/`（R21 插件产品化+插件配置页（DSH 主流 settings）、R22 工具/waker 迁入、R23 退休 bridge+打包、R24 FTB Teams 双人、R25 全链路复验+块汇报）；块 6（R26–R30）S7 迁移到 1.21.1 NeoForge（DSH 侧预期零改动）；块 7+ 第二阶段 AI ADD MODS（不排期）；以及 bot 工具层 / mcbot / 专用服务器等不占轮次的备选。

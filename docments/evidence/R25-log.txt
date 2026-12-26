@@ -1,0 +1,8 @@
+235:[02:37:42] [Server thread/INFO] [FTB Quests/]: Loading quests from D:\JAVA项目\拼好整合包\mod\run\config\ftbquests\quests
+236:[02:37:43] [Server thread/INFO] [FTB Quests/]: Loaded 1 chapter groups, 7 chapters, 19 quests, 0 reward tables
+237:[02:37:43] [Server thread/INFO] [minecraft/MinecraftServer]: Quest data reloaded from file!
+238:[02:37:43] [Netty Local Client IO #0/INFO] [FTB Quests/]: Read 4997 bytes, 46 objects
+239:[02:38:44] [Server thread/INFO] [minecraft/MinecraftServer]: Dev 的 R25 复验，守夜人接下了。新章「第三夜」已经写进任务书，也重新翻过、核过了页数：如今是七章、十九件事。新页的副题是「把余粮烤成面包，把灯火守成日子」，上面先列着三笔：把第二夜关在身后，先在第二个天亮里醒来；烤一炉自己的面包，烤出一个面包；守到第三个天亮，熬过第三夜。听好，这是提前备下的下一盏灯，不是催你们抢夜。原先那笔「熬过第二夜」还空着，先把眼前这一夜守完，再翻到「第三夜」。日出之后，炉火要照亮的就不只是夜，还有你们烤出来的第一炉面包。
+240:[02:38:44] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Dev 的 R25 复验，守夜人接下了。新章「第三夜」已经写进任务书，也重新翻过、核过了页数：如今是七章、十九件事。新页的副题是「把余粮烤成面包，把灯火守成日子」，上面先列着三笔：把第二夜关在身后，先在第二个天亮里醒来；烤一炉自己的面包，烤出一个面包；守到第三个天亮，熬过第三夜。听好，这是提前备下的下一盏灯，不是催你们抢夜。原先那笔「熬过第二夜」还空着，先把眼前这一夜守完，再翻到「第三夜」。日出之后，炉火要照亮的就不只是夜，还有你们烤出来的第一炉面包。
+241:[02:39:45] [Server thread/INFO] [minecraft/MinecraftServer]: 还有一件账上的事得当面说清：任务书重翻之后，旧账里「打一把铁镐」那一行褪回了未开始，造出铁镐显示 0/1，其余已完成的记录没有变。守夜人记得那声打铁，Dev 的「Isn't It Iron Pick」也确实亮起过，如今是账页没能把那一笔记住。新章「第三夜」仍在书上，三笔都还空着；眼前按旧账显示，铁镐那一笔暂作待认，「熬过第二夜」也还等第二个天亮。这不是你们忘了打，是账本暂时失了约。
+242:[02:39:45] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] 还有一件账上的事得当面说清：任务书重翻之后，旧账里「打一把铁镐」那一行褪回了未开始，造出铁镐显示 0/1，其余已完成的记录没有变。守夜人记得那声打铁，Dev 的「Isn't It Iron Pick」也确实亮起过，如今是账页没能把那一笔记住。新章「第三夜」仍在书上，三笔都还空着；眼前按旧账显示，铁镐那一笔暂作待认，「熬过第二夜」也还等第二个天亮。这不是你们忘了打，是账本暂时失了约。

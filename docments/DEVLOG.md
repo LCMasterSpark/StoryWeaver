@@ -4,6 +4,36 @@
 
 ---
 
+## R25 — 全链路复验 + 阶段结束线收口 + 块 5 汇报（2026-12-27）
+
+**目标**：块 5 最后一轮：以产品形态（mod + `storyweaver-dsh` 插件，无独立 bridge 进程）复验「真实游玩事件 → 插件唤醒 → AI 调原生工具写章节 + reload → 中文 say/title → 游戏内可见」；覆盖故障路径（mod 未起、DSH 插件重载/重启、LAN 端口变更/世界重开）；按 S1–S7 阶段结束线逐项核对收口；给出块 5（R21–R25）汇报，等用户确认后再 complete 块 5 goal。
+
+**不做**：不新增功能/不改 mod HTTP 契约/不新增依赖；不把 DSH 逻辑塞进 mod；不做 S7 迁移与 AI ADD MODS（S7 未开始，如实标注）。
+
+**验收标准**：证据 `docments/evidence/R25-*`；与 R14/R15 同等验收（真实事件驱动 AI 写章+reload+中文播报双端可见；失败路径可恢复不丢剧情）；S1–S7 核对表逐项写明通过/缺口；块 5 汇报发到对话（含 R21–R25 结果、证据、偏差遗留、下一块建议）。
+
+**改动**：本轮无新增功能代码（仅复验与证据）；复验对象为 R23 后的产品形态（mod + `storyweaver-dsh` 宿主插件 / 进程内 waker；无 `bridge/`、无 :25586、无独立 node 进程）。
+
+**验收证据**：
+- 正常链路：`!R25 复验：请用 storyweaver_ftb_write_chapter 写一章新章「第三夜」，再用 storyweaver_ftb_reload 重新加载任务书，然后向两位播报。` → events seq20 `player_message` / seq21 `chat` → 进程内 waker 唤醒同一会话 → AI 调原生工具写新章 `third_night`（第三夜，3 quests）+ `ftb_reload`（日志 `Quest data reloaded from file!`）→ `/ftb/chapters` 7 章 19 题；中文 say（02:38:44）+ title；Dev 与 Dev2 客户端聊天栏均可见；证据 `R25-events.json`、`R25-chapters.json`、`R25-story.json`、`R25-ai-session.txt`、`R25-chat-dev.png`、`R25-chat-dev2.png`、`R25-questbook-third-night.png`、`R25-log.txt`。
+- 故障路径 1（DSH 插件重载/重启模拟）：`set_bundle` false→true applied；重载后 waker state 保持 lastSeq 21 / lastWakeMs 1798310204286（不重复唤醒）；再发 `!R25 plugin-reload wake test` → seq22/23 → state lastSeq 23、lastWakeMs 1798310555630，AI 02:42:53 正常回应；证据 `R25-log-reload.txt`、`R25-ai-session-reload.txt`、`R25-waker-state-after-reload.json`。
+- 故障路径 2（mod 未起）：停两客户端，无 java 进程、25585 无监听；`/api/storyweaver/test` → HTTP 200 `{"ok":false,"error":"fetch failed"}`（优雅报错）；`/describe` → 200 revision 14（插件存活）；6s 后 waker state 不变（lastSeq 23，无崩溃不推进）；证据 `R25-failure.txt`。
+- 故障路径 3 与恢复：重启 Dev runClient → 02:48:52 载入世界，`/publish true survival` 新 LAN 端口 52625（原 52657）；`/state` 新纪元 latestSeq 2；waker 纪元重置 lastSeq 2、复用同一 session、lastWakeMs 1798310936052，AI 02:49:37 中文播报 + title「炉火未凉」；证据 `R25-failure.txt`、`R25-ai-session.txt`、`R25-log.txt`、`tools/tmp/r25_recover_session.txt`。
+- **缺陷/遗留（重要）**：R25 正常链路先完成「打一把铁镐」（seq19）再 `ftb_reload` 后，该任务进度回退为未开始 0/1（`/ftb/progress?player=Dev` 显示 pending 0；其余完成项保留）——疑 FTB Teams 进度尚未落盘即 reload 读到旧状态；AI 在播报中如实告知玩家；证据 `R25-progress-after-reload.json`。已记入下一块候选修复（reload 前等待落盘或先刷新团队数据）。另一遗留：R21 的 DSH Web 设置页真机截图因 CUA `APP_ACCESS_TIMED_OUT` 未补拍；干净 profile 首次安装未实测（R23 以当前 profile remove→install 验证）。
+
+**S1–S7 阶段结束线核对（块 5 收口）**：
+| 阶段 | 状态 | 说明 |
+|---|---|---|
+| S1 地基（R1–R3） | 通过 | 仓库/流程/PCL Forge 实例/mod 脚手架 |
+| S2 模组骨架与通信层（R4） | 通过 | HTTP 桥 127.0.0.1:25585 + Bearer；`/state` `/events` `/tool/say` `/tool/title`；core JUnit |
+| S3 DSH 桥与预设（R5） | 通过 | 后由 R21–R23 演进为 `storyweaver-dsh` 插件（原生工具 + 进程内 waker + 配置页 + preset） |
+| S4 FTB 接入（块 2） | 通过 | 读写任务书 / reload / quest_completed / 任务书可视 |
+| S5 剧情/播报/设置（块 2–4） | 通过 | `story.json` + `story_*` + 播报设置 + 配置页 + 频率限制 + `config reload` + `!` player_message；偏差：人格提示词单源在 DSH preset（mod `story.preset` dead config） |
+| S6 稳定性与联机（块 3–5） | 通过（附缺口） | 快照/韧性/排查/FTB Teams 双人联机/故障路径均已验；缺口：`ftb_reload` 后进度回退缺陷待修；干净 profile 首次安装未实测；keepInventory 开；LAN 端口每次随机 |
+| S7 1.21.1 NeoForge | 未开始 | 迁移代价评估见 R20；建议下一块立项决策后再排期 |
+
+**块 5 汇报（R21–R25）**：R21 插件产品化+配置页（host Config + 3 路由 + 1 原生工具 + client 3 槽）；R22 16 原生工具 + 进程内 waker（移除 :25586/cookie）；R23 退休 `bridge/` + 打包 + 文档产品化（当前 profile remove→install applied）；R24 FTB Teams 双人（Dev2 第二客户端、共享任务、双端播报）；R25 全链路复验 + 故障路径 + S1–S7 核对。证据目录 `docments/evidence/R21-*..R25-*`。偏差/遗留：DSH 设置页截图缺、干净 profile 首次安装未实测、`ftb_reload` 进度回退；S7 未开始。下一块建议：1) 修 `ftb_reload` 进度回退缺陷并复验；2) 补 DSH 设置页真机截图（用户授权 CUA）+ 干净 profile 首次安装实测；3) 按 R20 评估决定 S7 NeoForge 迁移立项；4) 可选第二阶段 AI ADD MODS。等用户确认后 complete 块 5 goal。
+
 ## R24 — FTB Teams 双人联机（产品形态）（2026-12-27）
 
 **目标**：两个真实玩家客户端（Dev + Dev2；同机第二客户端 `runClient --args '--username Dev2'` 直连 LAN，不行则退化用 bot 并记录）组队；任务进度归属正确；主线双人跑通。验收：两人进世界、各自看到任务进度与组队共享；Dev 完成任务 → `quest_completed` 带队伍与 players → 插件唤醒 → AI 播报两人可见 + 新章两客户端可见；截图/JSON/DEVLOG 证据。
@@ -869,3 +899,7 @@
 - 2026-12-27 R24：第二客户端实机结果：`runClient --args='--username Dev2'` 与 Dev 共用 `mod/run` 可行，经 LAN `10.12.44.95:52657` 进入（离线放行）；不退化 bot、不隔离 gameDir。
 - 2026-12-27 R24：FTB Teams 命令 `/ftbteams party create`、`/ftbteams party invite <player>`；入队后 `quest_completed.players` 列出 ["Dev","Dev2"]、teamId `e888abaf-…`、teamName `Dev_s_Party#e888abaf`；`/ftb/progress?player=` 两端同队同进度。
 - 2026-12-27 R24：`/ftbquests open_book <hexCode>` 可定位章节（数字 id 报 Invalid Object ID）；FTB 任务书章节箭头不接受 CUA 窗口消息点击。
+- 2026-12-27 R25：复验顺序 = 正常链路（真实 quest/advancement 事件 → 进程内唤醒 → AI 调工具写新章+reload+中文 say/title）→ 故障路径（停 runClient 模拟 mod 未起 → 插件 /test 报错且 waker 不崩；重载 bundle 模拟插件重启 → state 持久续接；重开世界/换 LAN 端口 → seq 纪元重置后正常唤醒）。
+- 2026-12-27 R25：故障路径按顺序实测：插件重载（模拟 DSH 重启）→ mod 未起 → 重启 runClient/换 LAN 端口恢复；独立探针 `tools/tmp/r23_probe.mjs`（自铸 DSH cookie 调 `/api/storyweaver/*`）用于无 bridge 依赖的验证。
+- 2026-12-27 R25：遗留缺陷「ftb_reload 后刚完成的任务进度回退 0/1」暂不修（R25 只做复验收口），记入下一块候选；如实写入 DEVLOG 与汇报。
+- 2026-12-27 R25：块 5 goal 在汇报后等用户确认再 complete（保持 active）。

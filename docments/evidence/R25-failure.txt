@@ -1,0 +1,30 @@
+StoryWeaver R25 failure-path evidence (2026-12-27 02:42-02:50)
+Environment: DSH 0.3.0-rc.5 (http://127.0.0.1:54209); row include:storyweaver active; no bridge/, no :25586, no standalone node process.
+
+== 1) DSH plugin reload (simulates DSH restart) ==
+plugin_manager set_bundle @local/storyweaver-dsh enabled=false -> changed:true application:applied
+plugin_manager set_bundle @local/storyweaver-dsh enabled=true  -> changed:true application:applied (warnings: better-sidebar existing import error only)
+waker state before reload: lastSeq=21 lastWakeMs=1798310204286
+waker state after reload:  lastSeq=21 lastWakeMs=1798310204286  (no duplicate wake for old events)
+then chat "!R25 plugin-reload wake test" (02:42:30) -> /events seq22 player_message, seq23 chat
+waker state after new event: lastSeq=23 lastWakeMs=1798310555630
+AI replied 02:42:53 via storyweaver_say + storyweaver_story_add_summary (see R25-ai-session-reload.txt, R25-log-reload.txt, R25-waker-state-after-reload.json)
+
+== 2) mod not running (both run clients stopped: runClient26 job bash-c5fcd7fd3eba46a3, Dev2 job bash-9f80806e9e534b84) ==
+java processes: none; 127.0.0.1:25585 LISTEN: none (only TIME_WAIT sockets)
+probe (standalone, tools/tmp/r23_probe.mjs, mints DSH cookie itself):
+  POST /api/storyweaver/test  -> HTTP 200 {"ok":false,"error":"fetch failed"}
+  POST /api/storyweaver/describe -> HTTP 200 {"ok":true,...,"revision":14}   (plugin alive)
+after 6 s: waker state unchanged (lastSeq=23); waker did not crash or advance
+
+== 3) recovery + LAN port change ==
+restarted Dev runClient via scripts run (job bash-8d61adab98ab4393, log runclient27.log)
+  02:48:52 world New World loaded; StoryWeaver bridge bound to http://127.0.0.1:25585
+  02:48:54 Dev joined the game
+python tools/tw/posttype.py 7803426 "/publish true survival" -> new LAN port 52625 (previous epoch: 52657) at 02:49:24
+/state new epoch: latestSeq=2 (server_started, player_join Dev)
+waker state: lastSeq=2 (epoch reset from 23 because latestSeq<lastSeq), sessionId reused session-b9f6a57b-0fc4-4d39-b442-0e1a984151b1, wokenQuestKeys=[], world="New World", lastWakeMs=1798310936052 (02:48:56 wake on player_join)
+AI replied 02:49:37 via storyweaver_say ("世界又翻过一页...") + storyweaver_title ("炉火未凉") + storyweaver_story_add_summary (see tools/tmp/r25_recover_session.txt, R25-log.txt)
+
+== known defect (carried forward) ==
+After ftb_reload (02:37:43) the just-completed quest "打一把铁镐" (completed seq19, 02:34:46) reverted to not started 0/1 in /ftb/progress?player=Dev (other completions kept). AI told players honestly ("账页没能把那一笔记住"). Suspected: FTB Teams progress not yet persisted before reload. Not fixed in R25; recorded as known issue for the next block.
