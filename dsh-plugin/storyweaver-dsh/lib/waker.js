@@ -33,9 +33,10 @@ export function loadState(file) {
       world: typeof s.world === 'string' && s.world ? s.world : null,
       wokenQuestKeys: Array.isArray(s.wokenQuestKeys) ? s.wokenQuestKeys.filter((k) => typeof k === 'string') : [],
       lastWakeMs: Number.isFinite(s.lastWakeMs) ? s.lastWakeMs : 0,
+      lastDialogueMs: Number.isFinite(s.lastDialogueMs) ? s.lastDialogueMs : 0,
     };
   } catch {
-    return { lastSeq: 0, sessionId: null, world: null, wokenQuestKeys: [], lastWakeMs: 0 };
+    return { lastSeq: 0, sessionId: null, world: null, wokenQuestKeys: [], lastWakeMs: 0, lastDialogueMs: 0 };
   }
 }
 
@@ -83,19 +84,37 @@ async function fetchState(modUrl, token) {
   }
 }
 
-export function buildPrompt(events, state = {}) {
+export function buildPrompt(events, state = {}, policy = {}) {
   const language = state.language || 'zh_cn';
   const channels = Array.isArray(state.channels) ? state.channels : ['chat', 'title'];
   const channelText = channels.length
     ? '当前启用的播报频道：' + channels.join(', ') + '。只能使用已启用的频道，未启用的 say/title 会被拒绝。'
     : '当前没有启用的播报频道（say/title 会被拒绝），只更新剧情书与任务书。';
+  const extra = [];
+  if (policy && policy.maxNewTasksPerWake != null) {
+    extra.push(`本轮最多新建 ${policy.maxNewTasksPerWake} 个任务章节（新章冷却 ${policy.newTaskCooldownSeconds || 0}s，每小时上限 ${policy.maxNewTasksPerHour || 0}）。`);
+  }
+  const rewardText = {
+    none: '本轮奖励规则：不发奖励，只写剧情与任务。',
+    standard: '本轮奖励规则：标准奖励，普通物品/经验，数量与任务难度相称。',
+    generous: '本轮奖励规则：慷慨，更丰厚的物品与经验。',
+    strict: '本轮奖励规则：严格，只给恰好够用的少量奖励，绝不超配。',
+  }[policy && policy.rewardRulePreset];
+  if (rewardText) extra.push(rewardText);
+  if (policy && policy.keepSpecialTags === false) {
+    extra.push('播报（storyweaver_say / storyweaver_title）只需给纯文本正文，插件会自动整理并加「[DS] 」前缀；不要包含 [seq N]、<debug>、[[...]] 等特殊标签。');
+  }
+  if (policy && policy.learningEnabled) {
+    extra.push('学习模式开启：留意哪些事件与任务最受用，复盘本轮的成败。');
+  }
   return [
     '【StoryWeaver 事件】',
     ...events.map((e) => '- [seq ' + e.seq + '] ' + e.type + ': ' + JSON.stringify(e.data)),
     '',
-    '语言设置：' + language + '。请用该语言写作、写任务与播报。' + channelText,
+    '语言设置：' + language + '。严格语言校验：所有输出（storyweaver_say / storyweaver_title / 剧情书 / 任务文本）必须只用该语言书写；设为中文（zh_cn）时不得整段英文，设为英文（en_us）时不得出现中文字符（专有名词、玩家名、ID 可保留原文）；say/title 不符合语言设定会被拒绝并提示重写。' + channelText,
     '你是 StoryWeaver 剧情主持人。先用 storyweaver_get_state 和 storyweaver_get_events 看看当前世界和玩家（必要时 storyweaver_ftb_list_chapters / storyweaver_ftb_get_progress 看任务书），再用 storyweaver_story_get 读剧情书并按预设维护 story.json（storyweaver_story_set_worldview / storyweaver_story_open_chapter / storyweaver_story_add_summary），然后为上面的事件续写剧情或派发任务（storyweaver_ftb_write_chapter + storyweaver_ftb_reload）；需要时用 storyweaver_say / storyweaver_title 播报给玩家。只回一句简短总结，不要长文。',
     'player_message 是玩家直接对你说话（聊天前缀开头或 /storyweaver ask），优先回应。若 storyweaver_say / storyweaver_title 返回 narration rate limited，不要重试，等下一条事件再播报。',
+    ...extra,
   ].join('\n');
 }
 
@@ -161,6 +180,12 @@ export async function wakeOnce(opts) {
   }
   if (!hits.length) { state.lastSeq = latest; return { woke: false, events: [], notes }; }
   const now = opts.now ?? Date.now();
+  const hasDialogue = hits.some((e) => e.type === 'player_message');
+  const dialogueMs = opts.dialogueMinIntervalMs ?? 0;
+  if (hasDialogue && dialogueMs > 0 && state.lastDialogueMs && now - state.lastDialogueMs < dialogueMs) {
+    sayLog(`deferring ${hits.length} event(s): dialogue min interval ${dialogueMs}ms (last dialogue ${now - state.lastDialogueMs}ms ago)`);
+    return { woke: false, deferred: true, events: hits, notes };
+  }
   const minInterval = opts.minWakeIntervalMs ?? MIN_WAKE_INTERVAL_MS;
   if (minInterval > 0 && state.lastWakeMs && now - state.lastWakeMs < minInterval) {
     sayLog(`deferring ${hits.length} event(s): min wake interval ${minInterval}ms (last wake ${now - state.lastWakeMs}ms ago)`);
@@ -173,7 +198,7 @@ export async function wakeOnce(opts) {
         if (!state.sessionId) throw new Error('client.createSession returned no session id');
         await client.selectModel(state.sessionId);
       }
-      await client.promptSession(state.sessionId, buildPrompt(hits, stateInfo));
+      await client.promptSession(state.sessionId, buildPrompt(hits, stateInfo, opts.policy || {}));
       break;
     } catch (e) {
       state.sessionId = null;
@@ -186,6 +211,7 @@ export async function wakeOnce(opts) {
   }
   state.lastSeq = latest;
   state.lastWakeMs = now;
+  if (hasDialogue) state.lastDialogueMs = now;
   for (const e of hits) {
     if (e.type !== 'quest_completed') continue;
     const k = questKey(e);
@@ -222,6 +248,15 @@ export function startWakerLoop(opts) {
           client,
           wakeTypes: cfg.wakeTypes,
           minWakeIntervalMs: cfg.minWakeIntervalMs,
+          dialogueMinIntervalMs: Math.max(0, Number(cfg.dialogueMinIntervalSeconds) || 0) * 1000,
+          policy: {
+            rewardRulePreset: cfg.rewardRulePreset,
+            maxNewTasksPerWake: cfg.maxNewTasksPerWake,
+            newTaskCooldownSeconds: cfg.newTaskCooldownSeconds,
+            maxNewTasksPerHour: cfg.maxNewTasksPerHour,
+            keepSpecialTags: cfg.keepSpecialTags,
+            learningEnabled: cfg.learningEnabled,
+          },
           cwd,
           preset,
           log: emit,

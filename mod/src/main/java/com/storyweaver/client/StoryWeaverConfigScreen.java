@@ -36,8 +36,8 @@ public class StoryWeaverConfigScreen extends Screen {
     private static final int C_OK = 0xFF9BCB7A;
     private static final int C_ERR = 0xFFE07A5F;
 
-    private static final String[] TAB_TITLES = {"常规", "节奏", "高级", "关于"};
-    private static final String[] TAB_SUBS = {"GENERAL", "RHYTHM", "ADVANCED", "ABOUT"};
+    private static final String[] TAB_TITLES = {"常规", "对话", "事件", "节奏", "高级", "关于"};
+    private static final String[] TAB_SUBS = {"GENERAL", "DIALOGUE", "EVENTS", "RHYTHM", "ADVANCED", "ABOUT"};
 
     // layout (computed in init)
     private int pad, headerH, sideW, contentX, contentRight, contentY, contentBottom, contentW;
@@ -52,9 +52,11 @@ public class StoryWeaverConfigScreen extends Screen {
     private int tab = 0;
 
     // edited state
-    private boolean narration, collectChat, chatCh, titleCh;
+    private boolean narration, chatCh, titleCh;
     private String language = "zh_cn", host = "127.0.0.1", port = "25585", token = "";
     private String cooldown = "0", maxPerMinute = "0", triggerPrefix = "!";
+    private String responseMode = "prefix", ignoredPlayers = "ClaudeBot", ftbWrite = "ai_only";
+    private boolean evJoin = true, evLeave = true, evDeath = true, evAdv = true, evChat = true, evMsg = true, evQuest = true;
     private boolean tokenVisible = false;
     private String status = "";
     private int statusColor = C_MUTED;
@@ -66,7 +68,6 @@ public class StoryWeaverConfigScreen extends Screen {
 
     private void loadFromConfig() {
         narration = StoryWeaverConfig.NARRATION.get();
-        collectChat = StoryWeaverConfig.COLLECT_CHAT.get();
         List<String> ch = new ArrayList<>(StoryWeaverConfig.CHANNELS.get());
         chatCh = ch.contains("chat");
         titleCh = ch.contains("title");
@@ -77,15 +78,36 @@ public class StoryWeaverConfigScreen extends Screen {
         cooldown = String.valueOf(StoryWeaverConfig.narrationCooldownSeconds());
         maxPerMinute = String.valueOf(StoryWeaverConfig.narrationMaxPerMinute());
         triggerPrefix = StoryWeaverConfig.triggerPrefix();
+        responseMode = StoryWeaverConfig.chatResponseMode();
+        ignoredPlayers = String.join(", ", StoryWeaverConfig.chatIgnoredPlayers());
+        ftbWrite = StoryWeaverConfig.ftbWritePermission();
+        evJoin = StoryWeaverConfig.eventEnabled("player_join");
+        evLeave = StoryWeaverConfig.eventEnabled("player_leave");
+        evDeath = StoryWeaverConfig.eventEnabled("player_death");
+        evAdv = StoryWeaverConfig.eventEnabled("advancement");
+        evChat = StoryWeaverConfig.eventEnabled("chat");
+        evMsg = StoryWeaverConfig.eventEnabled("player_message");
+        evQuest = StoryWeaverConfig.eventEnabled("quest_completed");
     }
 
     private int rowCount() {
-        return tab == 0 ? 5 : ((tab == 1 || tab == 2) ? 3 : 0);
+        return switch (tab) {
+            case 0 -> 4; // general
+            case 1 -> 3; // dialogue
+            case 2 -> 5; // events
+            case 3 -> 2; // rhythm
+            case 4 -> 3; // advanced
+            default -> 0; // about
+        };
     }
 
     @Override
     protected void init() {
-        clearWidgets();
+        applyLayout();
+        rebuild();
+    }
+
+    private void applyLayout() {
         pad = Math.max(8, Math.min(14, width / 34));
         headerH = 44;
         sideW = 92;
@@ -94,14 +116,14 @@ public class StoryWeaverConfigScreen extends Screen {
         contentY = pad + headerH;
         contentBottom = height - pad;
         contentW = contentRight - contentX;
+        int rc = rowCount();
         rowY0 = contentY + 50;
         rowBottom = contentBottom - 40;
-        int n = Math.max(1, rowCount());
-        rowH = Math.min(26, Math.max(18, (rowBottom - rowY0) / n));
+        int n = Math.max(1, rc);
+        rowH = Math.min(26, Math.max(17, (rowBottom - rowY0) / n));
         btnY = contentBottom - 8 - 18;
         saveX = contentRight - 14 - 92;
         closeX = saveX - 7 - 48;
-        rebuild();
     }
 
     private int rowControlY(int i) {
@@ -120,7 +142,7 @@ public class StoryWeaverConfigScreen extends Screen {
             final int ti = i;
             addRenderableWidget(new Tile(pad + 5, contentY + 8 + i * 28, sideW - 10, 24,
                     TAB_TITLES[i], TAB_SUBS[i], false, tab == i, true,
-                    () -> { tab = ti; status = ""; rebuild(); }));
+                    () -> { tab = ti; status = ""; applyLayout(); rebuild(); }));
         }
 
         int xr = contentRight - 14;
@@ -131,9 +153,9 @@ public class StoryWeaverConfigScreen extends Screen {
         }
 
         if (tab == 0) {
-            labels.addAll(List.of("播报总开关", "聊天栏播报 · say", "标题播报 · title", "播报语言", "收集玩家聊天"));
+            labels.addAll(List.of("播报总开关", "聊天栏播报 · say", "标题播报 · title", "播报语言"));
             notes = List.of("保存会写回 config/storyweaver-common.toml，并立即生效。",
-                    "F9 开关 · ESC 关闭；频道关闭会拦截 AI 播报。");
+                    "频道关闭会拦截 AI 播报；事件开关在「事件」页。");
             addRenderableWidget(toggle(xr - 64, rowYs.get(0), 64, narration, () -> narration = !narration));
             addRenderableWidget(toggle(xr - 64, rowYs.get(1), 64, chatCh, () -> chatCh = !chatCh));
             addRenderableWidget(toggle(xr - 64, rowYs.get(2), 64, titleCh, () -> titleCh = !titleCh));
@@ -142,12 +164,58 @@ public class StoryWeaverConfigScreen extends Screen {
                     language.equals("zh_cn"), false, () -> { language = "zh_cn"; rebuild(); }));
             addRenderableWidget(new Tile(xr - 52, y, 52, 18, "English", null, false,
                     language.equals("en_us"), false, () -> { language = "en_us"; rebuild(); }));
-            addRenderableWidget(toggle(xr - 64, rowYs.get(4), 64, collectChat, () -> collectChat = !collectChat));
             addSaveClose();
         } else if (tab == 1) {
-            labels.addAll(List.of("播报最小间隔 · 秒（0=关）", "每分钟播报上限（0=关）", "聊天触发前缀 · 1–4 字符"));
+            labels.addAll(List.of("聊天响应模式", "聊天触发前缀 · 1–4 字符", "忽略玩家 · 逗号分隔"));
+            notes = List.of("全部：每条聊天；仅前缀：前缀开头；关闭：不响应。",
+                    "忽略名单中的玩家聊天不入事件；保存即生效。");
+            int y0 = rowYs.get(0);
+            addRenderableWidget(new Tile(xr - 3 - 44 - 3 - 44 - 3 - 34, y0, 34, 18, "全部", null, false,
+                    responseMode.equals("all"), false, () -> { responseMode = "all"; rebuild(); }));
+            addRenderableWidget(new Tile(xr - 3 - 44 - 3 - 44, y0, 44, 18, "仅前缀", null, false,
+                    responseMode.equals("prefix"), false, () -> { responseMode = "prefix"; rebuild(); }));
+            addRenderableWidget(new Tile(xr - 44, y0, 44, 18, "关闭", null, false,
+                    responseMode.equals("off"), false, () -> { responseMode = "off"; rebuild(); }));
+
+            int y1 = rowControlY(1);
+            EditBox pb = editBox(xr - 70, y1 + 1, 70, 4, triggerPrefix);
+            pb.setResponder(v -> triggerPrefix = v);
+            addRenderableWidget(pb);
+            editRects.add(new int[]{xr - 70 - 4, y1, 70 + 8, 18});
+            editBoxes.add(pb);
+
+            int y2 = rowControlY(2);
+            EditBox ib = editBox(xr - 150, y2 + 1, 150, 128, ignoredPlayers);
+            ib.setResponder(v -> ignoredPlayers = v);
+            addRenderableWidget(ib);
+            editRects.add(new int[]{xr - 150 - 4, y2, 150 + 8, 18});
+            editBoxes.add(ib);
+            addSaveClose();
+        } else if (tab == 2) {
+            notes = List.of("关闭后该类型不再记录到 /events，也不再触发唤醒。",
+                    "FTB 写入权限：覆盖已有原章节仍需 overwrite=true。");
+            int tw = 48;
+            int xl = contentX + 104;
+            int xrcol = contentX + 248;
+            addRenderableWidget(eventToggle(xl, rowYs.get(0), tw, evJoin, () -> evJoin = !evJoin));
+            addRenderableWidget(eventToggle(xrcol, rowYs.get(0), tw, evLeave, () -> evLeave = !evLeave));
+            addRenderableWidget(eventToggle(xl, rowYs.get(1), tw, evDeath, () -> evDeath = !evDeath));
+            addRenderableWidget(eventToggle(xrcol, rowYs.get(1), tw, evAdv, () -> evAdv = !evAdv));
+            addRenderableWidget(eventToggle(xl, rowYs.get(2), tw, evChat, () -> evChat = !evChat));
+            addRenderableWidget(eventToggle(xrcol, rowYs.get(2), tw, evMsg, () -> evMsg = !evMsg));
+            addRenderableWidget(eventToggle(xl, rowYs.get(3), tw, evQuest, () -> evQuest = !evQuest));
+            int y4 = rowYs.get(4);
+            addRenderableWidget(new Tile(xr - 3 - 40 - 3 - 44 - 3 - 32, y4, 32, 18, "关闭", null, false,
+                    ftbWrite.equals("off"), false, () -> { ftbWrite = "off"; rebuild(); }));
+            addRenderableWidget(new Tile(xr - 3 - 40 - 3 - 44, y4, 44, 18, "仅 AI", null, false,
+                    ftbWrite.equals("ai_only"), false, () -> { ftbWrite = "ai_only"; rebuild(); }));
+            addRenderableWidget(new Tile(xr - 40, y4, 40, 18, "全部", null, false,
+                    ftbWrite.equals("all"), false, () -> { ftbWrite = "all"; rebuild(); }));
+            addSaveClose();
+        } else if (tab == 3) {
+            labels.addAll(List.of("播报最小间隔 · 秒（0=关）", "每分钟播报上限（0=关）"));
             notes = List.of("say / title 共享频率限制；超限返回 narration rate limited。",
-                    "聊天以触发前缀开头 → player_message（前缀被剥离）。");
+                    "聊天前缀、响应模式和事件开关在「对话」「事件」页。");
 
             int y0 = rowControlY(0);
             EditBox cb = editBox(xr - 70, y0 + 1, 70, 4, cooldown);
@@ -164,20 +232,12 @@ public class StoryWeaverConfigScreen extends Screen {
             addRenderableWidget(mb);
             editRects.add(new int[]{xr - 70 - 4, y1, 70 + 8, 18});
             editBoxes.add(mb);
-
-            int y2 = rowControlY(2);
-            EditBox pb = editBox(xr - 70, y2 + 1, 70, 4, triggerPrefix);
-            pb.setResponder(v -> triggerPrefix = v);
-            addRenderableWidget(pb);
-            editRects.add(new int[]{xr - 70 - 4, y2, 70 + 8, 18});
-            editBoxes.add(pb);
             addSaveClose();
-        } else if (tab == 2) {
+        } else if (tab == 4) {
             labels.addAll(List.of("桥接地址 · host", "桥接端口 · port", "访问令牌 · token"));
             notes = List.of("host 仅限回环地址，端口 1024–65535。",
                     "token 默认掩码显示，可点「显示」切换明文。");
 
-            // host
             int y0 = rowControlY(0);
             EditBox hb = editBox(xr - 150, y0 + 1, 150, 64, host);
             hb.setResponder(v -> host = v.trim());
@@ -185,7 +245,6 @@ public class StoryWeaverConfigScreen extends Screen {
             editRects.add(new int[]{xr - 150 - 4, y0, 150 + 8, 18});
             editBoxes.add(hb);
 
-            // port
             int y1 = rowControlY(1);
             EditBox pb = editBox(xr - 70, y1 + 1, 70, 5, port);
             pb.setFilter(s -> s.isEmpty() || s.chars().allMatch(c -> c >= '0' && c <= '9'));
@@ -194,7 +253,6 @@ public class StoryWeaverConfigScreen extends Screen {
             editRects.add(new int[]{xr - 70 - 4, y1, 70 + 8, 18});
             editBoxes.add(pb);
 
-            // token (masked unless revealed)
             int y2 = rowControlY(2);
             EditBox tb = editBox(xr - 32 - 4 - 130, y2 + 1, 130, 128, token);
             tb.setFormatter((s, pos) -> Component.literal(tokenVisible ? s : "*".repeat(s.length())).getVisualOrderText());
@@ -210,11 +268,14 @@ public class StoryWeaverConfigScreen extends Screen {
             notes = List.of();
         }
 
-        if (tab == 3) {
+        if (tab == 5) {
             addRenderableWidget(new Tile(saveX, btnY, 92, 18, "关闭", null, false, false, false, this::onClose));
         }
-        // keep typed values across tabs
         host = host == null ? "" : host;
+    }
+
+    private Tile eventToggle(int x, int y, int w, boolean on, Runnable before) {
+        return toggle(x, y, w, on, before);
     }
 
     private void addSaveClose() {
@@ -291,6 +352,32 @@ public class StoryWeaverConfigScreen extends Screen {
             fail("聊天前缀需为 1–4 个字符");
             return;
         }
+        List<String> ignored = new ArrayList<>();
+        for (String part : (ignoredPlayers == null ? "" : ignoredPlayers).split("[,，;；\\s]+")) {
+            String n = part.trim();
+            if (n.isEmpty()) {
+                continue;
+            }
+            if (n.length() > 16) {
+                fail("忽略玩家名字需为 1–16 个字符");
+                return;
+            }
+            if (!ignored.contains(n)) {
+                ignored.add(n);
+            }
+        }
+        if (ignored.size() > 16) {
+            fail("忽略玩家最多 16 个");
+            return;
+        }
+        if (!(responseMode.equals("all") || responseMode.equals("prefix") || responseMode.equals("off"))) {
+            fail("响应模式非法");
+            return;
+        }
+        if (!(ftbWrite.equals("off") || ftbWrite.equals("ai_only") || ftbWrite.equals("all"))) {
+            fail("FTB 写入权限非法");
+            return;
+        }
         List<String> chs = new ArrayList<>();
         if (chatCh) chs.add("chat");
         if (titleCh) chs.add("title");
@@ -298,17 +385,27 @@ public class StoryWeaverConfigScreen extends Screen {
         StoryWeaverConfig.BRIDGE_PORT.set(portNum);
         StoryWeaverConfig.BRIDGE_TOKEN.set(tk);
         StoryWeaverConfig.NARRATION.set(narration);
-        StoryWeaverConfig.COLLECT_CHAT.set(collectChat);
+        StoryWeaverConfig.COLLECT_CHAT.set(evChat);
         StoryWeaverConfig.LANGUAGE.set(language);
         StoryWeaverConfig.CHANNELS.set(chs);
         StoryWeaverConfig.NARRATION_COOLDOWN_SECONDS.set(cooldownNum);
         StoryWeaverConfig.NARRATION_MAX_PER_MINUTE.set(maxPerMinuteNum);
         StoryWeaverConfig.CHAT_TRIGGER_PREFIX.set(pre);
+        StoryWeaverConfig.CHAT_RESPONSE_MODE.set(responseMode);
+        StoryWeaverConfig.CHAT_IGNORED_PLAYERS.set(ignored);
+        StoryWeaverConfig.EVENTS_PLAYER_JOIN.set(evJoin);
+        StoryWeaverConfig.EVENTS_PLAYER_LEAVE.set(evLeave);
+        StoryWeaverConfig.EVENTS_PLAYER_DEATH.set(evDeath);
+        StoryWeaverConfig.EVENTS_ADVANCEMENT.set(evAdv);
+        StoryWeaverConfig.EVENTS_PLAYER_MESSAGE.set(evMsg);
+        StoryWeaverConfig.EVENTS_QUEST_COMPLETED.set(evQuest);
+        StoryWeaverConfig.FTB_WRITE_PERMISSION.set(ftbWrite);
         StoryWeaverConfig.SPEC.save();
         token = tk;
         cooldown = String.valueOf(cooldownNum);
         maxPerMinute = String.valueOf(maxPerMinuteNum);
         triggerPrefix = pre;
+        ignoredPlayers = String.join(", ", ignored);
         status = "已保存并生效";
         statusColor = C_OK;
     }
@@ -374,7 +471,7 @@ public class StoryWeaverConfigScreen extends Screen {
         g.fill(contentX + 16, contentY + 24, contentRight - 16, contentY + 25, 0x383A2E1F);
         diamond(g, contentRight - 16, contentY + 23, C_GOLD);
 
-        if (tab != 3) {
+        if (tab != 5) {
             if (!status.isEmpty()) {
                 int sw = font.width(status);
                 g.drawString(font, status, contentRight - 18 - sw, contentY + 9, statusColor, true);
@@ -383,10 +480,14 @@ public class StoryWeaverConfigScreen extends Screen {
                 g.drawString(font, notes.get(i), contentX + 16, contentY + 30 + i * 10, C_MUTED, false);
             }
             // row labels + ticks
-            for (int i = 0; i < rowYs.size(); i++) {
-                int cy = rowYs.get(i) + 5;
-                diamond(g, contentX + 12, cy + 4, 0xFF8A6A2E);
-                g.drawString(font, labels.get(i), contentX + 20, cy, C_TEXT, false);
+            if (tab == 2) {
+                drawEventLabels(g);
+            } else {
+                for (int i = 0; i < rowYs.size(); i++) {
+                    int cy = rowYs.get(i) + 5;
+                    diamond(g, contentX + 12, cy + 4, 0xFF8A6A2E);
+                    g.drawString(font, labels.get(i), contentX + 20, cy, C_TEXT, false);
+                }
             }
             // edit-field frames (below EditBox text, which renders without border)
             for (int i = 0; i < editRects.size(); i++) {
@@ -399,6 +500,23 @@ public class StoryWeaverConfigScreen extends Screen {
         } else {
             drawAbout(g);
         }
+    }
+
+    private void drawEventLabels(GuiGraphics g) {
+        String[] leftLabels = {"玩家加入", "玩家死亡", "聊天记录", "任务完成"};
+        String[] rightLabels = {"玩家离开", "成就达成", "玩家对话", null};
+        for (int r = 0; r < 4; r++) {
+            int cy = rowYs.get(r) + 5;
+            diamond(g, contentX + 12, cy + 4, 0xFF8A6A2E);
+            g.drawString(font, leftLabels[r], contentX + 20, cy, C_TEXT, false);
+            if (rightLabels[r] != null) {
+                diamond(g, contentX + 156, cy + 4, 0xFF8A6A2E);
+                g.drawString(font, rightLabels[r], contentX + 164, cy, C_TEXT, false);
+            }
+        }
+        int cy = rowYs.get(4) + 5;
+        diamond(g, contentX + 12, cy + 4, 0xFF8A6A2E);
+        g.drawString(font, "FTB 写入权限", contentX + 20, cy, C_TEXT, false);
     }
 
     private void drawHeader(GuiGraphics g) {
@@ -427,7 +545,7 @@ public class StoryWeaverConfigScreen extends Screen {
     }
 
     private void drawAbout(GuiGraphics g) {
-        int x = contentX + 18, y = contentY + 36, step = 13;
+        int x = contentX + 18, y = contentY + 27, step = 12;
         y = (drawLine(g, x, y, step, "STORYWEAVER " + StoryWeaverMod.VERSION + " · 炉火协议", C_GOLD));
         y = (drawLine(g, x, y, step, "AI 驱动的 FTB 剧情主持人：事件 → 唤醒 DSH → 剧情与任务。", C_TEXT));
         g.fill(x, y + 5, contentRight - 18, y + 6, C_RULE);
@@ -442,8 +560,14 @@ public class StoryWeaverConfigScreen extends Screen {
         if (chatCh) chs.add("chat");
         if (titleCh) chs.add("title");
         y = drawLine(g, x, y, step, "当前设置：播报 " + (narration ? "开" : "关") + " · 语言 " + language
-                + " · 频道 " + (chs.isEmpty() ? "（全部关闭）" : String.join(" / ", chs))
-                + " · 节奏 " + cooldown + "s/" + maxPerMinute + " · 前缀 " + triggerPrefix, C_TEXT);
+                + " · 频道 " + (chs.isEmpty() ? "（全部关闭）" : String.join(" / ", chs)), C_TEXT);
+        String modeText = responseMode.equals("all") ? "全部" : (responseMode.equals("off") ? "关闭" : "仅前缀");
+        String writeText = ftbWrite.equals("off") ? "关" : (ftbWrite.equals("all") ? "全部" : "仅 AI");
+        int ignoredCount = StoryWeaverConfig.chatIgnoredPlayers().size();
+        y = drawLine(g, x, y, step, "节奏 " + cooldown + "s/" + maxPerMinute + " · 前缀 " + triggerPrefix
+                + " · 对话 " + modeText + " · 忽略 " + ignoredCount + " 人", C_TEXT);
+        y = drawLine(g, x, y, step, "FTB 写 " + writeText
+                + " · 事件开 " + (evJoin || evLeave || evDeath || evAdv || evChat || evMsg || evQuest ? "有" : "无"), C_TEXT);
         y = drawLine(g, x, y, step, "waker 监听 /events 唤醒剧情会话；提示词由 DSH 预设维护。", C_MUTED);
         y = drawLine(g, x, y, step, "保存会写回 config/storyweaver-common.toml 并立即生效。", C_MUTED);
     }

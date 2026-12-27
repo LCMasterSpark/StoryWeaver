@@ -1,10 +1,10 @@
 {
   "name": "@local/storyweaver-dsh",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "main": "lib/index.js",
-  "description": "StoryWeaver DSH plugin: host config schema, config web page, 16 native storyweaver_* tools, in-process waker, and a StoryWeaver agent preset",
+  "description": "StoryWeaver DSH plugin: in-process tools + waker + presets + config page for the StoryWeaver Minecraft mod (FTB story host).",
   "exports": {
     ".": "./lib/index.js",
     "./client": "./lib/client.js",

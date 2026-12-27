@@ -27,7 +27,10 @@ public final class StoryWeaverCommand {
                             + "; channels: " + StoryWeaverConfig.channels()
                             + "; cooldownSeconds: " + StoryWeaverConfig.narrationCooldownSeconds()
                             + "; maxPerMinute: " + StoryWeaverConfig.narrationMaxPerMinute()
-                            + "; triggerPrefix: " + StoryWeaverConfig.triggerPrefix();
+                            + "; triggerPrefix: " + StoryWeaverConfig.triggerPrefix()
+                            + "; responseMode: " + StoryWeaverConfig.chatResponseMode()
+                            + "; ignoredPlayers: " + StoryWeaverConfig.chatIgnoredPlayers()
+                            + "; ftbWritePermission: " + StoryWeaverConfig.ftbWritePermission();
                     ctx.getSource().sendSuccess(() -> Component.literal(text), false);
                     return 1;
                 }))

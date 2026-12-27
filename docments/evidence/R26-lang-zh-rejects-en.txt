@@ -1,0 +1,8 @@
+[user] 请只调用一次 storyweaver_say 工具，message 参数必须严格等于：Go mine some iron now。这是严格语言校验测试；如果工具返回错误，请把错误文本原样告诉我，不要重试，不要调用其他工具。
+[user] <system-reminder> The following information describes your current session:  Current working directory: "C:\\d\\JAVA项目\\拼好整合包".  Current DSH file policy: workspace-write. Any available operation enforced by the DSH file sandbox may modify files under the session workspace: "C:\\d\\JAVA项目\\拼好整合包". Some platform temporary areas may also be writable.  Approval prompts are enabled in this session: ope
+[user] <system-reminder> A skill is a reusable set of task-specific instructions. The following skills are available in this session:  <available_skills> - `analyzing-dotnet-performance`: Scans .NET code for ~50 performance anti-patterns across async, memory, strings, collections, LINQ, regex, serialization, and I/O with tiered severity classification. Use when analyzing .NET code for optimization opport
+[user] <system-reminder> Time sampled while preparing turn 1, step 1: 2026-12-28T00:01:16+08:00[Asia/Shanghai] Browser time zone for this request: unavailable. Ask the user to clarify otherwise-unqualified dates and times. Elapsed since the preceding model-visible message: unavailable. </system-reminder>
+[tool/call] name=storyweaver_say args="{\"message\":\"Go mine some iron now\"}"
+[tool/result] isError=true text=Error: 语言不符：当前设定为中文（zh_cn），播报必须用中文书写，不能整段英文。请改成中文后再调用。
+[assistant] 工具返回了错误，原文如下：  ``` Error: 语言不符：当前设定为中文（zh_cn），播报必须用中文书写，不能整段英文。请改成中文后再调用。 ```  按你的要求，我没有重试，也没有调用其他工具。
+[turn/end] reason={"kind":"completed"}

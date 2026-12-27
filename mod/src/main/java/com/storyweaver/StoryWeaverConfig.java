@@ -28,6 +28,15 @@ public final class StoryWeaverConfig {
     public static final ForgeConfigSpec.IntValue NARRATION_MAX_PER_MINUTE;
     public static final ForgeConfigSpec.BooleanValue COLLECT_CHAT;
     public static final ForgeConfigSpec.ConfigValue<String> CHAT_TRIGGER_PREFIX;
+    public static final ForgeConfigSpec.ConfigValue<String> CHAT_RESPONSE_MODE;
+    public static final ForgeConfigSpec.ConfigValue<java.util.List<? extends String>> CHAT_IGNORED_PLAYERS;
+    public static final ForgeConfigSpec.BooleanValue EVENTS_PLAYER_JOIN;
+    public static final ForgeConfigSpec.BooleanValue EVENTS_PLAYER_LEAVE;
+    public static final ForgeConfigSpec.BooleanValue EVENTS_PLAYER_DEATH;
+    public static final ForgeConfigSpec.BooleanValue EVENTS_ADVANCEMENT;
+    public static final ForgeConfigSpec.BooleanValue EVENTS_PLAYER_MESSAGE;
+    public static final ForgeConfigSpec.BooleanValue EVENTS_QUEST_COMPLETED;
+    public static final ForgeConfigSpec.ConfigValue<String> FTB_WRITE_PERMISSION;
     public static final ForgeConfigSpec.ConfigValue<String> LANGUAGE;
     public static final ForgeConfigSpec.ConfigValue<java.util.List<? extends String>> CHANNELS;
 
@@ -79,6 +88,27 @@ public final class StoryWeaverConfig {
                 .define("triggerPrefix", "!");
         b.pop();
 
+        b.push("chat");
+        CHAT_RESPONSE_MODE = b.comment("How player chat becomes player_message events: all (every player message), prefix (only lines starting with triggerPrefix), off (none).")
+                .defineInList("responseMode", "prefix", java.util.List.of("all", "prefix", "off"));
+        CHAT_IGNORED_PLAYERS = b.comment("Player names whose chat is ignored (e.g. the bot's own account, default ClaudeBot).")
+                .defineListAllowEmpty("ignoredPlayers", java.util.List.of("ClaudeBot"), o -> o instanceof String s && !s.isBlank() && s.length() <= 16);
+        b.pop();
+
+        b.push("events");
+        EVENTS_PLAYER_JOIN = b.comment("Record player_join events.").define("player_join", true);
+        EVENTS_PLAYER_LEAVE = b.comment("Record player_leave events.").define("player_leave", true);
+        EVENTS_PLAYER_DEATH = b.comment("Record player_death events.").define("player_death", true);
+        EVENTS_ADVANCEMENT = b.comment("Record advancement events.").define("advancement", true);
+        EVENTS_PLAYER_MESSAGE = b.comment("Record player_message events.").define("player_message", true);
+        EVENTS_QUEST_COMPLETED = b.comment("Record quest_completed events from FTB Quests.").define("quest_completed", true);
+        b.pop();
+
+        b.push("ftb");
+        FTB_WRITE_PERMISSION = b.comment("FTB chapter write permission: off (nobody), ai_only (AI-owned chapters only; enforced from R27), all (any chapter, overwrite=true still required).")
+                .defineInList("writePermission", "ai_only", java.util.List.of("off", "ai_only", "all"));
+        b.pop();
+
         SPEC = b.build();
     }
 
@@ -119,6 +149,183 @@ public final class StoryWeaverConfig {
         }
         v = v.trim();
         return (v.isEmpty() || v.length() > 4) ? "!" : v;
+    }
+
+    public static String chatResponseMode() {
+        String v = CHAT_RESPONSE_MODE.get();
+        return ("all".equals(v) || "off".equals(v)) ? v : "prefix";
+    }
+
+    public static java.util.List<String> chatIgnoredPlayers() {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (String n : CHAT_IGNORED_PLAYERS.get()) {
+            String t = n == null ? "" : n.trim();
+            if (!t.isEmpty() && t.length() <= 16 && !out.contains(t)) {
+                out.add(t);
+            }
+        }
+        return out;
+    }
+
+    public static boolean isIgnoredPlayer(String name) {
+        return name != null && chatIgnoredPlayers().contains(name);
+    }
+
+    /** Whether the given event type is recorded into the /events feed. */
+    public static boolean eventEnabled(String type) {
+        return switch (type == null ? "" : type) {
+            case "player_join" -> EVENTS_PLAYER_JOIN.get();
+            case "player_leave" -> EVENTS_PLAYER_LEAVE.get();
+            case "player_death" -> EVENTS_PLAYER_DEATH.get();
+            case "advancement" -> EVENTS_ADVANCEMENT.get();
+            case "chat" -> COLLECT_CHAT.get();
+            case "player_message" -> EVENTS_PLAYER_MESSAGE.get();
+            case "quest_completed" -> EVENTS_QUEST_COMPLETED.get();
+            default -> true;
+        };
+    }
+
+    public static String ftbWritePermission() {
+        String v = FTB_WRITE_PERMISSION.get();
+        return ("off".equals(v) || "all".equals(v)) ? v : "ai_only";
+    }
+
+    /** Flat snapshot of the live (non-bridge) settings, shared with the DSH plugin page. */
+    public static java.util.Map<String, Object> snapshot() {
+        java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+        m.put("settings.narration", NARRATION.get());
+        m.put("settings.language", language());
+        java.util.List<String> chs = new java.util.ArrayList<>();
+        for (String c : CHANNELS.get()) {
+            if (("chat".equals(c) || "title".equals(c)) && !chs.contains(c)) {
+                chs.add(c);
+            }
+        }
+        m.put("settings.channels", chs);
+        m.put("narration.cooldownSeconds", narrationCooldownSeconds());
+        m.put("narration.maxPerMinute", narrationMaxPerMinute());
+        m.put("chat.responseMode", chatResponseMode());
+        m.put("chat.triggerPrefix", triggerPrefix());
+        m.put("chat.ignoredPlayers", chatIgnoredPlayers());
+        m.put("events.player_join", EVENTS_PLAYER_JOIN.get());
+        m.put("events.player_leave", EVENTS_PLAYER_LEAVE.get());
+        m.put("events.player_death", EVENTS_PLAYER_DEATH.get());
+        m.put("events.advancement", EVENTS_ADVANCEMENT.get());
+        m.put("events.chat", COLLECT_CHAT.get());
+        m.put("events.player_message", EVENTS_PLAYER_MESSAGE.get());
+        m.put("events.quest_completed", EVENTS_QUEST_COMPLETED.get());
+        m.put("ftb.writePermission", ftbWritePermission());
+        return m;
+    }
+
+    /** Applies one flat setting (see {@link #snapshot()}) with the same validation as reloadFromDisk. */
+    public static void applySetting(String key, Object value) {
+        switch (key) {
+            case "settings.narration" -> NARRATION.set(requireBool(key, value));
+            case "settings.language" -> {
+                String s = requireString(key, value).trim();
+                if (!s.equals("zh_cn") && !s.equals("en_us")) {
+                    throw new IllegalArgumentException("settings.language must be zh_cn or en_us: " + s);
+                }
+                LANGUAGE.set(s);
+            }
+            case "settings.channels" -> {
+                java.util.List<String> out = new java.util.ArrayList<>();
+                for (Object o : requireList(key, value)) {
+                    String c = String.valueOf(o);
+                    if (!c.equals("chat") && !c.equals("title")) {
+                        throw new IllegalArgumentException("settings.channels entries must be chat or title: " + c);
+                    }
+                    if (!out.contains(c)) {
+                        out.add(c);
+                    }
+                }
+                CHANNELS.set(out);
+            }
+            case "narration.cooldownSeconds" -> NARRATION_COOLDOWN_SECONDS.set(requireInt(key, value, 0, 3600));
+            case "narration.maxPerMinute" -> NARRATION_MAX_PER_MINUTE.set(requireInt(key, value, 0, 100000));
+            case "chat.responseMode" -> {
+                String s = requireString(key, value).trim();
+                if (!s.equals("all") && !s.equals("prefix") && !s.equals("off")) {
+                    throw new IllegalArgumentException("chat.responseMode must be all, prefix or off: " + s);
+                }
+                CHAT_RESPONSE_MODE.set(s);
+            }
+            case "chat.triggerPrefix" -> {
+                String p = requireString(key, value).trim();
+                if (p.isEmpty() || p.length() > 4) {
+                    throw new IllegalArgumentException("chat.triggerPrefix must be 1-4 characters");
+                }
+                CHAT_TRIGGER_PREFIX.set(p);
+            }
+            case "chat.ignoredPlayers" -> {
+                java.util.List<String> out = new java.util.ArrayList<>();
+                for (Object o : requireList(key, value)) {
+                    String n = String.valueOf(o).trim();
+                    if (n.isEmpty() || n.length() > 16) {
+                        throw new IllegalArgumentException("chat.ignoredPlayers entries must be 1-16 characters");
+                    }
+                    if (!out.contains(n)) {
+                        out.add(n);
+                    }
+                }
+                if (out.size() > 16) {
+                    throw new IllegalArgumentException("chat.ignoredPlayers accepts at most 16 names");
+                }
+                CHAT_IGNORED_PLAYERS.set(out);
+            }
+            case "events.player_join" -> EVENTS_PLAYER_JOIN.set(requireBool(key, value));
+            case "events.player_leave" -> EVENTS_PLAYER_LEAVE.set(requireBool(key, value));
+            case "events.player_death" -> EVENTS_PLAYER_DEATH.set(requireBool(key, value));
+            case "events.advancement" -> EVENTS_ADVANCEMENT.set(requireBool(key, value));
+            case "events.chat" -> COLLECT_CHAT.set(requireBool(key, value));
+            case "events.player_message" -> EVENTS_PLAYER_MESSAGE.set(requireBool(key, value));
+            case "events.quest_completed" -> EVENTS_QUEST_COMPLETED.set(requireBool(key, value));
+            case "ftb.writePermission" -> {
+                String s = requireString(key, value).trim();
+                if (!s.equals("off") && !s.equals("ai_only") && !s.equals("all")) {
+                    throw new IllegalArgumentException("ftb.writePermission must be off, ai_only or all: " + s);
+                }
+                FTB_WRITE_PERMISSION.set(s);
+            }
+            default -> throw new IllegalArgumentException("unknown config key: " + key);
+        }
+    }
+
+    private static boolean requireBool(String key, Object value) {
+        if (value instanceof Boolean b) {
+            return b;
+        }
+        throw new IllegalArgumentException(key + " must be true or false");
+    }
+
+    private static String requireString(String key, Object value) {
+        if (value instanceof String s) {
+            return s;
+        }
+        throw new IllegalArgumentException(key + " must be a string");
+    }
+
+    private static int requireInt(String key, Object value, int min, int max) {
+        if (!(value instanceof Number n)) {
+            throw new IllegalArgumentException(key + " must be an integer");
+        }
+        double d = n.doubleValue();
+        if (d != Math.rint(d)) {
+            throw new IllegalArgumentException(key + " must be an integer");
+        }
+        int i = n.intValue();
+        if (i < min || i > max) {
+            throw new IllegalArgumentException(key + " must be " + min + "-" + max + ": " + i);
+        }
+        return i;
+    }
+
+    private static java.util.List<?> requireList(String key, Object value) {
+        if (value instanceof java.util.List<?> list) {
+            return list;
+        }
+        throw new IllegalArgumentException(key + " must be a list");
     }
 
     /**
@@ -180,6 +387,33 @@ public final class StoryWeaverConfig {
         if (prefix.isEmpty() || prefix.length() > 4) {
             throw new IllegalArgumentException("chat.triggerPrefix must be 1-4 characters");
         }
+        String responseMode = stringValue(parsed, "chat.responseMode", "prefix").trim();
+        if (!responseMode.equals("all") && !responseMode.equals("prefix") && !responseMode.equals("off")) {
+            throw new IllegalArgumentException("chat.responseMode must be all, prefix or off: " + responseMode);
+        }
+        List<String> ignored = new ArrayList<>();
+        Object rawIgnored = raw(parsed, "chat.ignoredPlayers");
+        if (rawIgnored instanceof List<?> list) {
+            for (Object o : list) {
+                String n = String.valueOf(o).trim();
+                if (!n.isEmpty() && n.length() <= 16 && !ignored.contains(n)) {
+                    ignored.add(n);
+                }
+            }
+        } else if (rawIgnored != null) {
+            throw new IllegalArgumentException("chat.ignoredPlayers must be a list of player names");
+        }
+        boolean evJoin = boolValue(parsed, "events.player_join", true);
+        boolean evLeave = boolValue(parsed, "events.player_leave", true);
+        boolean evDeath = boolValue(parsed, "events.player_death", true);
+        boolean evAdv = boolValue(parsed, "events.advancement", true);
+        boolean evChat = boolValue(parsed, "settings.collectChat", true);
+        boolean evMsg = boolValue(parsed, "events.player_message", true);
+        boolean evQuest = boolValue(parsed, "events.quest_completed", true);
+        String ftbWrite = stringValue(parsed, "ftb.writePermission", "ai_only").trim();
+        if (!ftbWrite.equals("off") && !ftbWrite.equals("ai_only") && !ftbWrite.equals("all")) {
+            throw new IllegalArgumentException("ftb.writePermission must be off, ai_only or all: " + ftbWrite);
+        }
 
         BRIDGE_HOST.set(host);
         BRIDGE_PORT.set(port);
@@ -191,10 +425,22 @@ public final class StoryWeaverConfig {
         NARRATION_COOLDOWN_SECONDS.set(cooldown);
         NARRATION_MAX_PER_MINUTE.set(maxPerMinute);
         CHAT_TRIGGER_PREFIX.set(prefix);
+        CHAT_RESPONSE_MODE.set(responseMode);
+        CHAT_IGNORED_PLAYERS.set(ignored);
+        EVENTS_PLAYER_JOIN.set(evJoin);
+        EVENTS_PLAYER_LEAVE.set(evLeave);
+        EVENTS_PLAYER_DEATH.set(evDeath);
+        EVENTS_ADVANCEMENT.set(evAdv);
+        COLLECT_CHAT.set(evChat);
+        EVENTS_PLAYER_MESSAGE.set(evMsg);
+        EVENTS_QUEST_COMPLETED.set(evQuest);
+        FTB_WRITE_PERMISSION.set(ftbWrite);
         SPEC.save();
         return "narration=" + (narration ? "on" : "off") + ", language=" + language
                 + ", channels=" + channels + ", cooldownSeconds=" + cooldown
                 + ", maxPerMinute=" + maxPerMinute + ", triggerPrefix=" + prefix
+                + ", responseMode=" + responseMode + ", ignoredPlayers=" + ignored
+                + ", ftbWritePermission=" + ftbWrite
                 + " (bridge host/port/token changes need a restart)";
     }
 

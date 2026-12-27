@@ -306,5 +306,59 @@ function makeClient() {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 }
 
+
+// ---------------------------------------------------------------- R26: narration sanitize, presets, dialogue deferral, prompt policy
+{
+  const mctx = { modUrl, token: mod.token, runDir: 'x', snapshotRoot: 'y' };
+  const { sanitizeNarrationText, sanitizeNarrationArgs, validateNarrationLanguage, validateNarrationArgsLanguage } = await import('../lib/narration.js');
+  const { PRESETS, presetSummaries, findPreset, PRESET_PLUGIN_KEYS } = await import('../lib/presets.js');
+  const clean = sanitizeNarrationText('  [seq 12] <debug>raw</debug> [[note]] {{x}} 去挖矿吧  ');
+  check('sanitize strips tags and adds [DS] prefix', clean === '[DS] 去挖矿吧', clean);
+  check('sanitize does not double prefix', sanitizeNarrationText('[DS] 你好') === '[DS] 你好', sanitizeNarrationText('[DS] 你好'));
+  check('sanitize empty becomes placeholder', sanitizeNarrationText('') === '[DS] ……', sanitizeNarrationText(''));
+  const sayArgs = sanitizeNarrationArgs('say', { message: '[seq 1] 火还亮着' });
+  check('sanitizeNarrationArgs say', sayArgs.message === '[DS] 火还亮着', sayArgs);
+  const titleArgs = sanitizeNarrationArgs('title', { subtitle: '<debug>x</debug> 新的早晨' });
+  check('sanitizeNarrationArgs title falls back to subtitle', titleArgs.title === '[DS] 新的早晨' && titleArgs.subtitle === '[DS] 新的早晨', titleArgs);
+
+  const ids = PRESETS.map((p) => p.id);
+  check('8 presets with expected ids', ids.length === 8 && ['watcher', 'hearth', 'epic', 'hardcore', 'quiet', 'firekeeper', 'abstract', 'dev'].every((x) => ids.includes(x)), ids);
+  const dev = findPreset('dev');
+  const quiet = findPreset('quiet');
+  check('dev preset keeps special tags, others strip', dev.plugin.keepSpecialTags === true && quiet.plugin.keepSpecialTags === false, { dev: dev.plugin.keepSpecialTags, quiet: quiet.plugin.keepSpecialTags });
+  const flat = PRESETS.map((p) => JSON.stringify(p));
+  check('presets never contain connection fields', flat.every((s) => !/"modUrl"|"token"|bridge\.|"host"|"port"/.test(s)));
+  check('plugin preset keys are whitelisted', PRESETS.every((p) => Object.keys(p.plugin).every((k) => PRESET_PLUGIN_KEYS.has(k))));
+  check('preset summaries list', presetSummaries().length === 8 && presetSummaries().every((x) => x.id && x.name && x.description !== undefined));
+  check('abstract preset carries a warning', typeof findPreset('abstract').warning === 'string' && findPreset('abstract').warning.length > 0, findPreset('abstract').warning);
+
+  check('language zh_cn rejects pure English', validateNarrationLanguage('Go mine some iron now', 'zh_cn').ok === false);
+  check('language zh_cn accepts Chinese with names', validateNarrationLanguage('Dev，去挖点铁吧，ClaudeBot 在等你。', 'zh_cn').ok === true);
+  check('language zh_cn rejects mixed mostly-English', validateNarrationLanguage('Dev, please go and mine some iron ore right now 好', 'zh_cn').ok === false);
+  check('language en_us rejects Chinese', validateNarrationLanguage('Dev，去挖点铁吧', 'en_us').ok === false);
+  check('language en_us accepts English', validateNarrationLanguage('Dev, go mine some iron.', 'en_us').ok === true);
+  check('validateNarrationArgsLanguage checks subtitle', validateNarrationArgsLanguage('title', { title: '黎明', subtitle: 'Morning has come' }, 'zh_cn').ok === false);
+
+  // dialogue min interval: player_message wakes and records lastDialogueMs, then a follow-up is deferred.
+  const st = { lastSeq: 0, sessionId: null, world: 'R26World', wokenQuestKeys: [], lastWakeMs: 0, lastDialogueMs: 0 };
+  mod.state.world = 'R26World'; mod.state.latestSeq = 1;
+  mod.events = [{ seq: 1, type: 'player_message', data: { player: 'Dev', message: '你在吗' } }];
+  const c1 = makeClient();
+  const r1 = await wakeOnce({ state: st, ...mctx, client: c1, wakeTypes: WAKE_TYPES, log: false, now: 1_000_000, minWakeIntervalMs: 0, dialogueMinIntervalMs: 0 });
+  check('player_message wakes and records lastDialogueMs', r1.woke === true && st.lastDialogueMs === 1_000_000 && c1.prompts.length === 1, { r1, st });
+  mod.events = [{ seq: 2, type: 'player_message', data: { player: 'Dev', message: '还有吗' } }];
+  mod.state.latestSeq = 2;
+  const r2 = await wakeOnce({ state: st, ...mctx, client: c1, wakeTypes: WAKE_TYPES, log: false, now: 1_010_000, minWakeIntervalMs: 0, dialogueMinIntervalMs: 60000 });
+  check('dialogue min interval defers player_message', r2.woke === false && r2.deferred === true && st.lastSeq === 1 && st.lastDialogueMs === 1_000_000 && c1.prompts.length === 1, { r2, st });
+  const r3 = await wakeOnce({ state: st, ...mctx, client: c1, wakeTypes: WAKE_TYPES, log: false, now: 1_070_000, minWakeIntervalMs: 0, dialogueMinIntervalMs: 60000 });
+  check('dialogue wakes again after interval', r3.woke === true && st.lastSeq === 2 && st.lastDialogueMs === 1_070_000 && c1.prompts.length === 2, { r3, st });
+
+  // prompt policy
+  const pFalse = buildPrompt([{ seq: 1, type: 'player_join', data: { player: 'Dev' } }], { language: 'zh_cn', channels: ['chat'], keepSpecialTags: false }, { keepSpecialTags: false });
+  const pTrue = buildPrompt([{ seq: 1, type: 'player_join', data: { player: 'Dev' } }], { language: 'zh_cn', channels: ['chat'], keepSpecialTags: true }, { keepSpecialTags: true });
+  check('prompt mentions sanitizing when keepSpecialTags=false', pFalse.includes('纯文本正文') && pFalse.includes('[DS]'), pFalse.slice(0, 200));
+  check('prompt omits sanitizing line when keepSpecialTags=true', !pTrue.includes('纯文本正文'), pTrue.slice(0, 200));
+}
+
 server.close();
 console.log(`\n${passed} checks passed` + (process.exitCode ? ' (with failures)' : ''));

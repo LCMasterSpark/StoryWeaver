@@ -68,6 +68,13 @@ window.__ModuleLoader__.load({
         pollMs: String(v.pollMs == null ? 5000 : v.pollMs),
         minWakeIntervalMs: String(v.minWakeIntervalMs == null ? 30000 : v.minWakeIntervalMs),
         persona: String(v.persona == null ? "" : v.persona),
+        dialogueMinIntervalSeconds: String(v.dialogueMinIntervalSeconds == null ? 0 : v.dialogueMinIntervalSeconds),
+        newTaskCooldownSeconds: String(v.newTaskCooldownSeconds == null ? 120 : v.newTaskCooldownSeconds),
+        maxNewTasksPerWake: String(v.maxNewTasksPerWake == null ? 2 : v.maxNewTasksPerWake),
+        maxNewTasksPerHour: String(v.maxNewTasksPerHour == null ? 6 : v.maxNewTasksPerHour),
+        rewardRulePreset: String(v.rewardRulePreset == null ? "standard" : v.rewardRulePreset),
+        learningEnabled: v.learningEnabled !== false,
+        keepSpecialTags: !!v.keepSpecialTags,
       };
     }
 
@@ -97,6 +104,11 @@ window.__ModuleLoader__.load({
       var _status = useState({ kind: "idle", text: "正在读取配置…" }); var status = _status[0]; var setStatus = _status[1];
       var _open = useState(pageMode); var open = _open[0]; var setOpen = _open[1];
       var _busy = useState(false); var busy = _busy[0]; var setBusy = _busy[1];
+      var _presets = useState([]); var presets = _presets[0]; var setPresets = _presets[1];
+      var _presetId = useState("watcher"); var presetId = _presetId[0]; var setPresetId = _presetId[1];
+      var _pinfo = useState(null); var pinfo = _pinfo[0]; var setPinfo = _pinfo[1];
+      var _pstatus = useState({ kind: "idle", text: "" }); var pstatus = _pstatus[0]; var setPstatus = _pstatus[1];
+      var _undo = useState(false); var undoAvailable = _undo[0]; var setUndoAvailable = _undo[1];
 
       useEffect(function () {
         mountedRef.current = true;
@@ -114,6 +126,10 @@ window.__ModuleLoader__.load({
         }).catch(function (e) {
           if (mountedRef.current) setStatus({ kind: "err", text: "读取失败：" + (e && e.message ? e.message : String(e)) });
         });
+        api("presets", { action: "list" }).then(function (r) {
+          if (!mountedRef.current) return;
+          if (r && r.ok) { setPresets(r.presets || []); setUndoAvailable(!!r.undoAvailable); }
+        }).catch(function () {});
       }, []);
 
       useEffect(function () { if (open) load(); }, [open, load]);
@@ -144,6 +160,23 @@ window.__ModuleLoader__.load({
           addSet("pollMs", pollMs, Number(loaded.pollMs == null ? 5000 : loaded.pollMs));
           addSet("minWakeIntervalMs", minWake, Number(loaded.minWakeIntervalMs == null ? 30000 : loaded.minWakeIntervalMs));
           addSet("persona", String(form.persona || ""), String(loaded.persona == null ? "" : loaded.persona));
+          var dial = Number(form.dialogueMinIntervalSeconds);
+          if (!Number.isFinite(dial) || dial < 0 || dial > 3600) throw new Error("对话最小间隔需为 0-3600 秒");
+          var taskCd = Number(form.newTaskCooldownSeconds);
+          if (!Number.isFinite(taskCd) || taskCd < 0 || taskCd > 86400) throw new Error("新任务冷却需为 0-86400 秒");
+          var perWake = Number(form.maxNewTasksPerWake);
+          if (!Number.isInteger(perWake) || perWake < 0 || perWake > 10) throw new Error("每轮最多新任务需为 0-10 的整数");
+          var perHour = Number(form.maxNewTasksPerHour);
+          if (!Number.isInteger(perHour) || perHour < 0 || perHour > 100) throw new Error("每小时最多新任务需为 0-100 的整数");
+          var rewardRule = String(form.rewardRulePreset || "standard");
+          if (["none", "standard", "generous", "strict"].indexOf(rewardRule) < 0) throw new Error("奖励规则预设非法");
+          addSet("dialogueMinIntervalSeconds", dial, Number(loaded.dialogueMinIntervalSeconds == null ? 0 : loaded.dialogueMinIntervalSeconds));
+          addSet("newTaskCooldownSeconds", taskCd, Number(loaded.newTaskCooldownSeconds == null ? 120 : loaded.newTaskCooldownSeconds));
+          addSet("maxNewTasksPerWake", perWake, Number(loaded.maxNewTasksPerWake == null ? 2 : loaded.maxNewTasksPerWake));
+          addSet("maxNewTasksPerHour", perHour, Number(loaded.maxNewTasksPerHour == null ? 6 : loaded.maxNewTasksPerHour));
+          addSet("rewardRulePreset", rewardRule, String(loaded.rewardRulePreset == null ? "standard" : loaded.rewardRulePreset));
+          addSet("learningEnabled", !!form.learningEnabled, loaded.learningEnabled !== false);
+          addSet("keepSpecialTags", !!form.keepSpecialTags, !!loaded.keepSpecialTags);
           if (String(form.tokenInput || "").length > 0) ops.push({ op: "set", path: ["token"], value: String(form.tokenInput) });
         } catch (e) {
           setStatus({ kind: "err", text: e && e.message ? e.message : String(e) });
@@ -160,6 +193,52 @@ window.__ModuleLoader__.load({
           setStatus({ kind: "ok", text: "已保存并生效" });
         }).catch(function (e) {
           if (mountedRef.current) setStatus({ kind: "err", text: "保存失败：" + (e && e.message ? e.message : String(e)) });
+        }).finally(function () { if (mountedRef.current) setBusy(false); });
+      }
+
+      function previewPreset() {
+        if (busy) return;
+        setBusy(true);
+        setPstatus({ kind: "idle", text: "正在计算差异…" });
+        api("presets", { action: "preview", presetId: presetId }).then(function (r) {
+          if (!mountedRef.current) return;
+          if (!r.ok) { setPstatus({ kind: "err", text: "预览失败：" + (r.error || "未知错误") }); return; }
+          setPinfo(r);
+          setPstatus({ kind: r.modError ? "err" : "idle", text: r.modError ? "mod 配置不可达：" + r.modError : (r.diff.length ? "将改动 " + r.diff.length + " 项（未套用）" : "与当前配置一致，无改动") });
+        }).catch(function (e) {
+          if (mountedRef.current) setPstatus({ kind: "err", text: "预览失败：" + (e && e.message ? e.message : String(e)) });
+        }).finally(function () { if (mountedRef.current) setBusy(false); });
+      }
+
+      function applyPreset() {
+        if (busy) return;
+        setBusy(true);
+        setPstatus({ kind: "idle", text: "正在套用…" });
+        api("presets", { action: "apply", presetId: presetId }).then(function (r) {
+          if (!mountedRef.current) return;
+          if (!r.ok) { setPstatus({ kind: "err", text: "套用失败：" + (r.error || "未知错误") }); return; }
+          if (r.value) { loadedRef.current = r.value; setForm(toForm(r.value)); }
+          setUndoAvailable(!!r.undoAvailable);
+          setPinfo(null);
+          setPstatus({ kind: "ok", text: "已套用「" + (presetId || "") + "」：插件 " + (r.applied ? r.applied.pluginOps : 0) + " 项 · mod " + (r.applied ? r.applied.modPatch : 0) + " 项（可撤销）" });
+        }).catch(function (e) {
+          if (mountedRef.current) setPstatus({ kind: "err", text: "套用失败：" + (e && e.message ? e.message : String(e)) });
+        }).finally(function () { if (mountedRef.current) setBusy(false); });
+      }
+
+      function undoPreset() {
+        if (busy) return;
+        setBusy(true);
+        setPstatus({ kind: "idle", text: "正在撤销…" });
+        api("presets", { action: "undo" }).then(function (r) {
+          if (!mountedRef.current) return;
+          if (!r.ok) { setPstatus({ kind: "err", text: "撤销失败：" + (r.error || "未知错误") }); return; }
+          if (r.value) { loadedRef.current = r.value; setForm(toForm(r.value)); }
+          setUndoAvailable(false);
+          setPinfo(null);
+          setPstatus({ kind: "ok", text: "已撤销上一次套用" });
+        }).catch(function (e) {
+          if (mountedRef.current) setPstatus({ kind: "err", text: "撤销失败：" + (e && e.message ? e.message : String(e)) });
         }).finally(function () { if (mountedRef.current) setBusy(false); });
       }
 
@@ -215,12 +294,69 @@ window.__ModuleLoader__.load({
                 h("div", { style: S.hint }, "窗口内的多个事件合并为一次唤醒；0 表示不合并。")
               ),
               h("label", { style: S.label }, "附加人格 / 偏好"),
-              h("textarea", { style: Object.assign({}, S.input, { minHeight: 62, resize: "vertical" }), value: form.persona, rows: 3, onChange: function (e) { patch("persona", e.target.value); } })
+              h("textarea", { style: Object.assign({}, S.input, { minHeight: 62, resize: "vertical" }), value: form.persona, rows: 3, onChange: function (e) { patch("persona", e.target.value); } }),
+              h("label", { style: S.label }, "播报清洗（[DS] 前缀）"),
+              h("label", { style: S.checkRow },
+                h("input", { type: "checkbox", checked: !form.keepSpecialTags, onChange: function (e) { patch("keepSpecialTags", !e.target.checked); } }),
+                h("span", null, form.keepSpecialTags ? "关闭：保留特殊标签（Dev 模式）" : "开：say/title 自动加「[DS] 」前缀并剥离特殊标签")
+              ),
+              h("label", { style: S.label }, "对话最小间隔（秒）"),
+              h("input", { style: S.input, type: "number", min: 0, max: 3600, value: form.dialogueMinIntervalSeconds, onChange: function (e) { patch("dialogueMinIntervalSeconds", e.target.value); } }),
+              h("label", { style: S.label }, "新任务冷却（秒）"),
+              h("input", { style: S.input, type: "number", min: 0, max: 86400, value: form.newTaskCooldownSeconds, onChange: function (e) { patch("newTaskCooldownSeconds", e.target.value); } }),
+              h("label", { style: S.label }, "每轮 / 每小时新任务上限"),
+              h("div", { style: S.checkRow },
+                h("input", { style: Object.assign({}, S.input, { width: 80 }), type: "number", min: 0, max: 10, value: form.maxNewTasksPerWake, onChange: function (e) { patch("maxNewTasksPerWake", e.target.value); } }),
+                h("span", null, "/"),
+                h("input", { style: Object.assign({}, S.input, { width: 80 }), type: "number", min: 0, max: 100, value: form.maxNewTasksPerHour, onChange: function (e) { patch("maxNewTasksPerHour", e.target.value); } }),
+                h("span", { style: S.hint }, "新章写入超过上限会被拒绝")
+              ),
+              h("label", { style: S.label }, "奖励规则预设"),
+              h("select", { style: S.input, value: form.rewardRulePreset, onChange: function (e) { patch("rewardRulePreset", e.target.value); } },
+                h("option", { value: "none" }, "none · 不加奖励"),
+                h("option", { value: "standard" }, "standard · 标准"),
+                h("option", { value: "generous" }, "generous · 慷慨"),
+                h("option", { value: "strict" }, "strict · 严格")
+              ),
+              h("label", { style: S.label }, "学习库"),
+              h("label", { style: S.checkRow },
+                h("input", { type: "checkbox", checked: !!form.learningEnabled, onChange: function (e) { patch("learningEnabled", e.target.checked); } }),
+                h("span", null, form.learningEnabled ? "开（R29 起：从复盘沉淀经验）" : "关")
+              )
             ),
             h("div", { style: S.actions },
               h("button", { type: "button", style: S.btnPrimary, disabled: busy, onClick: save }, busy ? "…" : "保存"),
               h("button", { type: "button", style: S.btn, disabled: busy, onClick: test }, "测试连接"),
               h("span", { style: status.kind === "ok" ? S.ok : status.kind === "err" ? S.err : S.muted }, status.text)
+            )
+          ),
+          h("div", { style: Object.assign({}, S.card, { marginTop: 12 }) },
+            h("div", { style: { marginBottom: 6, fontWeight: 600 } }, "一键风格预设"),
+            h("div", { style: Object.assign({}, S.hint, { marginBottom: 8 }) }, "只改玩法与风格参数（唤醒 / 对话 / 任务节奏 / 奖励规则 / 播报清洗），不改连接项与语言。"),
+            h("div", { style: S.checkRow },
+              h("select", { style: Object.assign({}, S.input, { maxWidth: 340 }), value: presetId, disabled: busy, onChange: function (e) { setPresetId(e.target.value); setPinfo(null); setPstatus({ kind: "idle", text: "" }); } },
+                presets.map(function (p) { return h("option", { key: p.id, value: p.id }, p.name + " — " + p.description); })
+              ),
+              h("button", { type: "button", style: S.btn, disabled: busy || !presets.length, onClick: previewPreset }, "预览差异"),
+              h("button", { type: "button", style: S.btnPrimary, disabled: busy || !presets.length, onClick: applyPreset }, "套用"),
+              h("button", { type: "button", style: S.btn, disabled: busy || !undoAvailable, onClick: undoPreset }, "撤销上一次")
+            ),
+            (function () {
+              var cur = null;
+              for (var i = 0; i < presets.length; i++) if (presets[i].id === presetId) cur = presets[i];
+              if (!cur || !cur.warning) return null;
+              return h("div", { style: { marginTop: 8, color: "#e5a13b", fontSize: 12.5 } }, "⚠ " + cur.warning);
+            })(),
+            pinfo ? h("div", { style: { marginTop: 8 } },
+              h("div", { style: { fontSize: 12.5, opacity: 0.8, marginBottom: 4 } }, "差异预览（" + (pinfo.diff ? pinfo.diff.length : 0) + " 项）"),
+              pinfo.diff && pinfo.diff.length ? pinfo.diff.map(function (d, idx) {
+                return h("div", { key: idx, style: { fontSize: 12.5, fontFamily: "monospace" } },
+                  (d.surface === "mod" ? "[mod] " : "[插件] ") + d.key + ": " + JSON.stringify(d.from) + " → " + JSON.stringify(d.to));
+              }) : h("div", { style: S.hint }, "与当前配置一致，没有需要改动的项。"),
+              pinfo.modError ? h("div", { style: S.err }, "mod 配置不可达：" + pinfo.modError) : null
+            ) : null,
+            h("div", { style: Object.assign({}, S.actions, { marginTop: 10 }) },
+              h("span", { style: pstatus.kind === "ok" ? S.ok : pstatus.kind === "err" ? S.err : S.muted }, pstatus.text)
             )
           )
         );

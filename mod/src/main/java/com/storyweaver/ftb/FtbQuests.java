@@ -267,7 +267,9 @@ public final class FtbQuests {
                     return defaultValue(method.getReturnType());
                 }
                 try {
-                    events.add("quest_completed", questCompletedData(args[0]));
+                    if (com.storyweaver.StoryWeaverConfig.eventEnabled("quest_completed")) {
+                        events.add("quest_completed", questCompletedData(args[0]));
+                    }
                 } catch (Throwable t) {
                     LOGGER.warn("StoryWeaver could not record quest_completed: {}", t.toString());
                 }

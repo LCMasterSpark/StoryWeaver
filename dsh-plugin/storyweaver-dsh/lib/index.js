@@ -1,10 +1,13 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import z from '@deepseek-ai/schemastery';
 import { MOD_TOOLS, callModTool } from './modtools.js';
 import { SNAPSHOT_TOOLS } from './snapshots.js';
-import { startWakerLoop, defaultStateFile } from './waker.js';
+import { startWakerLoop, defaultStateFile, loadState as loadWakerState } from './waker.js';
+import { presetSummaries, findPreset, PRESET_PLUGIN_KEYS } from './presets.js';
+import { sanitizeNarrationText, sanitizeNarrationArgs, validateNarrationArgsLanguage } from './narration.js';
 
 /** Row id in cordis.patch.yml; also the settings namespace of this plugin's config. */
 export const name = 'storyweaver';
@@ -27,6 +30,13 @@ const DEFAULTS = {
   pollMs: 5000,
   minWakeIntervalMs: 30000,
   persona: '',
+  dialogueMinIntervalSeconds: 0,
+  newTaskCooldownSeconds: 120,
+  maxNewTasksPerWake: 2,
+  maxNewTasksPerHour: 6,
+  rewardRulePreset: 'standard',
+  learningEnabled: true,
+  keepSpecialTags: false,
 };
 
 export const Config = z.object({
@@ -37,6 +47,13 @@ export const Config = z.object({
   pollMs: z.number().default(DEFAULTS.pollMs).volatile(),
   minWakeIntervalMs: z.number().default(DEFAULTS.minWakeIntervalMs).volatile(),
   persona: z.string().default(DEFAULTS.persona).volatile(),
+  dialogueMinIntervalSeconds: z.number().default(DEFAULTS.dialogueMinIntervalSeconds).volatile(),
+  newTaskCooldownSeconds: z.number().default(DEFAULTS.newTaskCooldownSeconds).volatile(),
+  maxNewTasksPerWake: z.number().default(DEFAULTS.maxNewTasksPerWake).volatile(),
+  maxNewTasksPerHour: z.number().default(DEFAULTS.maxNewTasksPerHour).volatile(),
+  rewardRulePreset: z.string().default(DEFAULTS.rewardRulePreset).volatile(),
+  learningEnabled: z.boolean().default(DEFAULTS.learningEnabled).volatile(),
+  keepSpecialTags: z.boolean().default(DEFAULTS.keepSpecialTags).volatile(),
 });
 
 function log(...args) {
@@ -88,6 +105,96 @@ async function modGetState(value) {
   }
   if (data === null) throw new Error('mod bridge returned invalid JSON');
   return data;
+}
+
+async function modJson(value, method, urlPath, body) {
+  const base = normalizeModUrl((value && value.modUrl) || DEFAULTS.modUrl);
+  const token = effectiveToken(value);
+  const res = await fetch(base + urlPath, {
+    method,
+    headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(8000),
+  });
+  const text = await res.text();
+  let data = null;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    data = null;
+  }
+  if (!res.ok || (data && data.ok === false)) {
+    throw new Error(`mod bridge HTTP ${res.status}: ${(data && data.error) || text.slice(0, 200)}`);
+  }
+  if (data === null) throw new Error('mod bridge returned invalid JSON');
+  return data;
+}
+
+const REWARD_RULE_VALUES = ['none', 'standard', 'generous', 'strict'];
+
+function chapterName(raw) {
+  return String(raw || '').replace(/\\/g, '/').split('/').pop().replace(/\.snbt$/i, '');
+}
+
+function newTaskStateFile(stateFile = defaultStateFile()) {
+  return path.join(path.dirname(stateFile), 'new-task-state.json');
+}
+
+function loadNewTaskTimes(file, now) {
+  try {
+    const s = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const arr = Array.isArray(s && s.times) ? s.times.filter((t) => typeof t === 'number' && Number.isFinite(t)) : [];
+    return arr.filter((t) => now - t < 3600000);
+  } catch {
+    return [];
+  }
+}
+
+function saveNewTaskTimes(file, times) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file + '.tmp', JSON.stringify({ times }, null, 2));
+  fs.renameSync(file + '.tmp', file);
+}
+
+async function checkNewChapterQuota(mctx, value, filename) {
+  let names;
+  try {
+    const data = await modJson({ modUrl: mctx.modUrl, token: mctx.token }, 'GET', '/ftb/chapters');
+    names = new Set((data.chapters || []).map((c) => chapterName(c.filename)));
+  } catch {
+    return { isNew: false };
+  }
+  if (names.has(chapterName(filename))) return { isNew: false };
+  const maxPerWake = Number(value.maxNewTasksPerWake ?? DEFAULTS.maxNewTasksPerWake);
+  const maxPerHour = Number(value.maxNewTasksPerHour ?? DEFAULTS.maxNewTasksPerHour);
+  const cooldownSec = Number(value.newTaskCooldownSeconds ?? DEFAULTS.newTaskCooldownSeconds);
+  if (maxPerWake <= 0 || maxPerHour <= 0) {
+    throw new Error('new task chapters are disabled by config (maxNewTasksPerWake / maxNewTasksPerHour = 0)');
+  }
+  const now = Date.now();
+  const file = newTaskStateFile();
+  const times = loadNewTaskTimes(file, now);
+  let lastWakeMs = 0;
+  try {
+    lastWakeMs = loadWakerState(defaultStateFile()).lastWakeMs || 0;
+  } catch {
+    lastWakeMs = 0;
+  }
+  const sinceWake = times.filter((t) => t >= lastWakeMs).length;
+  if (sinceWake >= maxPerWake) {
+    throw new Error(`new task chapter per-wake limit reached (maxNewTasksPerWake=${maxPerWake}); wait for the next wake`);
+  }
+  if (cooldownSec > 0 && times.length) {
+    const last = Math.max(...times);
+    const elapsed = (now - last) / 1000;
+    if (elapsed < cooldownSec) {
+      throw new Error(`new task chapter cooldown active: ${Math.ceil(cooldownSec - elapsed)}s left (newTaskCooldownSeconds=${cooldownSec})`);
+    }
+  }
+  if (times.length >= maxPerHour) {
+    throw new Error(`new task chapter hourly limit reached (maxNewTasksPerHour=${maxPerHour})`);
+  }
+  return { isNew: true, file, now, times };
 }
 
 function writeJson(res, status, body) {
@@ -226,8 +333,53 @@ export function apply(ctx) {
       const value = currentValue();
       return { modUrl: normalizeModUrl(value.modUrl), token: effectiveToken(value), runDir: RUN_DIR, snapshotRoot: SNAPSHOT_ROOT };
     };
+    const modConfigOf = async (value) => {
+      const data = await modJson(value, 'GET', '/config');
+      return data.config || {};
+    };
+    let lastUndo = null;
+    // Build a preset preview without applying anything: the plugin ops and the mod /config patch,
+    // both reduced to fields whose current value actually differs. Connection fields are never touched.
+    const buildPreview = async (presetId) => {
+      const preset = findPreset(presetId);
+      if (!preset) throw new Error('unknown preset: ' + presetId);
+      const value = currentValue();
+      const pluginOps = [];
+      const pluginPrev = {};
+      for (const [key, next] of Object.entries(preset.plugin || {})) {
+        if (!PRESET_PLUGIN_KEYS.has(key)) continue;
+        const prev = value[key];
+        if (JSON.stringify(prev) !== JSON.stringify(next)) {
+          pluginOps.push({ op: 'set', path: [key], value: next });
+          pluginPrev[key] = prev;
+        }
+      }
+      let modPatch = {};
+      let modPrev = {};
+      let modError = null;
+      try {
+        const cur = await modConfigOf(value);
+        for (const [key, next] of Object.entries(preset.mod || {})) {
+          const prev = cur[key];
+          if (JSON.stringify(prev) !== JSON.stringify(next)) {
+            modPatch[key] = next;
+            modPrev[key] = prev;
+          }
+        }
+      } catch (error) {
+        modError = error && error.message ? error.message : String(error);
+      }
+      const diff = [];
+      for (const op of pluginOps) diff.push({ surface: 'plugin', key: op.path[0], from: pluginPrev[op.path[0]], to: op.value });
+      for (const [key, next] of Object.entries(modPatch)) diff.push({ surface: 'mod', key, from: modPrev[key], to: next });
+      return { preset, pluginOps, pluginPrev, modPatch, modPrev, modError, diff };
+    };
 
-    const ALLOWED_PATHS = new Set(['modUrl', 'token', 'wakerEnabled', 'wakeTypes', 'pollMs', 'minWakeIntervalMs', 'persona']);
+    const ALLOWED_PATHS = new Set([
+      'modUrl', 'token', 'wakerEnabled', 'wakeTypes', 'pollMs', 'minWakeIntervalMs', 'persona',
+      'dialogueMinIntervalSeconds', 'newTaskCooldownSeconds', 'maxNewTasksPerWake', 'maxNewTasksPerHour',
+      'rewardRulePreset', 'learningEnabled', 'keepSpecialTags',
+    ]);
     const VALIDATORS = {
       modUrl: (v) => {
         normalizeModUrl(v);
@@ -250,6 +402,32 @@ export function apply(ctx) {
         return n;
       },
       persona: (v) => String(v ?? ''),
+      dialogueMinIntervalSeconds: (v) => {
+        const n = Number(v);
+        if (!Number.isFinite(n) || n < 0 || n > 3600) throw new Error('dialogueMinIntervalSeconds must be 0-3600');
+        return n;
+      },
+      newTaskCooldownSeconds: (v) => {
+        const n = Number(v);
+        if (!Number.isFinite(n) || n < 0 || n > 86400) throw new Error('newTaskCooldownSeconds must be 0-86400');
+        return n;
+      },
+      maxNewTasksPerWake: (v) => {
+        const n = Number(v);
+        if (!Number.isInteger(n) || n < 0 || n > 10) throw new Error('maxNewTasksPerWake must be an integer 0-10');
+        return n;
+      },
+      maxNewTasksPerHour: (v) => {
+        const n = Number(v);
+        if (!Number.isInteger(n) || n < 0 || n > 100) throw new Error('maxNewTasksPerHour must be an integer 0-100');
+        return n;
+      },
+      rewardRulePreset: (v) => {
+        if (!REWARD_RULE_VALUES.includes(v)) throw new Error('rewardRulePreset must be one of: ' + REWARD_RULE_VALUES.join(', '));
+        return v;
+      },
+      learningEnabled: (v) => v === true,
+      keepSpecialTags: (v) => v === true,
     };
 
     const routeDefs = [
@@ -327,6 +505,70 @@ export function apply(ctx) {
           }
         },
       },
+      {
+        kind: 'exact',
+        path: `${BRIDGE_PREFIX}/presets`,
+        handler: async (req, res) => {
+          if (!guard(req, res)) return;
+          const body = await readJsonBody(req);
+          const action = body && body.action;
+          try {
+            if (action === 'list') {
+              writeJson(res, 200, { ok: true, presets: presetSummaries(), undoAvailable: lastUndo !== null });
+              return;
+            }
+            if (action === 'preview') {
+              const p = await buildPreview(body.presetId);
+              writeJson(res, 200, {
+                ok: true,
+                preset: { id: p.preset.id, name: p.preset.name, description: p.preset.description, warning: p.preset.warning || '' },
+                diff: p.diff,
+                modError: p.modError,
+              });
+              return;
+            }
+            if (action === 'apply') {
+              const p = await buildPreview(body.presetId);
+              if (p.modError) throw new Error('mod config unavailable: ' + p.modError);
+              if (p.pluginOps.length) {
+                const d = findDescriptor();
+                await sctx.settings.mutate(NS, p.pluginOps, d ? d.revision : undefined);
+              }
+              if (Object.keys(p.modPatch).length) await modJson(currentValue(), 'POST', '/config', { patch: p.modPatch });
+              lastUndo = { plugin: p.pluginPrev, mod: p.modPrev, presetId: p.preset.id, at: Date.now() };
+              const d2 = findDescriptor();
+              writeJson(res, 200, {
+                ok: true,
+                applied: { presetId: p.preset.id, pluginOps: p.pluginOps.length, modPatch: Object.keys(p.modPatch).length },
+                diff: p.diff,
+                value: publicValue(),
+                revision: d2 ? d2.revision : undefined,
+                undoAvailable: true,
+              });
+              return;
+            }
+            if (action === 'undo') {
+              if (!lastUndo) throw new Error('nothing to undo');
+              const undo = lastUndo;
+              const ops = Object.entries(undo.plugin).map(([key, prev]) => ({ op: 'set', path: [key], value: prev }));
+              if (ops.length) {
+                const d = findDescriptor();
+                await sctx.settings.mutate(NS, ops, d ? d.revision : undefined);
+              }
+              const patch = {};
+              for (const [key, prev] of Object.entries(undo.mod)) patch[key] = prev;
+              if (Object.keys(patch).length) await modJson(currentValue(), 'POST', '/config', { patch });
+              lastUndo = null;
+              const d2 = findDescriptor();
+              writeJson(res, 200, { ok: true, undone: undo.presetId, value: publicValue(), revision: d2 ? d2.revision : undefined, undoAvailable: false });
+              return;
+            }
+            writeJson(res, 400, { ok: false, error: 'action must be list, preview, apply or undo' });
+          } catch (error) {
+            writeJson(res, 400, { ok: false, error: error && error.message ? error.message : String(error) });
+          }
+        },
+      },
     ];
 
     const ALL_TOOLS = [...MOD_TOOLS, ...SNAPSHOT_TOOLS];
@@ -342,9 +584,31 @@ export function apply(ctx) {
       },
       async execute(args) {
         const mctx = modCtx();
-        const a = args && typeof args === 'object' ? args : {};
-        if (def.name.startsWith('snapshot_')) return await def.call(mctx, a);
-        return await callModTool(mctx, def.name, a);
+        const value = currentValue();
+        let a = args && typeof args === 'object' ? args : {};
+        if ((def.name === 'say' || def.name === 'title') && !value.keepSpecialTags) {
+          a = sanitizeNarrationArgs(def.name, a);
+        }
+        if (def.name === 'say' || def.name === 'title') {
+          let language = null;
+          try {
+            const cfg = await modConfigOf(value);
+            language = cfg['settings.language'] || cfg.language || null;
+          } catch {
+            language = null;
+          }
+          const langCheck = validateNarrationArgsLanguage(def.name, a, language);
+          if (!langCheck.ok) throw new Error(langCheck.reason);
+        }
+        let quota = null;
+        if (def.name === 'ftb_write_chapter') quota = await checkNewChapterQuota(mctx, value, a.filename);
+        const result = def.name.startsWith('snapshot_') ? await def.call(mctx, a) : await callModTool(mctx, def.name, a);
+        if (quota && quota.isNew) {
+          const now = Date.now();
+          quota.times.push(now);
+          saveNewTaskTimes(quota.file, quota.times.filter((t) => now - t < 3600000));
+        }
+        return result;
       },
     });
 
@@ -407,6 +671,8 @@ export function apply(ctx) {
                 wakeTypes: v.wakeTypes,
                 pollMs: v.pollMs,
                 minWakeIntervalMs: v.minWakeIntervalMs,
+                dialogueMinIntervalSeconds: v.dialogueMinIntervalSeconds,
+                keepSpecialTags: v.keepSpecialTags,
               };
             },
             log: (m) => log('waker: ' + m),

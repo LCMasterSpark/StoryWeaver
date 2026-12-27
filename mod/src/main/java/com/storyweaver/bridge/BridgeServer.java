@@ -110,6 +110,30 @@ public final class BridgeServer {
             }
             if ("GET".equals(method) && "/state".equals(path)) {
                 send(ex, 200, onServer(this::buildState));
+            } else if ("GET".equals(method) && "/config".equals(path)) {
+                JsonObject out = new JsonObject();
+                out.addProperty("ok", true);
+                out.add("config", GSON.toJsonTree(StoryWeaverConfig.snapshot()));
+                send(ex, 200, out);
+            } else if ("POST".equals(method) && "/config".equals(path)) {
+                JsonObject request = readJsonBody(ex);
+                JsonElement patchEl = request.get("patch");
+                if (patchEl == null || !patchEl.isJsonObject()) {
+                    throw new BadRequest("body must be {patch:{...}}");
+                }
+                try {
+                    for (Map.Entry<String, JsonElement> e : patchEl.getAsJsonObject().entrySet()) {
+                        Object value = GSON.fromJson(e.getValue(), Object.class);
+                        StoryWeaverConfig.applySetting(e.getKey(), value);
+                    }
+                    StoryWeaverConfig.SPEC.save();
+                } catch (IllegalArgumentException e) {
+                    throw new BadRequest(e.getMessage());
+                }
+                JsonObject out = new JsonObject();
+                out.addProperty("ok", true);
+                out.add("config", GSON.toJsonTree(StoryWeaverConfig.snapshot()));
+                send(ex, 200, out);
             } else if ("GET".equals(method) && "/events".equals(path)) {
                 send(ex, 200, handleEvents(ex));
             } else if ("GET".equals(method) && "/ftb/chapters".equals(path)) {
@@ -313,6 +337,18 @@ public final class BridgeServer {
         out.addProperty("narrationCooldownSeconds", StoryWeaverConfig.narrationCooldownSeconds());
         out.addProperty("narrationMaxPerMinute", StoryWeaverConfig.narrationMaxPerMinute());
         out.addProperty("chatTriggerPrefix", StoryWeaverConfig.triggerPrefix());
+        out.addProperty("chatResponseMode", StoryWeaverConfig.chatResponseMode());
+        JsonArray ignored = new JsonArray();
+        for (String n : StoryWeaverConfig.chatIgnoredPlayers()) {
+            ignored.add(n);
+        }
+        out.add("chatIgnoredPlayers", ignored);
+        JsonObject switches = new JsonObject();
+        for (String t : new String[]{"player_join", "player_leave", "player_death", "advancement", "chat", "player_message", "quest_completed"}) {
+            switches.addProperty(t, StoryWeaverConfig.eventEnabled(t));
+        }
+        out.add("eventSwitches", switches);
+        out.addProperty("ftbWritePermission", StoryWeaverConfig.ftbWritePermission());
         JsonArray players = new JsonArray();
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             JsonObject o = new JsonObject();

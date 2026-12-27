@@ -10,9 +10,25 @@
 **不做**：S7 NeoForge 迁移（块 7）、AI ADD MODS（块 8+）；不破坏现网 mod/run 开发世界与样本整合包原任务书。
 **验收标准**（PLAN.md 块 6 R26）：两端高级页实机截图/字段往返（保存→回读、非法值拒绝）；8 预设逐一应用后两端数值正确、可撤销、连接项不变；Dev 保留标签 vs 非 Dev 清洗在实机 say 验证；全聊/前缀/关闭触发与回复频率、新任务生成冷却/上限在 mock/实机验证；单测通过；证据 `evidence/R26-*`。
 
-**改动**：（待补）
-**验收证据**：（待补）
-**偏差与遗留**：（待补）
+**改动**：
+- **mod 侧**：`StoryWeaverConfig` 新增 `chat.responseMode`（prefix / all / off）、`chat.ignoredPlayers`（默认 `["ClaudeBot"]`）、`events.{player_join,player_leave,player_death,advancement,chat,player_message,quest_completed}` 7 个开关、`ftb.writePermission`（ai_only: off / ai_only / all），补 `snapshot()` / `applySetting()` / `reloadFromDisk()` 覆盖与校验；新增 `core/ChatPolicy.java`（响应策略）与 `core/ChatPolicyTest.java`（4 例）；`GameEvents` 接事件开关 + 忽略名单 + 聊天响应策略；`FtbQuests` 接 `quest_completed` 开关；`BridgeServer` 新增 `GET/POST /config`（`{"patch":{...}}` 扁平键，非法 400），`/state` 增 `chatResponseMode` / `chatIgnoredPlayers` / `eventSwitches` / `ftbWritePermission`；`StoryWeaverCommand` status 同步。
+- **mod 配置页**：`StoryWeaverConfigScreen` 重写为 6 页签（常规 / 对话 / 事件 / 节奏 / 高级 / 关于）自绘卡片：对话页响应模式三分段 + 触发前缀 + 忽略玩家；事件页 7 个事件开关（双列）+ FTB 写入权限三分段；节奏页 2 行；高级页 host/port/token（掩码，可显示/隐藏）；校验（忽略玩家 1–16 字符、最多 16 个；响应模式/写入权限枚举；节奏范围）失败红字且不写盘。修复页签切换不重算布局的根因：新增 `applyLayout()`（打开与切页签都调用），5 行事件页与底栏不再重叠；关于页重排为可完整显示（节奏/前缀/对话/忽略/FTB 写/事件开 + 保存说明）。
+- **插件侧（`@local/storyweaver-dsh` 0.2.0）**：新增 `lib/presets.js` 8 个一键预设（炉边陪伴 / 守夜人·标准 / 长线史诗 / 硬核挑战 / 安静低打扰 / 防火女 / 抽象派·破坏性预警 / Dev 模式）与 `/api/storyweaver/presets`（list / preview / apply / undo；不影响连接项 modUrl/token/wakerEnabled/wakeTypes/pollMs/minWakeIntervalMs）；新增 `lib/narration.js`：非 Dev 预设清洗 say/title 特殊标签（`[seq N]`、`<debug>`、`[[...]]` 等）并加 `[DS] ` 前缀，Dev（或 `keepSpecialTags=true`）保留；**严格语言校验**（用户 m09884）：按 mod `/config` 的 `settings.language`——`zh_cn` 需中文占字母类 ≥35% 且不能是纯英文，`en_us` 出现任何 CJK 即拒；不符返回错误让 AI 改写重试。`lib/waker.js` 增 `dialogueMinIntervalSeconds`（对话回复最小间隔，defer）与严格语言/清洗提示；`lib/index.js` 新配置 7 字段（`dialogueMinIntervalSeconds` 0、`newTaskCooldownSeconds` 120、`maxNewTasksPerWake` 2、`maxNewTasksPerHour` 6、`rewardRulePreset` standard、`learningEnabled` true、`keepSpecialTags` false）+ 校验器；say/title 执行前清洗 + 语言校验，新章节受冷却/每轮/每小时上限约束；`cordis.patch.yml` 默认值与 persona【预设与清洗】【语言严格】【纪律】；`lib/client.js` DSH 配置卡片新增新字段与预设面板；`test/test.mjs` 扩到 69 checks。
+
+**验收证据**：
+- 单测：`./gradlew test compileJava --console=plain --no-configuration-cache` BUILD SUCCESSFUL，19 个 JUnit 全过（含 `ChatPolicyTest` 4 例）；`node test/test.mjs` → `69 checks passed`。
+- 实机 runClient（New World）：`/state` 回读新字段（language zh_cn、channels chat/title、responseMode prefix、ignoredPlayers ["ClaudeBot"]、7 事件全开、ftbWritePermission ai_only）；`POST /config {"patch":{"settings.language":"en_us"}}` → TOML 与 `/state` 同步 en_us，再 patch 回 zh_cn；配置页 host/port/token 校验拒写盘（port 1023、host example.com、token 空）；token 掩码点「显示」明文；narration 关→`/state` narration=false/channels=[]→再开恢复（同上轮实机）。
+- 配置页 6 页签截图：`docments/evidence/R26-config-{general,dialogue,events,rhythm,advanced,about}.png`（事件页 5 行与底栏分离；关于页完整不遮挡）。
+- 预设：`presets preview/apply/undo` 实测 quiet（pluginOps 8、modPatch 3：channels [chat]、cooldown 60、maxPerMinute 2）→ undo 恢复；dev 预设 apply → undo；连接项不变（mock/单测覆盖 + describe 回读）。
+- 清洗：非 Dev 下 `storyweaver_say [seq 9] <debug>raw</debug> [[note]] 火还亮着` → 实际收到 `[DS] 火还亮着。`；Dev 模式保留原样。
+- 严格语言：zh_cn 下英文 say 被拒（`Error: 语言不符：当前设定为中文（zh_cn），播报必须用中文书写，不能整段英文。请改成中文后再调用。`）→ `evidence/R26-lang-zh-rejects-en.txt`；en_us 下中文 say 被拒（`Error: Language mismatch: language is en_us, so narration must be written in English with no Chinese characters. Rewrite in English and call the tool again.`）→ `evidence/R26-lang-en-rejects-zh.txt`。
+- 新频率/配额策略（对话间隔、新任务冷却/每轮/每小时上限）与 `/api/storyweaver/presets` 的边界在 `test/test.mjs` mock 覆盖。
+
+**偏差与遗留**：
+- 配置页排版打磨两轮：先修页签切换未重算布局（`applyLayout()`）、再修事件页说明贴行与关于页文字被底栏/右缘裁切（统一 `rowY0=contentY+50`、`rowBottom=contentBottom-40`、关于页 12px 行距并整体上移）。
+- 预设 apply/undo、`[DS]` 清洗、严格语言守卫为实机手工调用验证（无自动脚本）；对应的 mock 单测在 69 checks 中覆盖。
+- 严格语言校验目前只覆盖 `say`/`title`（插件层）；剧情书与任务文本的语言校验留待 R29 质量门（按用户 m09884 规划）。
+- 对话回复最小间隔、新任务冷却/每轮/每小时上限尚未在真实事件循环做端到端压力验证（仅 mock 单测）；R27+ 实机再验。
 
 ## 块 5 待办收尾（用户 m08840「先完成这些待办」，2026-12-27）
 
@@ -952,3 +968,5 @@
 - 2026-12-27 用户 m09182：块 6 加「一键风格预设」（面向不会细调设置的玩家）；m09185：新增 Dev 模式（带全部特殊 token）、防火女、抽象派（破坏性预警）；除 Dev 外预设都要剥离特殊标签（say/title 清洗为纯文本 + 统一前缀，如「[DS]你得去找点铁了」；[seq N]/<debug>/[[...]] 等过滤，Dev 保留）。8 预设：炉边陪伴、守夜人·标准、长线史诗、硬核挑战、安静低打扰、防火女、抽象派（破坏性预警）、Dev 模式；放 R26。
 - 2026-12-27 用户 m09188 确认块 6 方向并问测试样本整合包；m09199「把块六写好就停手，我们详细聊整合包」：块 6 详案写入 PLAN.md（R26–R30 表 + 测试样本整合包要求 + 不做/假设），README/DEVLOG 同步；完成即停手，不建块 6 goal、不开 R26，等与用户详聊测试样本整合包后再确认开工。
 - 2026-12-27 用户 m09565「OK我们可以开启块六了」：块 6（R26–R30）详案确认开工 → create_goal 块 6 goal（goal-7061a55f-… rev1 active）；测试样本采用用户提供的逆转未来2.3.3（PCL 版本目录 + tools/samples/逆转未来2.3.3 冻结副本）；本轮按 PLAN.md 块 6 细案落实 R26。
+- 2026-12-27 用户 m09884：块 6 加「严格语言校验」——设定中文（zh_cn）就别吐英文，设定英文（en_us）就别吐中文。落 R26：插件层在 say/title 工具执行前按 mod /config 的 settings.language 做语言校验（zh_cn 需中文占字母类 ≥35%、纯英文拒绝；en_us 出现任何 CJK 字符拒绝），不符则抛错让 AI 改写重试；waker prompt 与 DSH persona 同步加【语言严格】条款。R29 质量门再扩展到剧情书/任务文本。
+- 2026-12-27 用户 m09894：块 6 完成后（进入块 7/S7 之前）做「代码质量与工程规范保障」专题，并上网学习大型典范开源项目吸收经验（如 FTB Quests / Architectury / Mineflayer / 大型 MC 整合包与 DSH 插件范例），含静态检查（Checkstyle/SpotBugs/ErrorProne）、CI/check 脚本、BridgeServer 纯逻辑单测、FtbQuests 反射能力自检、自动格式化等；待块 6 收尾后按用户确认排期。
