@@ -1,0 +1,20 @@
+StoryWeaver R25 todo-1 evidence — ftb_reload progress revert fix (2026-12-27 11:14)
+
+Cause: FTB team progress is persisted lazily (TeamData.markDirty -> saveIfChanged); `ftbquests reload` calls
+ServerQuestFile.load() which replaces in-memory team data from the on-disk <teamId>.snbt files, so a quest
+completed just before reload could roll back. Fix: FtbQuests.reload() flushes `ServerQuestFile.saveNow()` before
+running the reload command.
+
+before (stale rollback state): team=Dev_s_Party#e888abaf quest=打一把铁镐 code=64BA6C83AED85F4F completed=False tasks=[('造出铁镐', 0)] totalCompleted=12
+after /give iron_pickaxe (no reload yet): team=Dev_s_Party#e888abaf quest=打一把铁镐 code=64BA6C83AED85F4F completed=True tasks=[('造出铁镐', 1)] totalCompleted=13
+after POST /ftb/reload (fix applied): team=Dev_s_Party#e888abaf quest=打一把铁镐 code=64BA6C83AED85F4F completed=True tasks=[('造出铁镐', 1)] totalCompleted=13
+
+Team data file: mod/run/saves/New World/ftbquests/e888abaf-161a-46e4-bd55-38d13be0f8d3.snbt
+  mtime before fix test: 2026-12-27 02:17:52 (stale, before the 02:34 R25 quest completion)
+  mtime after give (before reload): 02:17:52 (lazy save not yet flushed)
+  mtime after reload: 2026-12-27 11:14:52 (saveNow flushed team data before reload)
+
+Reload response: {"ok":true,"command":"ftbquests reload","result":1,"chapters":7,"quests":19}
+Events (new epoch): seq1 server_started, seq2 player_join Dev, seq3 quest_completed 打一把铁镐 code 64BA6C83AED85F4F via /give @s minecraft:iron_pickaxe 1
+runclient28.log: 11:14:52 Quest data reloaded from file!
+Conclusion: fix verified live — completion retained across ftb_reload; total completed 12 -> 13 stays 13.

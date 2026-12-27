@@ -4,6 +4,22 @@
 
 ---
 
+## 块 5 待办收尾（用户 m08840「先完成这些待办」，2026-12-27）
+
+**目标**：完成块 5 汇报遗留的 4 项待办：① 修 `ftb_reload` 后刚完成任务进度回退并实机复验；② DSH 设置页真机截图（R21 因 CUA 授权超时暂缺）；③ 干净 profile 首次安装实测；④ S7（1.21.1 NeoForge）立项建议交用户决定。
+
+**不做**：不改块 5 goal 范围、不新开块 6、不动 mod HTTP 契约。
+
+### 待办 ① `ftb_reload` 进度回退修复（✅ 2026-12-27 11:14）
+- 根因：FTB Teams 的 `TeamData` 进度懒落盘（`markDirty` → `saveIfChanged` 才写 `<world>/ftbquests/<teamId>.snbt`）；`ftbquests reload` 调 `ServerQuestFile.load()` 从旧盘文件 `addData(teamData, true)` 覆盖内存 → 02:34 完成的「打一把铁镐」在 02:37 reload 后回退 0/1（实盘证据：队伍 snbt mtime 停在 02:17:52）。
+- 改动：`mod/src/main/java/com/storyweaver/ftb/FtbQuests.java` 的 `reload()` 在 `file();` 后先反射调用 `saveNow()` 落盘（try/catch 记 warn `StoryWeaver could not save FTB team data before reload`）再执行 `ftbquests reload`。
+- 验收证据：`docments/evidence/R25-fix-ftb-reload.txt`；实机 runClient28（单机 New World）：进度基线 total 12、打一把铁镐 0/1 → `/give @s minecraft:iron_pickaxe 1` 完成（total 13，事件 seq3 quest_completed）→ 立即 `POST /ftb/reload`（`{"ok":true,...,"chapters":7,"quests":19}`）→ 复查 progress 仍 completed、total 13；队伍 snbt mtime 11:14:52 更新。`./gradlew test compileJava` BUILD SUCCESSFUL（全测试 PASSED）。
+- 偏差：单机（无 /publish、Dev 单人）下验证；R24 的两人在线场景未重测（同属该队伍 TeamData，行为一致）。
+
+### 待办 ② DSH 设置页截图（待做）
+### 待办 ③ 干净 profile 首次安装实测（待做）
+### 待办 ④ S7 建议（待做）
+
 ## R25 — 全链路复验 + 阶段结束线收口 + 块 5 汇报（2026-12-27）
 
 **目标**：块 5 最后一轮：以产品形态（mod + `storyweaver-dsh` 插件，无独立 bridge 进程）复验「真实游玩事件 → 插件唤醒 → AI 调原生工具写章节 + reload → 中文 say/title → 游戏内可见」；覆盖故障路径（mod 未起、DSH 插件重载/重启、LAN 端口变更/世界重开）；按 S1–S7 阶段结束线逐项核对收口；给出块 5（R21–R25）汇报，等用户确认后再 complete 块 5 goal。
@@ -903,3 +919,5 @@
 - 2026-12-27 R25：故障路径按顺序实测：插件重载（模拟 DSH 重启）→ mod 未起 → 重启 runClient/换 LAN 端口恢复；独立探针 `tools/tmp/r23_probe.mjs`（自铸 DSH cookie 调 `/api/storyweaver/*`）用于无 bridge 依赖的验证。
 - 2026-12-27 R25：遗留缺陷「ftb_reload 后刚完成的任务进度回退 0/1」暂不修（R25 只做复验收口），记入下一块候选；如实写入 DEVLOG 与汇报。
 - 2026-12-27 R25：块 5 goal 在汇报后等用户确认再 complete（保持 active）。
+- 2026-12-27 用户 m08840「先完成这些待办」：resume 块 5 goal（rev4 active），作为块 5 遗留收尾（不改 goal 范围）：① 修 ftb_reload 后任务进度回退缺陷并复验；② DSH 设置页真机截图（用户在场可再次请求 CUA 授权）；③ 干净 profile 首次安装实测；④ S7 立项建议交用户决定。新要求先记本决策日志，再改文档/代码。
+- 2026-12-27 块 5 待办 ①：FtbQuests.reload() 先 saveNow() 落盘再 reload（修 FTB TeamData 懒落盘导致 reload 覆盖内存回退进度）；实机 runClient28 验证（give 完成→reload 后保持完成）+ 证据 R25-fix-ftb-reload.txt。

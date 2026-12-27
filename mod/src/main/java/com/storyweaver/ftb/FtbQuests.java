@@ -597,6 +597,14 @@ public final class FtbQuests {
 
     public static JsonObject reload(MinecraftServer server) {
         file();
+        // `ftbquests reload` re-reads team progress files from disk (ServerQuestFile.load)
+        // while FTB only persists team data lazily; flush the in-memory team data first so a
+        // quest completed just before the reload is not rolled back to an older saved state.
+        try {
+            invoke(file(), "saveNow");
+        } catch (RuntimeException e) {
+            LOGGER.warn("StoryWeaver could not save FTB team data before reload: {}", e.getMessage());
+        }
         CommandSourceStack source = server.createCommandSourceStack();
         final int[] result = {-1};
         final boolean[] successSeen = {false};
