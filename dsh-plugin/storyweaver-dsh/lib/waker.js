@@ -84,7 +84,7 @@ async function fetchState(modUrl, token) {
   }
 }
 
-export function buildPrompt(events, state = {}, policy = {}) {
+export function buildPrompt(events, state = {}, policy = {}, learnings = '') {
   const language = state.language || 'zh_cn';
   const channels = Array.isArray(state.channels) ? state.channels : ['chat', 'title'];
   const channelText = channels.length
@@ -104,17 +104,24 @@ export function buildPrompt(events, state = {}, policy = {}) {
   if (policy && policy.keepSpecialTags === false) {
     extra.push('播报（storyweaver_say / storyweaver_title）只需给纯文本正文，插件会自动整理并加「[DS] 」前缀；不要包含 [seq N]、<debug>、[[...]] 等特殊标签。');
   }
-  if (policy && policy.learningEnabled) {
-    extra.push('学习模式开启：留意哪些事件与任务最受用，复盘本轮的成败。');
+  if (policy && policy.learningEnabled === false) {
+    extra.push('学习模式已关闭：不要调用 storyweaver_learn，本轮也不会注入经验库。');
+  } else {
+    extra.push('复盘与学习：在完成本轮回应前，依据校验错误、任务进度差、玩家消息（player_message）与剧情结果，用 storyweaver_learn 沉淀 0–2 条经验（kind: player_preference / world_fact / pitfall / pattern，附简短证据与置信度）；高影响或低置信条目会进入待审。');
   }
   return [
     '【StoryWeaver 事件】',
     ...events.map((e) => '- [seq ' + e.seq + '] ' + e.type + ': ' + JSON.stringify(e.data)),
     '',
+    ...((policy && policy.learningEnabled !== false) && learnings
+      ? ['【经验库（按相关性注入，供参考；过时或错误的内容可用 storyweaver_learn 更新或停用）】', learnings, '']
+      : (policy && policy.learningEnabled !== false ? ['【经验库】暂无活跃经验条目。', ''] : [])),
     '语言设置：' + language + '。严格语言校验：所有输出（storyweaver_say / storyweaver_title / 剧情书 / 任务文本）必须只用该语言书写；设为中文（zh_cn）时不得整段英文，设为英文（en_us）时不得出现中文字符（专有名词、玩家名、ID 可保留原文）；say/title 不符合语言设定会被拒绝并提示重写。' + channelText,
     '你是 StoryWeaver 剧情主持人。先用 storyweaver_get_state（含 mods 已加载模组列表、dimensions、eventSwitches 与 rewardRules）和 storyweaver_get_events 看看当前世界和玩家（必要时 storyweaver_ftb_list_chapters / storyweaver_ftb_get_progress 看任务书），再用 storyweaver_story_get 读剧情书并按预设维护 story.json（storyweaver_story_set_worldview / storyweaver_story_open_chapter / storyweaver_story_add_summary），然后为上面的事件续写剧情或派发任务；需要写任务章节时先看 storyweaver_ftb_guide（可写显式 rewards 与章节级时机字段；写前自动快照；只能写新建或 AI 归属章节，覆盖原章会被拒绝），再 storyweaver_ftb_write_chapter + storyweaver_ftb_reload；需要时用 storyweaver_say / storyweaver_title 播报给玩家。只回一句简短总结，不要长文。',
     '事件列表可能包含新事件（dimension_change/craft/smelt/item_pickup/mob_kill/sleep/night_start/dawn_start/new_day/block_place/block_break 及高频事件汇总 event_summary）；只有上面实际出现的事件才需要回应。',
     'player_message 是玩家直接对你说话（聊天前缀开头或 /storyweaver ask），优先回应。若 storyweaver_say / storyweaver_title 返回 narration rate limited，不要重试，等下一条事件再播报。',
+    '质量门：storyweaver_ftb_write_chapter 写入前会先做统一校验（任务非空、奖励合规、依赖与字段合法、无重复、文案不过长）；若返回「quality gate rejected」，严格按列出的 path 逐条修正后再调一次（每轮重试次数有限，用尽则停止写入并等下一轮唤醒）；通过后才会自动快照并真正写入。',
+    '工作顺序（提纲→自检→生成→复盘）：先读状态/任务图/进度/剧情/经验库，再列要点与检查表（非空任务、奖励类型与上限、依赖合法且不嵌合循环、文案别过长、不重复），生成后按质量门自检，写入并 reload，播报后复盘。',
     ...extra,
   ].join('\n');
 }
@@ -192,6 +199,15 @@ export async function wakeOnce(opts) {
     sayLog(`deferring ${hits.length} event(s): min wake interval ${minInterval}ms (last wake ${now - state.lastWakeMs}ms ago)`);
     return { woke: false, deferred: true, events: hits, notes };
   }
+  let learningsText = '';
+  if (typeof opts.learningProvider === 'function') {
+    try {
+      learningsText = (await opts.learningProvider(stateInfo, hits)) || '';
+    } catch (e) {
+      sayLog('learning provider failed: ' + (e?.message ?? e));
+      learningsText = '';
+    }
+  }
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       if (!state.sessionId) {
@@ -199,7 +215,7 @@ export async function wakeOnce(opts) {
         if (!state.sessionId) throw new Error('client.createSession returned no session id');
         await client.selectModel(state.sessionId);
       }
-      await client.promptSession(state.sessionId, buildPrompt(hits, stateInfo, opts.policy || {}));
+      await client.promptSession(state.sessionId, buildPrompt(hits, stateInfo, opts.policy || {}, learningsText));
       break;
     } catch (e) {
       state.sessionId = null;
@@ -260,13 +276,20 @@ export function startWakerLoop(opts) {
           },
           cwd,
           preset,
+          learningProvider: opts.learningProvider,
           log: emit,
         });
         saveState(stateFile, state);
+        if (typeof opts.onResult === 'function') {
+          try { opts.onResult(r); } catch { /* metrics must never break the loop */ }
+        }
         if (r.woke) emit(`woke session ${r.sessionId} for ${r.events.map((e) => e.type).join(', ')} (lastSeq=${state.lastSeq})`);
       }
     } catch (e) {
       emitErr('tick failed: ' + (e?.message ?? e));
+      if (typeof opts.onResult === 'function') {
+        try { opts.onResult({ error: e }); } catch { /* ignore */ }
+      }
       try { saveState(stateFile, state); } catch (se) { emitErr('state save failed: ' + (se?.message ?? se)); }
     }
     busy = false;

@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "nextId": 3,
+  "entries": [
+    {
+      "id": "l1",
+      "kind": "world_fact",
+      "text": "R29实机验证：Dev在New World主世界高处约(-1.48,91.0,7.7)，生命20/20、饱食20、经验六级；他刚从下界归来，此处并非原先的炉火旁。「铁誓」账页最新为2827746883611981032/273E2CCF0068F4E8，「分我一块面包」已落印，「立下誓言」仍0/1。",
+      "tags": [
+        "r29",
+        "验证",
+        "位置",
+        "账本"
+      ],
+      "evidence": "seq66–67 R29试铃时读取state：New World，主世界约(-1.48,91.0,7.7)，生命20/20、饱食20、经验6",
+      "confidence": 0.98,
+      "status": "active",
+      "source": "ai",
+      "createdAtMs": 1798400048574,
+      "updatedAtMs": 1798400686295
+    },
+    {
+      "id": "l2",
+      "kind": "pattern",
+      "text": "收到「Rxx wake test」或重推旧事件时，先重读最新事件水位：同一试铃常以player_message和chat各来一次，旧quest_completed也会重复推送。只需在聊天栏简短应铃并追加摘要，对重复项不重复播报，不派新任务、不改任务书。",
+      "tags": [
+        "试铃",
+        "去重",
+        "播报"
+      ],
+      "evidence": "Dev多次发送「R22/R23/R25/R29 wake test」；R29时seq66 player_message与seq67 chat同句重复，且重推旧seq54；重读见latestSeq67",
+      "confidence": 0.86,
+      "status": "active",
+      "source": "ai",
+      "createdAtMs": 1798400686754,
+      "updatedAtMs": 1798400686754
+    }
+  ],
+  "archive": [],
+  "history": [
+    {
+      "at": 1798400048574,
+      "action": "add:l1",
+      "prev": {
+        "nextId": 2,
+        "entries": [],
+        "archive": []
+      }
+    },
+    {
+      "at": 1798400686295,
+      "action": "update:l1",
+      "prev": {
+        "nextId": 2,
+        "entries": [
+          {
+            "id": "l1",
+            "kind": "world_fact",
+            "text": "R29 实机验证：玩家 Dev 在 New World 的炉火旁",
+            "tags": [
+              "r29",
+              "验证"
+            ],
+            "evidence": "R29 live test",
+            "confidence": 0.9,
+            "status": "active",
+            "source": "ai",
+            "createdAtMs": 1798400048574,
+            "updatedAtMs": 1798400048574
+          }
+        ],
+        "archive": []
+      }
+    },
+    {
+      "at": 1798400686755,
+      "action": "add:l2",
+      "prev": {
+        "nextId": 3,
+        "entries": [
+          {
+            "id": "l1",
+            "kind": "world_fact",
+            "text": "R29实机验证：Dev在New World主世界高处约(-1.48,91.0,7.7)，生命20/20、饱食20、经验六级；他刚从下界归来，此处并非原先的炉火旁。「铁誓」账页最新为2827746883611981032/273E2CCF0068F4E8，「分我一块面包」已落印，「立下誓言」仍0/1。",
+            "tags": [
+              "r29",
+              "验证",
+              "位置",
+              "账本"
+            ],
+            "evidence": "seq66–67 R29试铃时读取state：New World，主世界约(-1.48,91.0,7.7)，生命20/20、饱食20、经验6",
+            "confidence": 0.98,
+            "status": "active",
+            "source": "ai",
+            "createdAtMs": 1798400048574,
+            "updatedAtMs": 1798400686295
+          }
+        ],
+        "archive": []
+      }
+    }
+  ]
+}

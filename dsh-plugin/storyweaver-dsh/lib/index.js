@@ -8,6 +8,9 @@ import { SNAPSHOT_TOOLS, snapshotCreate, autoSnapshotName } from './snapshots.js
 import { startWakerLoop, defaultStateFile, loadState as loadWakerState } from './waker.js';
 import { presetSummaries, findPreset, PRESET_PLUGIN_KEYS } from './presets.js';
 import { sanitizeNarrationText, sanitizeNarrationArgs, validateNarrationArgsLanguage } from './narration.js';
+import { validateChapter, categoryForIssues } from './qualitygate.js';
+import { learningFileFor, loadLearningStore, injectLearnings, runLearningAction } from './learning.js';
+import { defaultMetricsFile, bumpMetric, getMetrics, resetMetrics } from './metrics.js';
 
 /** Row id in cordis.patch.yml; also the settings namespace of this plugin's config. */
 export const name = 'storyweaver';
@@ -37,6 +40,9 @@ const DEFAULTS = {
   rewardRulePreset: 'standard',
   learningEnabled: true,
   keepSpecialTags: false,
+  qualityGateRetries: 2,
+  learningMaxEntries: 80,
+  learningInjectLimit: 5,
 };
 
 export const Config = z.object({
@@ -54,6 +60,9 @@ export const Config = z.object({
   rewardRulePreset: z.string().default(DEFAULTS.rewardRulePreset).volatile(),
   learningEnabled: z.boolean().default(DEFAULTS.learningEnabled).volatile(),
   keepSpecialTags: z.boolean().default(DEFAULTS.keepSpecialTags).volatile(),
+  qualityGateRetries: z.number().default(DEFAULTS.qualityGateRetries).volatile(),
+  learningMaxEntries: z.number().default(DEFAULTS.learningMaxEntries).volatile(),
+  learningInjectLimit: z.number().default(DEFAULTS.learningInjectLimit).volatile(),
 });
 
 function log(...args) {
@@ -338,6 +347,12 @@ export function apply(ctx) {
       return data.config || {};
     };
     let lastUndo = null;
+    const metricsFile = defaultMetricsFile();
+    const safeBump = (name, amount = 1, category = null) => {
+      try { bumpMetric(metricsFile, name, amount, category || null); } catch { /* metrics must never break tools */ }
+    };
+    // R29 quality-gate retry budget: resets on success or whenever the waker starts a new wake.
+    let gateState = { wakeMs: null, failures: 0 };
     // Build a preset preview without applying anything: the plugin ops and the mod /config patch,
     // both reduced to fields whose current value actually differs. Connection fields are never touched.
     const buildPreview = async (presetId) => {
@@ -378,7 +393,7 @@ export function apply(ctx) {
     const ALLOWED_PATHS = new Set([
       'modUrl', 'token', 'wakerEnabled', 'wakeTypes', 'pollMs', 'minWakeIntervalMs', 'persona',
       'dialogueMinIntervalSeconds', 'newTaskCooldownSeconds', 'maxNewTasksPerWake', 'maxNewTasksPerHour',
-      'rewardRulePreset', 'learningEnabled', 'keepSpecialTags',
+      'rewardRulePreset', 'learningEnabled', 'keepSpecialTags', 'qualityGateRetries', 'learningMaxEntries', 'learningInjectLimit',
     ]);
     const VALIDATORS = {
       modUrl: (v) => {
@@ -428,6 +443,21 @@ export function apply(ctx) {
       },
       learningEnabled: (v) => v === true,
       keepSpecialTags: (v) => v === true,
+      qualityGateRetries: (v) => {
+        const n = Number(v);
+        if (!Number.isInteger(n) || n < 0 || n > 5) throw new Error('qualityGateRetries must be an integer 0-5');
+        return n;
+      },
+      learningMaxEntries: (v) => {
+        const n = Number(v);
+        if (!Number.isInteger(n) || n < 10 || n > 500) throw new Error('learningMaxEntries must be an integer 10-500');
+        return n;
+      },
+      learningInjectLimit: (v) => {
+        const n = Number(v);
+        if (!Number.isInteger(n) || n < 1 || n > 10) throw new Error('learningInjectLimit must be an integer 1-10');
+        return n;
+      },
     };
 
     const routeDefs = [
@@ -571,7 +601,67 @@ export function apply(ctx) {
       },
     ];
 
-    const ALL_TOOLS = [...MOD_TOOLS, ...SNAPSHOT_TOOLS];
+    const resolveCurrentWorld = async (mctx) => {
+      try {
+        const st = await modGetState({ modUrl: mctx.modUrl, token: mctx.token });
+        if (st && typeof st.world === 'string' && st.world) return st.world;
+      } catch { /* fall through to the waker state */ }
+      try {
+        const ws = loadWakerState(defaultStateFile());
+        if (ws && typeof ws.world === 'string' && ws.world) return ws.world;
+      } catch { /* ignore */ }
+      throw new Error('world unknown: start the game (or wait for a waker wake) before using storyweaver_learn');
+    };
+    const PLUGIN_TOOLS = [
+      {
+        name: 'learn',
+        description: 'R29 经验库（世界级学习记忆，saves/<world>/storyweaver/learnings.json）。action: add（需 kind+text；可选 tags/evidence/confidence/status）把玩家偏好/世界事实/踩坑/有效套路沉淀为经验；list 查看（可按 status/kind 过滤）；update 修改；set_status 改状态（active/pending/disabled）；remove 删除；clear 清空（进归档）；rollback 回滚最近一次变更；compact 压缩归档。低置信或高影响条目会自动进入 pending 待审，不会注入提示词；仅 active 条目会按相关性注入每轮唤醒提示。kind: player_preference | world_fact | pitfall | pattern。',
+        parameters: {
+          type: 'object',
+          properties: {
+            action: { type: 'string', enum: ['add', 'list', 'update', 'set_status', 'remove', 'clear', 'rollback', 'compact', 'inject_preview'] },
+            id: { type: 'string', description: 'entry id like l1' },
+            kind: { type: 'string', enum: ['player_preference', 'world_fact', 'pitfall', 'pattern'] },
+            text: { type: 'string', description: '经验正文（2–500 字符，一句话教训/事实/偏好）' },
+            tags: { type: 'array', items: { type: 'string' } },
+            evidence: { type: 'string', description: '证据（<=300 字符）：事件/错误/玩家原话' },
+            confidence: { type: 'number', description: '置信度 0..1；世界事实/玩家偏好需 >=0.8 才自动生效，踩坑/套路 >=0.6' },
+            status: { type: 'string', enum: ['active', 'pending', 'disabled'] },
+            limit: { type: 'integer', description: 'list/inject_preview 返回条数上限' },
+            context: { type: 'string', description: 'inject_preview 用的上下文文本' },
+            steps: { type: 'integer', description: 'rollback 回滚步数，默认 1' },
+          },
+        },
+        run: async ({ mctx, value, args }) => {
+          const a = args && typeof args === 'object' ? args : {};
+          const world = await resolveCurrentWorld(mctx);
+          const file = learningFileFor(RUN_DIR, world);
+          const result = runLearningAction(file, a, { maxEntries: Number(value.learningMaxEntries) || DEFAULTS.learningMaxEntries });
+          const action = a.action || 'add';
+          if (action === 'add') safeBump('learningAdded', 1);
+          else if (action === 'update') safeBump('learningUpdated', 1);
+          else if (action === 'set_status') safeBump(a.status === 'active' ? 'learningApproved' : 'learningStatusChanged', 1);
+          else if (action === 'rollback') safeBump('learningRolledBack', 1);
+          return JSON.stringify({ ...result, world });
+        },
+      },
+      {
+        name: 'metrics',
+        description: 'R29 指标：读取或重置插件侧学习/唤醒/写章质量指标（$DSH_HOME/storyweaver/metrics.json）。action: get（默认）返回 counters（wakeSucceeded/wakeFailed/wakeDeferred/writeAttempts/writeSuccess/writeFirstTrySuccess/writeGateRejected/writeGateExhausted/writeModError/learningAdded/learningInjected 等）与 errorCategories；reset 清空。',
+        parameters: {
+          type: 'object',
+          properties: { action: { type: 'string', enum: ['get', 'reset'] } },
+        },
+        run: async ({ args }) => {
+          const action = (args && args.action) || 'get';
+          if (action === 'reset') return JSON.stringify({ ok: true, ...resetMetrics(metricsFile) });
+          if (action !== 'get') throw new Error('action must be get or reset');
+          const data = getMetrics(metricsFile);
+          return JSON.stringify({ ok: true, file: metricsFile, ...data });
+        },
+      },
+    ];
+    const ALL_TOOLS = [...MOD_TOOLS, ...SNAPSHOT_TOOLS, ...PLUGIN_TOOLS];
     const makeTool = (def) => ({
       name: 'storyweaver_' + def.name,
       description: def.description,
@@ -601,7 +691,34 @@ export function apply(ctx) {
           if (!langCheck.ok) throw new Error(langCheck.reason);
         }
         let quota = null;
+        let gatePassedFirst = false;
         if (def.name === 'ftb_write_chapter') {
+          safeBump('writeAttempts', 1);
+          let modState = null;
+          try {
+            modState = await modGetState(value);
+          } catch {
+            modState = null;
+          }
+          if (modState && modState.rewardRules) {
+            const gate = validateChapter(a, modState.rewardRules);
+            const wakeMs = (() => {
+              try { return loadWakerState(defaultStateFile()).lastWakeMs || 0; } catch { return 0; }
+            })();
+            if (gateState.wakeMs !== wakeMs) gateState = { wakeMs, failures: 0 };
+            if (!gate.ok) {
+              gateState.failures++;
+              safeBump('writeGateRejected', 1, categoryForIssues(gate.issues));
+              const maxAttempts = 1 + Math.max(0, Number(value.qualityGateRetries ?? DEFAULTS.qualityGateRetries));
+              const lines = gate.issues.slice(0, 20).map((it) => `- ${it.path || '(chapter)'}: ${it.reason}`).join('\n');
+              if (gateState.failures >= maxAttempts) {
+                safeBump('writeGateExhausted', 1);
+                throw new Error(`quality gate rejected chapter (attempt ${gateState.failures}/${maxAttempts} - retry budget exhausted; stop retrying this wake and report):\n${lines}`);
+              }
+              throw new Error(`quality gate rejected chapter (attempt ${gateState.failures}/${maxAttempts}; fix the listed fields and call storyweaver_ftb_write_chapter again):\n${lines}`);
+            }
+            gatePassedFirst = gateState.failures === 0;
+          }
           quota = await checkNewChapterQuota(mctx, value, a.filename);
           // R27: automatic snapshot before every chapter write; abort if the snapshot fails.
           let snapName = null;
@@ -622,15 +739,27 @@ export function apply(ctx) {
             }
           }
           if (!snapName) {
+            safeBump('autoSnapshotFailed', 1, 'snapshot');
             throw new Error('auto snapshot before ftb_write_chapter failed, write aborted: ' + (snapErr && snapErr.message ? snapErr.message : snapErr));
           }
           a = { ...a, snapshot: snapName };
         }
-        const result = def.name.startsWith('snapshot_') ? await def.call(mctx, a) : await callModTool(mctx, def.name, a);
+        let result;
+        try {
+          result = def.name.startsWith('snapshot_') ? await def.call(mctx, a) : def.run ? await def.run({ mctx, value, args: a }) : await callModTool(mctx, def.name, a);
+        } catch (error) {
+          if (def.name === 'ftb_write_chapter') safeBump('writeModError', 1, 'mod_bridge');
+          throw error;
+        }
         if (quota && quota.isNew) {
           const now = Date.now();
           quota.times.push(now);
           saveNewTaskTimes(quota.file, quota.times.filter((t) => now - t < 3600000));
+        }
+        if (def.name === 'ftb_write_chapter') {
+          safeBump('writeSuccess', 1);
+          if (gatePassedFirst) safeBump('writeFirstTrySuccess', 1);
+          gateState.failures = 0;
         }
         return result;
       },
@@ -697,7 +826,37 @@ export function apply(ctx) {
                 minWakeIntervalMs: v.minWakeIntervalMs,
                 dialogueMinIntervalSeconds: v.dialogueMinIntervalSeconds,
                 keepSpecialTags: v.keepSpecialTags,
+                rewardRulePreset: v.rewardRulePreset,
+                maxNewTasksPerWake: v.maxNewTasksPerWake,
+                newTaskCooldownSeconds: v.newTaskCooldownSeconds,
+                maxNewTasksPerHour: v.maxNewTasksPerHour,
+                learningEnabled: v.learningEnabled,
+                learningInjectLimit: v.learningInjectLimit,
               };
+            },
+            learningProvider: async (stateInfo, events) => {
+              const v = currentValue();
+              if (v.learningEnabled === false) return '';
+              let world = stateInfo && typeof stateInfo.world === 'string' ? stateInfo.world : '';
+              if (!world) {
+                try { world = loadWakerState(defaultStateFile()).world || ''; } catch { world = ''; }
+              }
+              if (!world) return '';
+              try {
+                const store = loadLearningStore(learningFileFor(RUN_DIR, world));
+                const contextText = world + ' ' + (events || []).map((e) => e.type + ' ' + JSON.stringify(e.data || {})).join(' ');
+                const text = injectLearnings(store, contextText, { limit: Number(v.learningInjectLimit) || DEFAULTS.learningInjectLimit });
+                if (text) safeBump('learningInjected', 1);
+                return text;
+              } catch (e) {
+                log('learning injection failed: ' + (e && e.message ? e.message : e));
+                return '';
+              }
+            },
+            onResult: (r) => {
+              if (r && r.error) safeBump('wakeFailed', 1, 'waker');
+              else if (r && r.woke) safeBump('wakeSucceeded', 1);
+              else if (r && r.deferred) safeBump('wakeDeferred', 1);
             },
             log: (m) => log('waker: ' + m),
             logError: (m) => log('waker error: ' + m),

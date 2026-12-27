@@ -374,5 +374,94 @@ function makeClient() {
   check('prompt omits sanitizing line when keepSpecialTags=true', !pTrue.includes('纯文本正文'), pTrue.slice(0, 200));
 }
 
+// ---------------------------------------------------------------- R29: quality gate, learning store, metrics, prompt injection
+{
+  const { validateChapter, categoryForIssues, DEFAULT_RULES } = await import('../lib/qualitygate.js');
+  const {
+    learningFileFor, loadLearningStore, saveLearningStore, addLearning, updateLearning,
+    setLearningStatus, clearLearnings, compactLearnings, injectLearnings, runLearningAction,
+  } = await import('../lib/learning.js');
+  const { defaultMetricsFile, loadMetrics, bumpMetric, getMetrics, resetMetrics } = await import('../lib/metrics.js');
+  const mctx = { modUrl, token: mod.token, runDir: 'x', snapshotRoot: 'y' };
+
+  const valid = { filename: 'r29_test', title: '林间回声', quests: [{ title: '拾柴', tasks: [{ type: 'checkmark' }], rewards: [{ type: 'item', item: 'minecraft:bread', count: 2, autoclaim: 'enabled' }, { type: 'xp', xp: 30 }] }] };
+  const g0 = validateChapter(valid, DEFAULT_RULES);
+  check('quality gate accepts a valid chapter', g0.ok === true, g0.issues);
+  const bad1 = validateChapter({ filename: 'x', title: 'X', quests: [{ title: 'A', tasks: [] }] }, DEFAULT_RULES);
+  check('quality gate rejects empty tasks', bad1.ok === false && bad1.issues.some((i) => i.path === 'quests[0].tasks'), bad1.issues);
+  const bad2 = validateChapter({ filename: 'x', title: 'X', quests: [{ title: 'A', tasks: [{ type: 'checkmark' }], rewards: [{ type: 'command', command: 'say hi' }] }] }, DEFAULT_RULES);
+  check('quality gate rejects command rewards', bad2.ok === false && /not supported/.test(bad2.issues[0].reason) && categoryForIssues(bad2.issues) === 'rewards', bad2.issues);
+  const bad3 = validateChapter({ filename: 'x', title: 'X', quests: [{ title: 'A', tasks: [{ type: 'checkmark' }], rewards: [{ type: 'item', item: 'minecraft:command_block' }] }] }, DEFAULT_RULES);
+  check('quality gate rejects blacklisted items', bad3.ok === false && /blacklisted/.test(bad3.issues[0].reason), bad3.issues);
+  const bad4 = validateChapter({ filename: 'x', title: 'X', quests: [{ title: 'A', tasks: [{ type: 'checkmark' }], rewards: [{ type: 'xp', xp: 9999 }, { type: 'item', item: 'minecraft:bread', count: 100 }] }] }, DEFAULT_RULES);
+  check('quality gate rejects over-limit reward amounts', bad4.ok === false && bad4.issues.length === 2, bad4.issues);
+  const bad5 = validateChapter({ filename: 'x', title: 'X', quests: [{ title: 'A', tasks: [{ type: 'checkmark' }], dependencies: ['NOKEY'] }, { title: 'A', tasks: [{ type: 'checkmark' }] }] }, DEFAULT_RULES);
+  check('quality gate rejects unknown dependency + duplicate title', bad5.ok === false && bad5.issues.some((i) => /neither a 16-hex/.test(i.reason)) && bad5.issues.some((i) => /duplicate quest title/.test(i.reason)), bad5.issues);
+  const bad6 = validateChapter({ filename: 'x', title: 'X', quests: [{ key: 'a', title: 'A', tasks: [{ type: 'checkmark' }], dependencies: ['a'] }] }, DEFAULT_RULES);
+  check('quality gate rejects self dependency', bad6.ok === false && /depend on itself/.test(bad6.issues[0].reason), bad6.issues);
+
+  const loTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sw-dsh-learn-'));
+  const lf = learningFileFor(loTmp, 'LearnWorld');
+  check('learningFileFor is world scoped', lf.includes(path.join('saves', 'LearnWorld', 'storyweaver', 'learnings.json')), lf);
+  const st0 = loadLearningStore(lf);
+  check('learning store defaults empty', st0.entries.length === 0 && st0.nextId === 1);
+  const e1 = addLearning(st0, { kind: 'pitfall', text: 'Never use command rewards: the mod rejects them.', tags: ['rewards', 'rewards'], confidence: 0.7, evidence: 'quality gate rejection' }, { now: 1000 });
+  const e2 = addLearning(st0, { kind: 'world_fact', text: 'Dev prefers short tasks before nightfall', tags: ['night'], confidence: 0.5 }, { now: 1001 });
+  check('addLearning auto-status: normal kind active, high-impact low confidence pending', e1.status === 'active' && e2.status === 'pending' && e1.id !== e2.id, { e1, e2 });
+  assert.throws(() => addLearning(st0, { kind: 'pitfall', text: 'Never use command rewards: the mod rejects them.', confidence: 0.9 }), /duplicate/);
+  const inj1 = injectLearnings(st0, 'nightfall rewards command', { limit: 5 });
+  check('injectLearnings includes active only and ranks relevant first', inj1.includes('command rewards') && !inj1.includes('nightfall'), inj1);
+  setLearningStatus(st0, e2.id, 'active', { now: 1002 });
+  check('setLearningStatus activates pending entry', st0.entries.find((x) => x.id === e2.id).status === 'active');
+  updateLearning(st0, e1.id, { text: 'Never use command/custom/stage rewards.', confidence: 0.9 }, { now: 1003 });
+  check('updateLearning edits text/confidence', st0.entries.find((x) => x.id === e1.id).text.includes('command/custom/stage'));
+  const histBefore = st0.history.length;
+  saveLearningStore(lf, st0);
+  const again = loadLearningStore(lf);
+  check('learning store round-trips through disk', again.entries.length === 2 && again.history.length === histBefore && again.entries[0].text.includes('command/custom/stage'));
+  const res1 = runLearningAction(lf, { action: 'set_status', id: e2.id, status: 'disabled' });
+  check('runLearningAction set_status persists', res1.ok === true && res1.entry.status === 'disabled' && loadLearningStore(lf).entries[1].status === 'disabled');
+  runLearningAction(lf, { action: 'rollback' });
+  check('rollback restores previous state', loadLearningStore(lf).entries[1].status === 'active');
+  const clr = runLearningAction(lf, { action: 'clear' });
+  check('clear archives entries', clr.ok === true && loadLearningStore(lf).entries.length === 0 && loadLearningStore(lf).archive.length === 2);
+  runLearningAction(lf, { action: 'rollback' });
+  check('rollback after clear restores entries', loadLearningStore(lf).entries.length === 2);
+  const tiny = { version: 1, nextId: 1, entries: [], archive: [], history: [] };
+  for (let i = 0; i < 6; i++) addLearning(tiny, { kind: 'pattern', text: 'pattern number ' + i, confidence: 0.5 + i * 0.05, source: 'test' }, { maxEntries: 4, now: 2000 + i });
+  check('maxEntries evicts when over cap', tiny.entries.length === 4 && tiny.archive.length === 2, { entries: tiny.entries.length, archive: tiny.archive.length });
+  const cmp = compactLearnings(tiny, { maxEntries: 3 });
+  check('compactLearnings enforces cap', tiny.entries.length === 3 && cmp.active === 3, cmp);
+  const badF = path.join(loTmp, 'bad.json'); fs.writeFileSync(badF, '{not json');
+  assert.throws(() => loadLearningStore(badF), /not valid JSON/);
+  const listRes = runLearningAction(lf, { action: 'list', kind: 'pitfall' });
+  check('runLearningAction list filters by kind', listRes.entries.length === 1 && listRes.entries[0].kind === 'pitfall', listRes.entries);
+  fs.rmSync(loTmp, { recursive: true, force: true });
+
+  const mtTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sw-dsh-metrics-'));
+  const mf = path.join(mtTmp, 'metrics.json');
+  check('metrics file starts empty', loadMetrics(mf).counters.writeGateRejected === undefined);
+  bumpMetric(mf, 'writeGateRejected', 1, 'rewards');
+  bumpMetric(mf, 'writeAttempts', 1);
+  bumpMetric(mf, 'writeGateRejected', 1, 'rewards');
+  const mm = getMetrics(mf);
+  check('bumpMetric accumulates counters and categories', mm.counters.writeGateRejected === 2 && mm.errorCategories.rewards === 2 && mm.counters.writeAttempts === 1, mm);
+  resetMetrics(mf);
+  check('resetMetrics clears counters', getMetrics(mf).counters.writeGateRejected === undefined);
+  check('defaultMetricsFile respects DSH_HOME', defaultMetricsFile({ DSH_HOME: '/x/dsh' }, '/home/u') === path.join('/x/dsh', 'storyweaver', 'metrics.json'));
+  fs.rmSync(mtTmp, { recursive: true, force: true });
+
+  const pLearn = buildPrompt([{ seq: 1, type: 'player_message', data: { player: 'Dev', message: 'hi' } }], { language: 'zh_cn', channels: ['chat'] }, { learningEnabled: true }, '- [pitfall 0.90] No command rewards');
+  check('buildPrompt injects learnings section', pLearn.includes('【经验库') && pLearn.includes('No command rewards') && pLearn.includes('storyweaver_learn'), pLearn.slice(0, 400));
+  const pOff = buildPrompt([{ seq: 1, type: 'player_join', data: { player: 'Dev' } }], { language: 'zh_cn', channels: ['chat'] }, { learningEnabled: false }, 'SHOULD_NOT_APPEAR');
+  check('buildPrompt respects learningEnabled=false', !pOff.includes('SHOULD_NOT_APPEAR') && pOff.includes('学习模式已关闭'), pOff.slice(0, 300));
+  const stL = { lastSeq: 0, sessionId: null, world: 'LearnWorld2', wokenQuestKeys: [], lastWakeMs: 0 };
+  mod.state.world = 'LearnWorld2'; mod.state.latestSeq = 1;
+  mod.events = [{ seq: 1, type: 'player_join', data: { player: 'L' } }]; mod.nextSeq = 2;
+  const cL = makeClient();
+  const rL = await wakeOnce({ state: stL, ...mctx, client: cL, wakeTypes: ['player_join'], log: false, now: 7_000_000, minWakeIntervalMs: 0, policy: { learningEnabled: true }, learningProvider: () => '- [pattern 0.80] Wake injects learnings' });
+  check('wakeOnce passes learningProvider text into prompt', rL.woke === true && cL.prompts[0].text.includes('Wake injects learnings'), cL.prompts[0]?.text?.slice(0, 300));
+}
+
 server.close();
 console.log(`\n${passed} checks passed` + (process.exitCode ? ' (with failures)' : ''));

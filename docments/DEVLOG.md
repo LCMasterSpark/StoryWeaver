@@ -4,6 +4,41 @@
 
 ---
 
+## R29 — 生成质量门 + 学习闭环（2026-12-28）
+
+**目标**：块 6 第 4 轮：插件 `storyweaver_ftb_write_chapter` 写入前统一质量门（字段/奖励/依赖/文案/非空校验；失败返回字段与原因供 AI 修正，重试次数可调，仍失败不写入）；唤醒提示词升级（提纲 → 自检 → 生成 → 复盘；质量门被拒按 path 修正）；世界级经验库（`saves/<world>/storyweaver/learnings.json`，版本化/可回滚/条数上限/压缩）与原生工具 `storyweaver_learn`（kind：player_preference / world_fact / pitfall / pattern；tags、证据、置信度、状态）；每轮唤醒按相关性注入活跃经验；高影响/低置信进待审、可编辑/停用/清空/回滚、学习开关可关、不覆盖安全规则；插件侧指标 `$DSH_HOME/storyweaver/metrics.json` 可查/重置。
+
+**不做**：模型权重微调；把 DSH/LLM 逻辑塞进 mod；改 mod HTTP 端点语义（mod 侧本轮未改）；用质量门替代 mod 侧最终校验（mod 的 RewardRules/QuestGraphValidator/注册表校验仍独立执行，质量门是写入前快速反馈）；R30 样本整合包验收（留 R30）。
+
+**验收标准**（PLAN.md R29）：坏输入被质量门拒绝并反馈重试（mock/单测）；经验库读写/注入/上限/回滚/待审单测；实机「越用越好」对照：同一场景两次生成（第一次出错或玩家纠正→复盘写入经验→第二次不再犯，校验一次通过/错误类别对比）；玩家消息被提炼为经验；指标有记录；证据 `docments/evidence/R29-*`。
+
+**改动**（均为插件 `dsh-plugin/storyweaver-dsh`，mod 侧 0 改动）：
+- `lib/qualitygate.js`（新）：`validateChapter(chapter, rulesInput)`（rules 来自 mod `/state.rewardRules`，缺省用 DEFAULT_RULES：maxPerQuest 8 / maxItemCount 64 / maxXp 500 / maxXpLevels 20 / maxRandomBonus 8 / autoclaimDefault default / itemWhitelist [] / itemBlacklist 5 个原版禁物）；校验 filename/title/subtitle、章节级 7 布尔 + chapterProgressionMode + defaultQuestSize (0,32] + defaultQuestShape、quests 1..100、key 唯一、title 必填且批内不重复、description 行数/长度、tasks 1..20（type item|checkmark；item 有 id）、dependencies 必须为 16-hex 原 code 或本章 key、自依赖、minRequiredDependencies≤deps 数、invisibleUntilTasks≤taskCount、progressionMode/dependencyRequirement 枚举、repeatCooldown、rewards 支持类型与数量/xp/xp_levels/randomBonus 上限、item 黑/白名单（`ns:*` 通配）、choice/loot/random/all_table 的 items 权重 0<w≤1000 或 16-hex tableId、command/custom/stage 与未知类型拒绝、autoclaim 枚举、questLinks 16-hex 或本章 key；返回 `{ok, issues:[{path, reason}]}`；`categoryForIssues`（rewards/dependencies/tasks/text/quests/chapter）与 `summarizeIssues`。
+- `lib/learning.js`（新）：`learningFileFor(runDir, world)`；store `{version, nextId, entries[], archive[], history[]}` 原子读写（坏 JSON/形状报错）；`addLearning`（kind 枚举、text 2..500、tags≤10 去重、evidence≤300、confidence 0..1；高影响 kind 阈值 0.8、其它 0.6，低于阈值或显式低于阈值→pending；同 kind+text 去重；history 快照≤20；超 maxEntries 按状态/置信度/时间淘汰进 archive≤40）；`updateLearning`、`setLearningStatus`、`removeLearning`、`clearLearnings`、`rollbackLearnings`、`compactLearnings`、`learningStats`、`injectLearnings`（仅 active，按 tags 命中×2 + 中英文 token 重叠打分取前 limit，输出 `- [kind 0.90] text (tags: …)`）；`runLearningAction(file, args, opts)` 分发 add|list|update|set_status|remove|clear|rollback|compact|inject_preview。
+- `lib/metrics.js`（新）：`defaultMetricsFile`（`$DSH_HOME/storyweaver/metrics.json`）；`{version, counters, errorCategories, updatedAtMs}`；`bumpMetric(name, amount, category)`（上限 1,000,000）、`getMetrics`、`resetMetrics`；原子写。
+- `lib/index.js`：DEFAULTS/Config/ALLOWED_PATHS/VALIDATORS 新增 `qualityGateRetries`（2，0..5）、`learningMaxEntries`（80，10..500）、`learningInjectLimit`（5，1..10）；新增 `PLUGIN_TOOLS` 的 `learn`（resolveCurrentWorld → learningFileFor → runLearningAction → 指标 bump）与 `metrics`（get/reset）；ALL_TOOLS 17→19（注册 `storyweaver_learn` / `storyweaver_metrics`）；`makeTool.execute` 对 `ftb_write_chapter`：读 `/state.rewardRules` → validateChapter → 失败按 `categoryForIssues` 计入 writeGateRejected、尝试次数按 `gateState`（与 waker state.lastWakeMs 对齐重置）与 `1+qualityGateRetries` 预算，超预算计 writeGateExhausted 并报错停止，否则带 field+reason 拒绝重试；通过 → 配额 → 自动快照 → mod 写入；写成功 bump writeSuccess（首试同时 writeFirstTrySuccess），mod 桥异常 writeModError，自动快照失败 autoSnapshotFailed；waker 回调 onResult 计 wakeSucceeded/wakeFailed/wakeDeferred；learningProvider 注入活跃经验并 bump learningInjected。
+- `lib/waker.js`：`buildPrompt(events, state, policy, learnings)` 新增【经验库】段（注入文本或「暂无活跃经验条目」；learningEnabled=false 时不注入并加学习已关闭提示）；新增质量门说明（按 path 修正重试、重试有上限）与「提纲 → 自检 → 生成 → 复盘」工作顺序；wakeOnce 调 `learningProvider(stateInfo, hits)` 并把文本传给 buildPrompt；透传 learningProvider / onResult。
+- `cordis.patch.yml`：row config 默认值加 3 新字段；persona【工作循环】加经验库参考说明、新增【质量门与学习】段（learn 0–2 条、list/set_status/update/rollback、metrics、不记录绕过安全规则内容）。
+- `test/test.mjs`：追加 R29 质量门 7、学习库 13、指标 4、提示/开关/wakeOnce 3 项 → 103 checks passed。
+
+**验收证据**：
+- 插件单测 `R29-plugin-tests.txt`：**103 checks passed**（质量门 7 + 经验库 13 + 指标 4 + 提示 3 等）。
+- 实机 AI 坏输入被拒 `R29-learn-gate-session.txt`（session-0b2b0a56，standard）：`storyweaver_learn add` 成功（l1 world_fact「R29 实机验证：玩家 Dev 在 New World 的炉火旁」0.9 → active）；`storyweaver_ftb_write_chapter` 传 `r29_gate_bad`（空 tasks）被质量门拒绝：`Error: quality gate rejected chapter (attempt 1/3; fix the listed fields and call storyweaver_ftb_write_chapter again): - quests[0].tasks: tasks must contain at least 1 task`（AI 未重试）；`storyweaver_metrics get`：`writeAttempts:1, writeGateRejected:1, errorCategories:{tasks:1}`。
+- 实机通过路径 `R29-write-pass-session.txt`（session-6d6fe9cb）：合法章 `r29_verified`（xp 奖励 autoclaim enabled）过质量门写入成功（自动快照 `auto-r29_verified-20261228-033518`），`ftb_reload` → `chapters:11, quests:30`；metrics `writeAttempts:2, writeGateRejected:1, writeSuccess:1`。
+- 经验库/指标落盘：`R29-learnings.json`（l1；唤醒后 AI 将 l1 更新为 0.98 并补充坐标/账本证据，新增 l2 pattern）、`R29-metrics.json`（learningAdded 2、learningUpdated 1、learningInjected 1、wakeSucceeded 1、writeAttempts 2、writeGateRejected 1、writeSuccess 1、errorCategories tasks 1）。
+- 唤醒注入实机 `R29-wake-injection.txt`（waker 会话 session-b9f6a57b）：聊天 `!R29 wake test` → player_message seq66/chat seq67 → 进程内 waker 唤醒；提示词含【经验库（按相关性注入，供参考；…）】`- [world_fact 0.90] R29 实机验证：玩家 Dev 在 New World 的炉火旁 (tags: r29, 验证)`；AI 读 state/events/story 后依次调用 storyweaver_learn list → update l1（置信度 0.98，补证据）→ add l2（pattern：试铃/去重只应铃不改任务）→ story_add_summary；指标相应递增（learningInjected / wakeSucceeded / learningUpdated）。
+- mod 侧未改（最近一次 mod JUnit 为 R28 的 35 tests 0 failures）。
+
+**偏差与遗留**：
+- 实机走的是「坏输入拒绝 → 合法输入通过」；「同一唤醒内连续失败达重试预算 → writeGateExhausted 且不写入」逻辑已实现但未当场实机触发（未加 mock 覆盖，留 R30/后续补）。「越用越好」两次生成对照留到 R30 样本复验（PLAN R30 有该步骤）。
+- 手动标准会话共享 gateState 的 `wakeMs` 基准（waker state.lastWakeMs），故 `R29-verified` 那次首试计数 writeFirstTrySuccess 未单独累加（因同一 wakeMs 下前面已失败 1 次）；在真实唤醒内首试通过会计 writeFirstTrySuccess。
+- 经验注入相关性为轻量 tags/token 打分（无向量检索），受 `learningInjectLimit` 限制。
+- 质量门是插件侧前置校验（规则读 mod `/state.rewardRules`），最终写入仍由 mod 侧 RewardRules / QuestGraphValidator / 注册表校验把关。
+- 诊断笔记：`/give` 不触发 ItemPickupEvent；`/kill` 无玩家击杀者（用 `/damage … player_attack by Dev`）；此前 R28 尝试下界传送落入墙内窒息死亡（inWall），改用 slow_falling + 安全坐标。
+- 演示章节 `r29_verified` 留在 New World 任务书（11 章 30 题）。
+
+---
+
 ## R28 — 奖励与时机规则 + 感知其他 mod 与事件（2026-12-28）
 
 **目标**：块 6 第 3 轮：`writeChapter` 支持显式奖励与章节/任务时机字段（按 FTB Quests 2001.4.22 真实 SNBT 键）；奖励规则与上限可调；物品注册表校验；`/state` 暴露已加载 mod 列表与维度；Forge 事件感知扩展（每类开关、高频采样 + 窗口汇总 `event_summary`）。
