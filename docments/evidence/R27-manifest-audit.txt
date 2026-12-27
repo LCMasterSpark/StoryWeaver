@@ -1,0 +1,21 @@
+== snapshot dirs (mod/run/.snapshots/New World)
+auto-r27_ai_echo-20261228-020805
+auto-r27_ai_echo-20261228-020815
+auto-r27_ai_echo-20261228-020907
+auto-r27_ai_echo-20261228-021010
+pre-r17
+r22-check
+
+== snapshot dir contents (latest auto snapshot before update)
+
+== manifest
+{"version":1,"chapters":{"r27_forest_echo":{"filename":"r27_forest_echo","title":"林间回声","chapterCode":"7442F4CE263F1778","origin":"ai","lastOperation":"update","createdAtMs":1798394491618,"updatedAtMs":1798394491733},"r27_orig_test":{"filename":"r27_orig_test","title":"Hijack3","chapterCode":"5EFC591252BC0CB1","origin":"ai","lastOperation":"overwrite-original","createdAtMs":1798394491813,"updatedAtMs":1798394491813},"r27_ai_echo":{"filename":"r27_ai_echo","title":"夜航者","chapterCode":"5511B46121B800B7","origin":"ai","lastOperation":"update","createdAtMs":1798394885488,"updatedAtMs":1798395010898}}}
+
+== audit summary
+18:01:31 r27_forest_echo create None ai_only {'questsBefore': 0, 'questsAfter': 4, 'dependenciesBefore': 0, 'dependenciesAfter': 4}
+18:01:31 r27_forest_echo update None ai_only {'questsBefore': 4, 'questsAfter': 5, 'dependenciesBefore': 4, 'dependenciesAfter': 5}
+18:01:31 r27_orig_test overwrite-original None all {'questsBefore': 0, 'questsAfter': 1, 'dependenciesBefore': 0, 'dependenciesAfter': 0}
+18:08:05 r27_ai_echo create auto-r27_ai_echo-20261228-020805 ai_only {'questsBefore': 0, 'questsAfter': 2, 'dependenciesBefore': 0, 'dependenciesAfter': 2}
+18:08:15 r27_ai_echo update auto-r27_ai_echo-20261228-020815 ai_only {'questsBefore': 2, 'questsAfter': 3, 'dependenciesBefore': 2, 'dependenciesAfter': 3}
+18:09:07 r27_ai_echo update auto-r27_ai_echo-20261228-020907 ai_only {'questsBefore': 3, 'questsAfter': 3, 'dependenciesBefore': 3, 'dependenciesAfter': 3}
+18:10:10 r27_ai_echo update auto-r27_ai_echo-20261228-021010 ai_only {'questsBefore': 2, 'questsAfter': 3, 'dependenciesBefore': 2, 'dependenciesAfter': 3}

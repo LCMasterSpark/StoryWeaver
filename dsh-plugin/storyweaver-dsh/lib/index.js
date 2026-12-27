@@ -3,8 +3,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import z from '@deepseek-ai/schemastery';
-import { MOD_TOOLS, callModTool } from './modtools.js';
-import { SNAPSHOT_TOOLS } from './snapshots.js';
+import { MOD_TOOLS, callModTool, modCall } from './modtools.js';
+import { SNAPSHOT_TOOLS, snapshotCreate, autoSnapshotName } from './snapshots.js';
 import { startWakerLoop, defaultStateFile, loadState as loadWakerState } from './waker.js';
 import { presetSummaries, findPreset, PRESET_PLUGIN_KEYS } from './presets.js';
 import { sanitizeNarrationText, sanitizeNarrationArgs, validateNarrationArgsLanguage } from './narration.js';
@@ -601,7 +601,31 @@ export function apply(ctx) {
           if (!langCheck.ok) throw new Error(langCheck.reason);
         }
         let quota = null;
-        if (def.name === 'ftb_write_chapter') quota = await checkNewChapterQuota(mctx, value, a.filename);
+        if (def.name === 'ftb_write_chapter') {
+          quota = await checkNewChapterQuota(mctx, value, a.filename);
+          // R27: automatic snapshot before every chapter write; abort if the snapshot fails.
+          let snapName = null;
+          let snapErr = null;
+          for (let attempt = 1; attempt <= 5; attempt++) {
+            const candidate = autoSnapshotName(a.filename, attempt);
+            try {
+              await snapshotCreate(
+                { modUrl: mctx.modUrl, token: mctx.token, runDir: mctx.runDir, snapshotRoot: mctx.snapshotRoot },
+                { name: candidate },
+                (m, u, b) => modCall(mctx, m, u, b),
+              );
+              snapName = candidate;
+              break;
+            } catch (error) {
+              snapErr = error;
+              if (!/snapshot already exists/.test(String(error && error.message ? error.message : error))) break;
+            }
+          }
+          if (!snapName) {
+            throw new Error('auto snapshot before ftb_write_chapter failed, write aborted: ' + (snapErr && snapErr.message ? snapErr.message : snapErr));
+          }
+          a = { ...a, snapshot: snapName };
+        }
         const result = def.name.startsWith('snapshot_') ? await def.call(mctx, a) : await callModTool(mctx, def.name, a);
         if (quota && quota.isNew) {
           const now = Date.now();

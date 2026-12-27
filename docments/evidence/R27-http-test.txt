@@ -1,0 +1,49 @@
+PASS state loaded
+PASS reject unknown dependency
+PASS reject self dependency
+PASS reject dependency cycle
+PASS reject duplicate key
+PASS reject minRequiredDependencies > deps
+PASS reject bad progressionMode
+PASS reject missing chapter title
+PASS refuse overwrite original (ai_only)
+PASS original file untouched
+PASS create AI chapter
+create response keys: ['audit', 'chapter', 'diff', 'filename', 'manifest', 'ok', 'operation', 'origin', 'path', 'permission', 'quests', 'reloaded']
+create origin/operation/permission/diff: new create ai_only {"chapter": {"existed": false, "titleChanged": false, "subtitleChanged": false}, "quests": {"added": 4, "removed": 0, "changed": 0, "addedCodes": ["7E442F041EF585A3", "4DB18D0DEE7C1053", "6C0AA97A3E5AC09D", "345FF1D26E4CCAB6"], "removedCodes": [], "changedCodes": []}, "dependencies": {"added": 4, "removed": 0}, "counts": {"questsBefore": 0, "questsAfter": 4, "dependenciesBefore": 0, "dependenciesA
+PASS response quests have keys/codes/deps
+PASS diff counts
+PASS snbt contains dependency_requirement: "all_completed"
+PASS snbt contains hide_until_deps_complete: true
+PASS snbt contains hide_until_deps_visible: true
+PASS snbt contains hide_details_until_startable: true
+PASS snbt contains hide_text_until_complete: true
+PASS snbt contains optional: true
+PASS snbt contains can_repeat: true
+PASS snbt contains repeat_cooldown: 60
+PASS snbt contains progression_mode: "linear"
+PASS snbt contains invisible_until_tasks: 1
+PASS snbt contains max_completable_dependents: 1
+PASS snbt contains quest_links
+PASS snbt contains linked_quest
+PASS snbt contains dependencies: [
+PASS snbt contains 13595E776D0E7DE5
+PASS snbt contains hide_dependent_lines: true
+PASS snbt contains ignore_reward_blocking: true
+PASS snbt quest_links links to bonfire code
+PASS manifest exists
+manifest: {"version": 1, "chapters": {"r27_forest_echo": {"filename": "r27_forest_echo", "title": "林间回声", "chapterCode": "24C3AD1B00E816ED", "origin": "ai", "lastOperation": "create", "createdAtMs": 1798394491618, "updatedAtMs": 1798394491618}}}
+PASS manifest records ai chapter
+PASS audit exists and has create entry
+PASS ftb_reload ok
+PASS new chapter listed
+PASS quests query shows dependencies
+PASS update AI chapter overwrite=true
+update diff: {"chapter": {"existed": true, "titleChanged": false, "subtitleChanged": false}, "quests": {"added": 1, "removed": 0, "changed": 0, "addedCodes": ["6A4568C855C4FAB6"], "removedCodes": [], "changedCodes": []}, "dependencies": {"added": 1, "removed": 0}, "counts": {"questsBefore": 4, "questsAfter": 5, "dependenciesBefore": 4, "dependenciesAfter": 5}}
+PASS update diff added 1 removed 0 changed 0
+PASS update diff dependencies added 1 removed 0
+PASS manifest keeps createdAt and updates updatedAt
+PASS refuse non-AI chapter (ai_only)
+PASS refuse non-AI without confirm even when all
+PASS allow non-AI overwrite with all+confirm
+PASS permission restored ai_only

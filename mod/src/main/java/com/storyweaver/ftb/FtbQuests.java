@@ -4,6 +4,10 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.storyweaver.core.EventStore;
+import java.util.Set;
+import java.util.Locale;
+import net.minecraft.world.level.storage.LevelResource;
+import com.storyweaver.StoryWeaverConfig;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -23,6 +27,7 @@ import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.lang.reflect.Method;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -201,6 +206,11 @@ public final class FtbQuests {
         o.addProperty("subtitle", subtitle instanceof String s ? s : "");
         o.addProperty("description", lines(safeInvoke(quest, "getRawDescription")));
         o.addProperty("chapterId", id(invoke(quest, "getQuestChapter")));
+        JsonArray dependencies = new JsonArray();
+        for (String dep : dependencyCodes(quest)) {
+            dependencies.add(dep);
+        }
+        o.add("dependencies", dependencies);
         JsonArray tasks = new JsonArray();
         for (Object task : (Collection<?>) invoke(quest, "getTasks")) {
             JsonObject t = new JsonObject();
@@ -498,7 +508,7 @@ public final class FtbQuests {
     private static boolean completionHookInstalled;
     private static Object completionHook;
 
-    public static JsonObject writeChapter(JsonObject req) {
+    public static JsonObject writeChapter(MinecraftServer server, JsonObject req) {
         Object file = file();
         String filename = required(req, "filename", 64);
         if (!CHAPTER_FILENAME.matcher(filename).matches()) {
@@ -507,8 +517,12 @@ public final class FtbQuests {
         String title = required(req, "title", 200);
         String subtitle = optional(req, "subtitle", 200);
         JsonArray questsIn = requiredQuests(req);
-        boolean overwrite = req.has("overwrite") && req.get("overwrite").isJsonPrimitive()
-                && req.get("overwrite").getAsJsonPrimitive().isBoolean() && req.get("overwrite").getAsBoolean();
+        boolean overwrite = isTrue(req, "overwrite");
+        boolean confirmOverwriteOriginal = isTrue(req, "confirmOverwriteOriginal");
+        String snapshot = optional(req, "snapshot", 64);
+        if (!snapshot.isEmpty() && !CHAPTER_FILENAME.matcher(snapshot).matches()) {
+            throw new BadQuery("snapshot must match [A-Za-z0-9_-]{1,64}");
+        }
         Object folder;
         try {
             folder = invoke(file, "getFolder");
@@ -523,8 +537,97 @@ public final class FtbQuests {
         if (!target.getParent().equals(chaptersDir)) {
             throw new BadQuery("filename escapes the chapters folder");
         }
-        if (Files.exists(target) && !overwrite) {
+        Path worldRoot = server.getWorldPath(LevelResource.ROOT);
+        FtbWriteStore store = new FtbWriteStore(worldRoot.resolve("ftbquests"));
+        String permission = StoryWeaverConfig.ftbWritePermission();
+        if ("off".equals(permission)) {
+            throw new BadQuery("FTB chapter writes are disabled by config (ftb.writePermission=off)");
+        }
+        boolean exists = Files.exists(target);
+        boolean owned = exists && store.isOwned(filename);
+        if (exists && !owned) {
+            if (!overwrite) {
+                throw new BadQuery("chapter file already exists: " + filename + " (pass overwrite=true to replace it)");
+            }
+            if (!"all".equals(permission) || !confirmOverwriteOriginal) {
+                throw new BadQuery("refusing to overwrite non-AI chapter " + filename
+                        + ": it is not in the StoryWeaver manifest (set ftb.writePermission=all and pass confirmOverwriteOriginal=true to override)");
+            }
+        } else if (exists && !overwrite) {
             throw new BadQuery("chapter file already exists: " + filename + " (pass overwrite=true to replace it)");
+        }
+
+        // ---- existing quest graph: used for dependency validation and the diff summary ----
+        Map<String, List<String>> existingDeps = new LinkedHashMap<>();
+        Object beforeChapter = null;
+        for (Object ch : chapters(file)) {
+            if (filename.equals(String.valueOf(safeInvoke(ch, "getFilename")))) {
+                beforeChapter = ch;
+            }
+            Object qsObj = safeInvoke(ch, "getQuests");
+            if (!(qsObj instanceof List<?> qs)) continue;
+            for (Object q : qs) {
+                String code = normCode(String.valueOf(safeInvoke(q, "getCodeString")));
+                if (!code.isEmpty()) {
+                    existingDeps.put(code, dependencyCodes(q));
+                }
+            }
+        }
+        Map<String, JsonObject> beforeQuests = new LinkedHashMap<>();
+        String beforeTitle = "";
+        String beforeSubtitle = "";
+        if (beforeChapter != null) {
+            beforeTitle = title(beforeChapter);
+            beforeSubtitle = lines(safeInvoke(beforeChapter, "getRawSubtitle"));
+            Object qsObj = safeInvoke(beforeChapter, "getQuests");
+            if (qsObj instanceof List<?> qs) {
+                for (Object q : qs) {
+                    String code = normCode(String.valueOf(safeInvoke(q, "getCodeString")));
+                    if (code.isEmpty()) continue;
+                    JsonObject info = new JsonObject();
+                    info.addProperty("title", title(q));
+                    JsonArray ds = new JsonArray();
+                    for (String dc : dependencyCodes(q)) ds.add(dc);
+                    info.add("dependencies", ds);
+                    beforeQuests.put(code, info);
+                }
+            }
+        }
+
+        // ---- parse the batch, assign ids, validate references/fields/cycles ----
+        List<QuestGraphValidator.Quest> batch = new ArrayList<>();
+        List<Long> questIds = new ArrayList<>();
+        List<JsonObject> questSources = new ArrayList<>();
+        List<JsonArray> questTasksIn = new ArrayList<>();
+        for (int qi = 0; qi < questsIn.size(); qi++) {
+            JsonObject q = objectAt(questsIn, qi, "quests");
+            long questId = nextId(file);
+            String questTitle = required(q, "title", 200);
+            String key = optional(q, "key", 32);
+            if (!key.isEmpty() && !QKEY.matcher(key).matches()) {
+                throw new BadQuery("key must match [A-Za-z0-9_-]{1,32}: " + key);
+            }
+            JsonArray tasksIn = optionalArray(q, "tasks", 20);
+            batch.add(new QuestGraphValidator.Quest(
+                    key.isEmpty() ? null : key,
+                    hex(questId),
+                    questTitle,
+                    stringList(q, "dependencies", 100),
+                    optional(q, "dependencyRequirement", 32),
+                    intField(q, "minRequiredDependencies", 0, 1000, 0),
+                    intField(q, "invisibleUntilTasks", 0, 1000, 0),
+                    intField(q, "repeatCooldown", 0, Integer.MAX_VALUE, 0),
+                    optional(q, "progressionMode", 16),
+                    tasksIn.size()));
+            questIds.add(questId);
+            questSources.add(q);
+            questTasksIn.add(tasksIn);
+        }
+        QuestGraphValidator.Result resolved;
+        try {
+            resolved = QuestGraphValidator.resolve(existingDeps, batch);
+        } catch (IllegalArgumentException e) {
+            throw new BadQuery(e.getMessage());
         }
 
         long chapterId = nextId(file);
@@ -535,21 +638,39 @@ public final class FtbQuests {
             sb.append(", subtitle: [\"").append(esc(subtitle)).append("\"]");
         }
         JsonArray writtenQuests = new JsonArray();
+        Map<String, JsonObject> afterQuests = new LinkedHashMap<>();
         sb.append(", quests: [\n");
         for (int qi = 0; qi < questsIn.size(); qi++) {
-            JsonObject q = objectAt(questsIn, qi, "quests");
-            long questId = nextId(file);
-            String questTitle = required(q, "title", 200);
+            JsonObject q = questSources.get(qi);
+            QuestGraphValidator.Quest bq = batch.get(qi);
+            long questId = questIds.get(qi);
             String questSubtitle = optional(q, "subtitle", 200);
             List<String> description = descriptionLines(q);
-            JsonArray tasksIn = optionalArray(q, "tasks", 20);
+            List<String> depCodes = resolved.dependenciesByCode.get(normCode(bq.code));
+            JsonArray tasksIn = questTasksIn.get(qi);
             JsonArray writtenTasks = new JsonArray();
             StringBuilder tsb = new StringBuilder();
             for (int ti = 0; ti < tasksIn.size(); ti++) {
                 taskSnbt(file, objectAt(tasksIn, ti, "tasks"), tsb, ti > 0, writtenTasks);
             }
+            double qx = doubleField(q, "x", qi * 2.0);
+            double qy = doubleField(q, "y", 0.0);
+            Boolean opt = boolOrNull(q, "optional");
+            Boolean canRepeat = boolOrNull(q, "canRepeat");
+            Boolean requireSeq = boolOrNull(q, "requireSequentialTasks");
+            Boolean hideDepsComplete = boolOrNull(q, "hideUntilDepsComplete");
+            Boolean hideDepsVisible = boolOrNull(q, "hideUntilDepsVisible");
+            Boolean hideDetails = boolOrNull(q, "hideDetailsUntilStartable");
+            Boolean hideText = boolOrNull(q, "hideTextUntilComplete");
+            Boolean hideDepLines = boolOrNull(q, "hideDependencyLines");
+            Boolean hideDependentLines = boolOrNull(q, "hideDependentLines");
+            Boolean ignoreRewardBlocking = boolOrNull(q, "ignoreRewardBlocking");
+            Boolean invisible = boolOrNull(q, "invisibleUntilCompleted");
+            int maxCompletableDeps = intField(q, "maxCompletableDeps", 0, 10000, 0);
+            String shape = optional(q, "shape", 32);
+            Double size = doubleOrNull(q, "size");
             if (qi > 0) sb.append(",\n");
-            sb.append("    { id: \"").append(hex(questId)).append("\", title: \"").append(esc(questTitle)).append("\"");
+            sb.append("    { id: \"").append(hex(questId)).append("\", title: \"").append(esc(bq.title)).append("\"");
             if (!questSubtitle.isEmpty()) sb.append(", subtitle: \"").append(esc(questSubtitle)).append("\"");
             if (!description.isEmpty()) {
                 sb.append(", description: [");
@@ -559,17 +680,75 @@ public final class FtbQuests {
                 }
                 sb.append("]");
             }
-            sb.append(", x: ").append(qi * 2).append(".0d, y: 0.0d");
+            sb.append(", x: ").append(dbl(qx)).append(", y: ").append(dbl(qy));
+            if (!depCodes.isEmpty()) {
+                sb.append(", dependencies: [");
+                for (int di = 0; di < depCodes.size(); di++) {
+                    if (di > 0) sb.append(", ");
+                    sb.append("\"").append(esc(depCodes.get(di))).append("\"");
+                }
+                sb.append("]");
+            }
+            if (!bq.dependencyRequirement.isEmpty()) {
+                sb.append(", dependency_requirement: \"").append(esc(bq.dependencyRequirement)).append("\"");
+            }
+            if (bq.minRequiredDependencies > 0) sb.append(", min_required_dependencies: ").append(bq.minRequiredDependencies);
+            if (maxCompletableDeps > 0) sb.append(", max_completable_dependents: ").append(maxCompletableDeps);
+            if (opt != null) sb.append(", optional: ").append(opt);
+            if (canRepeat != null) sb.append(", can_repeat: ").append(canRepeat);
+            if (bq.repeatCooldown > 0) sb.append(", repeat_cooldown: ").append(bq.repeatCooldown);
+            if (requireSeq != null) sb.append(", require_sequential_tasks: ").append(requireSeq);
+            if (!bq.progressionMode.isEmpty()) sb.append(", progression_mode: \"").append(esc(bq.progressionMode)).append("\"");
+            if (hideDepsComplete != null) sb.append(", hide_until_deps_complete: ").append(hideDepsComplete);
+            if (hideDepsVisible != null) sb.append(", hide_until_deps_visible: ").append(hideDepsVisible);
+            if (hideDetails != null) sb.append(", hide_details_until_startable: ").append(hideDetails);
+            if (hideText != null) sb.append(", hide_text_until_complete: ").append(hideText);
+            if (hideDepLines != null) sb.append(", hide_dependency_lines: ").append(hideDepLines);
+            if (hideDependentLines != null) sb.append(", hide_dependent_lines: ").append(hideDependentLines);
+            if (ignoreRewardBlocking != null) sb.append(", ignore_reward_blocking: ").append(ignoreRewardBlocking);
+            if (invisible != null) sb.append(", invisible: ").append(invisible);
+            if (bq.invisibleUntilTasks > 0) sb.append(", invisible_until_tasks: ").append(bq.invisibleUntilTasks);
+            if (!shape.isEmpty()) sb.append(", shape: \"").append(esc(shape)).append("\"");
+            if (size != null) sb.append(", size: ").append(dbl(size));
             if (tsb.length() > 0) sb.append(", tasks: [").append(tsb).append("]");
             sb.append(" }");
             JsonObject qj = new JsonObject();
             qj.addProperty("id", questId);
             qj.addProperty("code", hex(questId));
-            qj.addProperty("title", questTitle);
+            if (bq.key != null) qj.addProperty("key", bq.key);
+            qj.addProperty("title", bq.title);
+            JsonArray dj = new JsonArray();
+            for (String dc : depCodes) dj.add(dc);
+            qj.add("dependencies", dj);
             qj.add("tasks", writtenTasks);
             writtenQuests.add(qj);
+            JsonObject afterInfo = new JsonObject();
+            afterInfo.addProperty("title", bq.title);
+            JsonArray ad = new JsonArray();
+            for (String dc : depCodes) ad.add(dc);
+            afterInfo.add("dependencies", ad);
+            afterQuests.put(normCode(hex(questId)), afterInfo);
         }
-        sb.append("\n  ]\n}\n");
+        sb.append("\n  ]");
+        JsonArray linksIn = optionalArray(req, "questLinks", 50);
+        if (!linksIn.isEmpty()) {
+            sb.append(",\n  quest_links: [");
+            for (int li = 0; li < linksIn.size(); li++) {
+                JsonObject link = objectAt(linksIn, li, "questLinks");
+                String targetTok = required(link, "quest", 64);
+                String targetCode = resolveQuestTarget(targetTok, existingDeps.keySet(), resolved.keyToCode);
+                long linkId = nextId(file);
+                double lx = doubleField(link, "x", 0.0);
+                double ly = doubleField(link, "y", 0.0);
+                if (li > 0) sb.append(",");
+                sb.append("\n    { id: \"").append(hex(linkId)).append("\", linked_quest: \"").append(esc(targetCode))
+                        .append("\", x: ").append(dbl(lx)).append(", y: ").append(dbl(ly)).append(" }");
+            }
+            sb.append("\n  ]");
+        }
+        sb.append("\n}\n");
+
+        JsonObject diff = buildDiff(beforeChapter != null, beforeTitle, beforeSubtitle, title, subtitle, beforeQuests, afterQuests);
 
         try {
             Files.createDirectories(chaptersDir);
@@ -583,6 +762,9 @@ public final class FtbQuests {
         } catch (IOException e) {
             throw new IllegalStateException("failed to write " + target + ": " + e.getMessage(), e);
         }
+        String operation = !exists ? "create" : (!owned ? "overwrite-original" : "update");
+        long nowMs = System.currentTimeMillis();
+        store.record(filename, title, hex(chapterId), operation, permission, snapshot, nowMs, diff);
 
         JsonObject out = new JsonObject();
         out.addProperty("ok", true);
@@ -594,7 +776,201 @@ public final class FtbQuests {
         out.add("chapter", chapter);
         out.add("quests", writtenQuests);
         out.addProperty("reloaded", false);
+        out.addProperty("origin", owned ? "ai-chapter" : (exists ? "original" : "new"));
+        out.addProperty("operation", operation);
+        out.addProperty("permission", permission);
+        if (!snapshot.isEmpty()) out.addProperty("snapshot", snapshot);
+        out.add("diff", diff);
+        out.addProperty("manifest", "ftbquests/" + FtbWriteStore.MANIFEST_FILE);
+        out.addProperty("audit", "ftbquests/" + FtbWriteStore.AUDIT_FILE);
         return out;
+    }
+
+    private static final java.util.regex.Pattern QKEY = java.util.regex.Pattern.compile("[A-Za-z0-9_-]{1,32}");
+
+    private static String normCode(String code) {
+        return code == null ? "" : code.trim().toUpperCase(Locale.ROOT);
+    }
+
+    private static List<String> dependencyCodes(Object quest) {
+        ArrayList<String> out = new ArrayList<>();
+        Object st = safeInvoke(quest, "streamDependencies");
+        if (st instanceof java.util.stream.Stream<?> stream) {
+            stream.forEach(dep -> {
+                String c = normCode(String.valueOf(safeInvoke(dep, "getCodeString")));
+                if (!c.isEmpty() && !out.contains(c)) out.add(c);
+            });
+        }
+        return out;
+    }
+
+    private static String resolveQuestTarget(String token, java.util.Set<String> existingCodes, Map<String, String> keyToCode) {
+        String t = token == null ? "" : token.trim();
+        String n = normCode(t);
+        if (existingCodes.contains(n)) return n;
+        if (keyToCode.containsKey(t)) return keyToCode.get(t);
+        throw new BadQuery("unknown questLink quest: " + t + " (use an existing 16-hex quest code or a key from this chapter)");
+    }
+
+    private static boolean isTrue(JsonObject o, String name) {
+        if (!o.has(name) || o.get(name).isJsonNull()) return false;
+        JsonElement e = o.get(name);
+        return e.isJsonPrimitive() && e.getAsJsonPrimitive().isBoolean() && e.getAsBoolean();
+    }
+
+    private static Boolean boolOrNull(JsonObject o, String name) {
+        if (!o.has(name) || o.get(name).isJsonNull()) return null;
+        JsonElement e = o.get(name);
+        if (!e.isJsonPrimitive() || !e.getAsJsonPrimitive().isBoolean()) {
+            throw new BadQuery("field must be a boolean: " + name);
+        }
+        return e.getAsBoolean();
+    }
+
+    private static int intField(JsonObject o, String name, int min, int max, int dflt) {
+        if (!o.has(name) || o.get(name).isJsonNull()) return dflt;
+        JsonElement e = o.get(name);
+        if (!e.isJsonPrimitive() || !e.getAsJsonPrimitive().isNumber()) {
+            throw new BadQuery("field must be an integer between " + min + " and " + max + ": " + name);
+        }
+        double d = e.getAsDouble();
+        if (d != Math.rint(d) || d < min || d > max) {
+            throw new BadQuery("field must be an integer between " + min + " and " + max + ": " + name);
+        }
+        return (int) d;
+    }
+
+    private static double doubleField(JsonObject o, String name, double dflt) {
+        Double v = doubleOrNull(o, name);
+        return v == null ? dflt : v;
+    }
+
+    private static Double doubleOrNull(JsonObject o, String name) {
+        if (!o.has(name) || o.get(name).isJsonNull()) return null;
+        JsonElement e = o.get(name);
+        if (!e.isJsonPrimitive() || !e.getAsJsonPrimitive().isNumber()) {
+            throw new BadQuery("field must be a number: " + name);
+        }
+        double v = e.getAsDouble();
+        if (!Double.isFinite(v) || Math.abs(v) > 1_000_000) {
+            throw new BadQuery("field must be a finite number within +-1000000: " + name);
+        }
+        return v;
+    }
+
+    private static List<String> stringList(JsonObject o, String name, int max) {
+        ArrayList<String> out = new ArrayList<>();
+        if (!o.has(name) || o.get(name).isJsonNull()) return out;
+        JsonElement e = o.get(name);
+        if (!e.isJsonArray()) throw new BadQuery("field must be an array of strings: " + name);
+        JsonArray arr = e.getAsJsonArray();
+        if (arr.size() > max) throw new BadQuery("too many " + name + " (max " + max + ")");
+        for (JsonElement x : arr) {
+            if (!x.isJsonPrimitive() || !x.getAsJsonPrimitive().isString()) {
+                throw new BadQuery("field must be an array of strings: " + name);
+            }
+            String s = x.getAsString().trim();
+            if (s.length() > 64) throw new BadQuery(name + " entries must be at most 64 chars");
+            out.add(s);
+        }
+        return out;
+    }
+
+    private static String dbl(double v) {
+        return v + "d";
+    }
+
+    private static JsonObject buildDiff(boolean existed, String beforeTitle, String beforeSubtitle, String afterTitle, String afterSubtitle,
+                                        Map<String, JsonObject> before, Map<String, JsonObject> after) {
+        JsonObject diff = new JsonObject();
+        JsonObject ch = new JsonObject();
+        ch.addProperty("existed", existed);
+        ch.addProperty("titleChanged", existed && !String.valueOf(afterTitle).equals(String.valueOf(beforeTitle)));
+        ch.addProperty("subtitleChanged", existed && !String.valueOf(afterSubtitle).equals(String.valueOf(beforeSubtitle)));
+        diff.add("chapter", ch);
+        // Quest/edge codes are regenerated on every write, so match quests by title and compare dependencies by title.
+        Map<String, String> beforeCodeToTitle = new HashMap<>();
+        Map<String, String> afterCodeToTitle = new HashMap<>();
+        Map<String, JsonObject> beforeByTitle = new LinkedHashMap<>();
+        Map<String, JsonObject> afterByTitle = new LinkedHashMap<>();
+        for (Map.Entry<String, JsonObject> e : before.entrySet()) {
+            String t = e.getValue().get("title").getAsString();
+            beforeCodeToTitle.put(e.getKey(), t);
+            beforeByTitle.putIfAbsent(t, e.getValue());
+        }
+        for (Map.Entry<String, JsonObject> e : after.entrySet()) {
+            String t = e.getValue().get("title").getAsString();
+            afterCodeToTitle.put(e.getKey(), t);
+            afterByTitle.putIfAbsent(t, e.getValue());
+        }
+        JsonArray added = new JsonArray();
+        JsonArray removed = new JsonArray();
+        JsonArray changed = new JsonArray();
+        for (Map.Entry<String, JsonObject> e : after.entrySet()) {
+            String t = e.getValue().get("title").getAsString();
+            JsonObject b = beforeByTitle.get(t);
+            if (b == null) {
+                added.add(e.getKey());
+                continue;
+            }
+            if (!sameDepsByTitle(b.getAsJsonArray("dependencies"), e.getValue().getAsJsonArray("dependencies"), beforeCodeToTitle, afterCodeToTitle)) {
+                changed.add(e.getKey());
+            }
+        }
+        for (Map.Entry<String, JsonObject> e : before.entrySet()) {
+            if (!afterByTitle.containsKey(e.getValue().get("title").getAsString())) removed.add(e.getKey());
+        }
+        JsonObject qd = new JsonObject();
+        qd.addProperty("added", added.size());
+        qd.addProperty("removed", removed.size());
+        qd.addProperty("changed", changed.size());
+        qd.add("addedCodes", added);
+        qd.add("removedCodes", removed);
+        qd.add("changedCodes", changed);
+        diff.add("quests", qd);
+        java.util.Set<String> beforeEdges = dependencyEdges(before, beforeCodeToTitle);
+        java.util.Set<String> afterEdges = dependencyEdges(after, afterCodeToTitle);
+        int edgesAdded = 0;
+        int edgesRemoved = 0;
+        for (String edge : afterEdges) if (!beforeEdges.contains(edge)) edgesAdded++;
+        for (String edge : beforeEdges) if (!afterEdges.contains(edge)) edgesRemoved++;
+        JsonObject dd = new JsonObject();
+        dd.addProperty("added", edgesAdded);
+        dd.addProperty("removed", edgesRemoved);
+        diff.add("dependencies", dd);
+        JsonObject counts = new JsonObject();
+        counts.addProperty("questsBefore", before.size());
+        counts.addProperty("questsAfter", after.size());
+        counts.addProperty("dependenciesBefore", beforeEdges.size());
+        counts.addProperty("dependenciesAfter", afterEdges.size());
+        diff.add("counts", counts);
+        return diff;
+    }
+
+    private static java.util.Set<String> dependencyEdges(Map<String, JsonObject> quests, Map<String, String> codeToTitle) {
+        java.util.Set<String> edges = new java.util.HashSet<>();
+        for (Map.Entry<String, JsonObject> e : quests.entrySet()) {
+            String qTitle = e.getValue().get("title").getAsString();
+            for (JsonElement d : e.getValue().getAsJsonArray("dependencies")) {
+                String dc = d.getAsString();
+                edges.add(qTitle + " -> " + codeToTitle.getOrDefault(dc, dc));
+            }
+        }
+        return edges;
+    }
+
+    private static boolean sameDepsByTitle(JsonArray a, JsonArray b, Map<String, String> aCodes, Map<String, String> bCodes) {
+        java.util.Set<String> sa = new java.util.HashSet<>();
+        for (JsonElement x : a) {
+            String c = x.getAsString();
+            sa.add(aCodes.getOrDefault(c, c));
+        }
+        if (sa.size() != b.size()) return false;
+        for (JsonElement x : b) {
+            String c = x.getAsString();
+            if (!sa.contains(bCodes.getOrDefault(c, c))) return false;
+        }
+        return true;
     }
 
     public static JsonObject reload(MinecraftServer server) {
@@ -602,8 +978,17 @@ public final class FtbQuests {
         // `ftbquests reload` re-reads team progress files from disk (ServerQuestFile.load)
         // while FTB only persists team data lazily; flush the in-memory team data first so a
         // quest completed just before the reload is not rolled back to an older saved state.
+        // Only team data is flushed: ServerQuestFile.saveNow() would also rewrite all chapters from
+        // memory, clobbering chapter files just written by writeChapter for chapters already loaded.
         try {
-            invoke(file(), "saveNow");
+            Object teams = invoke(file(), "getAllTeamData");
+            if (teams instanceof Collection<?> c) {
+                for (Object td : c) {
+                    if (td != null) {
+                        invoke(td, "saveIfChanged");
+                    }
+                }
+            }
         } catch (RuntimeException e) {
             LOGGER.warn("StoryWeaver could not save FTB team data before reload: {}", e.getMessage());
         }

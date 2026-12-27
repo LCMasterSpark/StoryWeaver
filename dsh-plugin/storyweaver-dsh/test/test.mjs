@@ -7,7 +7,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { MOD_TOOLS, callModTool, modCall, normalizeModUrl } from '../lib/modtools.js';
-import { SNAPSHOT_TOOLS } from '../lib/snapshots.js';
+import { SNAPSHOT_TOOLS, SNAPSHOT_NAME_RE, autoSnapshotName } from '../lib/snapshots.js';
 import {
   WAKE_TYPES, loadState, saveState, syncEpoch, questKey, buildPrompt, wakeOnce, startWakerLoop, defaultStateFile, MAX_QUEST_KEYS,
 } from '../lib/waker.js';
@@ -75,8 +75,21 @@ const modUrl = 'http://127.0.0.1:' + server.address().port;
   assert.throws(() => normalizeModUrl('ftp://x'), /modUrl must be an http/);
   check('normalizeModUrl strips trailing slash', normalizeModUrl('http://127.0.0.1:25585/') === 'http://127.0.0.1:25585');
   const mctx = { modUrl, token: mod.token, runDir: 'x', snapshotRoot: 'y' };
-  check('13 mod tools exported', MOD_TOOLS.length === 13, MOD_TOOLS.length);
+  check('14 mod tools exported', MOD_TOOLS.length === 14, MOD_TOOLS.length);
   check('3 snapshot tools exported', SNAPSHOT_TOOLS.length === 3, SNAPSHOT_TOOLS.length);
+  {
+    const one = autoSnapshotName('r27_forest_echo', 1);
+    const two = autoSnapshotName('r27_forest_echo', 2);
+    check('autoSnapshotName valid and bounded', SNAPSHOT_NAME_RE.test(one) && one.length <= 64 && one.startsWith('auto-r27_forest_echo-') && one.endsWith('-2') === false, one);
+    check('autoSnapshotName collision suffix', SNAPSHOT_NAME_RE.test(two) && two.length <= 64 && two.endsWith('-2'), two);
+    const long = autoSnapshotName('a'.repeat(64), 1);
+    check('autoSnapshotName truncates long filename', SNAPSHOT_NAME_RE.test(long) && long.length <= 64, long);
+    const guide = await callModTool(mctx, 'ftb_guide', {});
+    check('ftb_guide returns vocabulary manual', guide.includes('dependencyRequirement') && guide.includes('questLinks') && guide.includes('confirmOverwriteOriginal') && guide.includes('hideUntilDepsComplete'), guide.slice(0, 60));
+    const wspec = MOD_TOOLS.find((t) => t.name === 'ftb_write_chapter');
+    const qprops = wspec.parameters.properties.quests.items.properties;
+    check('ftb_write_chapter schema exposes R27 fields', ['key', 'dependencies', 'dependencyRequirement', 'minRequiredDependencies', 'maxCompletableDeps', 'invisibleUntilTasks', 'optional', 'canRepeat', 'repeatCooldown', 'requireSequentialTasks', 'progressionMode', 'hideUntilDepsComplete', 'hideUntilDepsVisible', 'hideDetailsUntilStartable', 'questLinks'].every((k) => k in qprops || k === 'questLinks') && 'questLinks' in wspec.parameters.properties && 'confirmOverwriteOriginal' in wspec.parameters.properties, Object.keys(qprops));
+  }
 
   const st = await callModTool(mctx, 'get_state', {});
   check('get_state returns raw text', JSON.parse(st).world === 'TestWorld');
@@ -190,7 +203,7 @@ const modUrl = 'http://127.0.0.1:' + server.address().port;
   check('syncEpoch epoch reset', notes2.length === 1 && st.lastSeq === 0 && notes2[0].startsWith('seq epoch reset'), notes2);
 
   const prompt = buildPrompt([{ seq: 1, type: 'player_message', data: { message: 'hi' } }], { language: 'zh_cn', channels: ['chat'] });
-  check('buildPrompt names native tools', prompt.includes('storyweaver_get_state') && prompt.includes('storyweaver_ftb_write_chapter') && prompt.includes('[seq 1] player_message') && prompt.includes('narration rate limited'), prompt.slice(0, 200));
+  check('buildPrompt names native tools', prompt.includes('storyweaver_get_state') && prompt.includes('storyweaver_ftb_write_chapter') && prompt.includes('storyweaver_ftb_guide') && prompt.includes('[seq 1] player_message') && prompt.includes('narration rate limited'), prompt.slice(0, 200));
   check('buildPrompt no channels', buildPrompt([], { language: 'en_us', channels: [] }).includes('没有启用的播报频道'));
 }
 

@@ -1,0 +1,52 @@
+{
+	default_hide_dependency_lines: false
+	default_quest_shape: ""
+	filename: "r27_ai_echo"
+	group: ""
+	id: "5511B46121B800B7"
+	order_index: 1
+	quest_links: [ ]
+	quests: [
+		{
+			id: "05E28488D9B26556"
+			tasks: [{
+				id: "333AFC53877875F3"
+				title: "点一盏灯"
+				type: "checkmark"
+			}]
+			title: "拾起微光"
+			x: 0.0d
+			y: 0.0d
+		}
+		{
+			dependencies: [
+				"05E28488D9B26556"
+				"13595E776D0E7DE5"
+			]
+			hide_until_deps_complete: true
+			id: "53EF95CDA4000E53"
+			optional: true
+			tasks: [{
+				id: "535BFE0818FA7F2F"
+				title: "沿着河走"
+				type: "checkmark"
+			}]
+			title: "沿河而行"
+			x: 2.0d
+			y: 0.0d
+		}
+		{
+			dependencies: ["53EF95CDA4000E53"]
+			id: "5BC63507EA795366"
+			tasks: [{
+				id: "24154EFEE2E3CE4A"
+				title: "看到天亮"
+				type: "checkmark"
+			}]
+			title: "夜尽天明"
+			x: 4.0d
+			y: 0.0d
+		}
+	]
+	title: "夜航者"
+}

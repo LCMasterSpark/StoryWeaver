@@ -153,7 +153,7 @@ public final class BridgeServer {
                 send(ex, 200, onServer(() -> FtbQuests.progress(server, player)));
             } else if ("POST".equals(method) && "/ftb/chapters".equals(path)) {
                 JsonObject request = readJsonBody(ex);
-                send(ex, 200, onServer(() -> FtbQuests.writeChapter(request)));
+                send(ex, 200, onServer(() -> FtbQuests.writeChapter(server, request)));
             } else if ("POST".equals(method) && "/ftb/reload".equals(path)) {
                 send(ex, 200, onServer(() -> FtbQuests.reload(server)));
             } else if ("GET".equals(method) && "/story".equals(path)) {

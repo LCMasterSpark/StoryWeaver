@@ -1,6 +1,8 @@
 // StoryWeaver mod HTTP tools (ported from bridge/mcp-server.mjs in R22).
 // Every tool calls the mod's loopback bridge (default http://127.0.0.1:25585) with
 // the bearer token and returns the raw response text (preserves 64-bit FTB ids).
+import { FTB_GUIDE } from './ftbguide.js';
+
 export function normalizeModUrl(raw) {
   const value = String(raw || '').trim().replace(/\/+$/, '');
   if (!/^https?:\/\/[^\s]+$/.test(value)) throw new Error(`modUrl must be an http(s) URL: ${raw}`);
@@ -131,8 +133,14 @@ export const MOD_TOOLS = [
     },
   },
   {
+    name: 'ftb_guide',
+    description: 'FTB Quests 1.20.1 vocabulary guide (Chinese): which quest fields writeChapter supports (dependencies, dependencyRequirement, minRequiredDependencies, maxCompletableDeps, invisibleUntilTasks, optional, canRepeat, repeatCooldown, requireSequentialTasks, progressionMode, hideUntil* / hideDetailsUntilStartable / hideTextUntilComplete / hideDependencyLines, questLinks), their semantics, write-protection rules and a full JSON example. Read this before writing a chapter. No arguments.',
+    parameters: EMPTY,
+    call: async () => FTB_GUIDE,
+  },
+  {
     name: 'ftb_write_chapter',
-    description: 'Write a NEW FTB Quests chapter file to disk under the FTB Quests quests folder (chapters/<filename>.snbt). This never edits the running quest book by itself: call storyweaver_ftb_reload afterwards so FTB Quests loads it. Refuses to overwrite an existing chapter unless overwrite=true. Task types: item {type:"item", item:"minecraft:oak_log", count:4} or checkmark {type:"checkmark"}.',
+    description: 'Write a NEW FTB Quests chapter file to disk under the FTB Quests quests folder (chapters/<filename>.snbt). This never edits the running quest book by itself: call storyweaver_ftb_reload afterwards so FTB Quests loads it. The plugin auto-creates a snapshot before each write. By default only new chapters and StoryWeaver-owned (AI) chapters can be written; an AI chapter needs overwrite=true to update; overwriting a non-AI original chapter is refused unless ftb.writePermission=all AND confirmOverwriteOriginal=true. Dependencies accept existing 16-hex quest codes or same-batch keys; read storyweaver_ftb_guide first. Task types: item {type:"item", item:"minecraft:oak_log", count:4} or checkmark {type:"checkmark"}.',
     parameters: {
       type: 'object',
       properties: {
@@ -140,6 +148,22 @@ export const MOD_TOOLS = [
         title: { type: 'string', maxLength: 200 },
         subtitle: { type: 'string', maxLength: 200 },
         overwrite: { type: 'boolean', description: 'Replace an existing chapter file with the same filename (default false).' },
+        confirmOverwriteOriginal: { type: 'boolean', description: 'Explicit confirmation required to overwrite a non-AI original chapter (only when ftb.writePermission=all).' },
+        snapshot: { type: 'string', pattern: '^[A-Za-z0-9_-]{1,64}$', description: 'Snapshot name injected by the plugin before writing; usually omit.' },
+        questLinks: {
+          type: 'array',
+          maxItems: 50,
+          items: {
+            type: 'object',
+            properties: {
+              quest: { type: 'string', description: 'Existing 16-hex quest code or a key from this chapter.' },
+              x: { type: 'number' },
+              y: { type: 'number' },
+            },
+            required: ['quest'],
+            additionalProperties: false,
+          },
+        },
         quests: {
           type: 'array',
           minItems: 1,
@@ -147,9 +171,37 @@ export const MOD_TOOLS = [
           items: {
             type: 'object',
             properties: {
+              key: { type: 'string', pattern: '^[A-Za-z0-9_-]{1,32}$', description: 'Same-chapter alias so other quests can reference it in dependencies/questLinks.' },
               title: { type: 'string', maxLength: 200 },
               subtitle: { type: 'string', maxLength: 200 },
               description: { oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' }, maxItems: 50 }] },
+              x: { type: 'number' },
+              y: { type: 'number' },
+              shape: { type: 'string', maxLength: 32 },
+              size: { type: 'number' },
+              dependencies: {
+                type: 'array',
+                maxItems: 100,
+                items: { type: 'string', maxLength: 64 },
+                description: 'Prerequisite quests: existing 16-hex quest codes or keys from this chapter.',
+              },
+              dependencyRequirement: { type: 'string', enum: ['all_completed', 'one_completed', 'all_started', 'one_started'] },
+              minRequiredDependencies: { type: 'integer', minimum: 0, maximum: 1000 },
+              maxCompletableDeps: { type: 'integer', minimum: 0, maximum: 10000 },
+              invisibleUntilCompleted: { type: 'boolean', description: 'Hidden until completed.' },
+              invisibleUntilTasks: { type: 'integer', minimum: 0, maximum: 1000 },
+              optional: { type: 'boolean', description: 'Optional side quest; does not count toward main-line completion.' },
+              canRepeat: { type: 'boolean' },
+              repeatCooldown: { type: 'integer', minimum: 0 },
+              requireSequentialTasks: { type: 'boolean' },
+              progressionMode: { type: 'string', enum: ['default', 'linear', 'flexible'] },
+              hideUntilDepsComplete: { type: 'boolean', description: 'Hidden until dependencies are completed.' },
+              hideUntilDepsVisible: { type: 'boolean', description: 'Hidden until dependencies are visible.' },
+              hideDetailsUntilStartable: { type: 'boolean' },
+              hideTextUntilComplete: { type: 'boolean' },
+              hideDependencyLines: { type: 'boolean' },
+              hideDependentLines: { type: 'boolean' },
+              ignoreRewardBlocking: { type: 'boolean' },
               tasks: {
                 type: 'array',
                 maxItems: 20,

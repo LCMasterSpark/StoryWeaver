@@ -4,6 +4,44 @@
 
 ---
 
+## R27 — FTB 写安全 + 条件语汇 + 嵌合（2026-12-28）
+
+**目标**：块 6 第 2 轮：让 AI 安全地写 FTB 章节——写保护（AI 章节归属清单/非 AI 原章拒绝/显式开关）、写前自动快照、diff 摘要、审计日志；FTB 1.20.1 真实任务条件语汇（`storyweaver_ftb_guide` 手册 + `writeChapter` 扩展 + 校验器）；支持依赖原整合包已有任务 code 嵌合。
+
+**不做**：奖励与时机规则、mod/事件感知（R28）；质量门/经验库（R29）；S7 NeoForge（块 7）；不变更既有 HTTP 端点语义（只扩展）；不在样本整合包「逆转未来2.3.3」上验收（留 R30）；不污染样本原任务书（本轮在 mod/run 开发世界验证）。
+
+**验收标准**（PLAN.md 块 6 R27）：现有 7 章 19 题 + 测试样本上——覆盖原章节被拒（或显式开关）、AI 章节可写可改；写前自动快照可 restore；带前置/隐藏/可选的章节 reload 后任务书可见、前置未完成时隐藏/不可开始；循环依赖/不存在前置 code 被校验拒绝；依赖原任务 code 的嵌合任务可用；手册工具被 AI 调通；单测 + 实机证据 `docments/evidence/R27-*`。
+
+**改动**：
+- **mod 侧**：
+  - 新增 `mod/src/main/java/com/storyweaver/ftb/QuestGraphValidator.java`：纯逻辑校验器——原任务 code 或同批 `key` 引用必须存在、禁止自依赖（`quest "X" cannot depend on itself`）、同批重复 key/code 拒绝、全图 DFS 环检测（`dependency cycle detected: A -> B -> A`）、枚举/范围校验（`dependencyRequirement` ∈ all_completed|one_completed|all_started|one_started、`progressionMode` ∈ default|linear|flexible、`minRequiredDependencies` 0..依赖数、`invisibleUntilTasks` 0..任务数、`repeatCooldown` ≥0）。
+  - 新增 `FtbWriteStore.java`：`saves/<world>/ftbquests/storyweaver-manifest.json`（AI 归属清单：filename/title/chapterCode/origin=ai/lastOperation/createdAtMs/updatedAtMs）+ `storyweaver-audit.jsonl`（追加审计：时间/文件名/章节 code/操作 create|update|overwrite-original/权限/snapshot/diff 计数），原子 tmp+move。
+  - `FtbQuests.java`：`writeChapter(MinecraftServer, JsonObject)`——从 `server.getWorldPath(ROOT)` 定位世界；`ftb.writePermission`：`off` 拒全部，`ai_only`（默认）允许新建与 `overwrite=true` 的 AI 章节、拒绝覆盖非 AI 原章（明确报错含 `non-AI chapter`），`all` 放开但覆盖原章仍需 `confirmOverwriteOriginal=true`；写前读现网任务图（`streamDependencies`），写后记录 manifest/audit 并返回 diff 摘要（chapter/quests/dependencies 的 added/removed/changed；按 title 匹配任务避免 id 重生成造成误报）；SNBT 支持真实字段（dependencies 16-hex code 字符串数组（原 code 或同批 key）、dependency_requirement、min_required_dependencies、max_completable_dependents、optional、can_repeat、repeat_cooldown、require_sequential_tasks、progression_mode、hide_until_deps_complete/visible、hide_details_until_startable、hide_text_until_complete、hide_dependency_lines/dependent_lines、ignore_reward_blocking、invisible(=invisibleUntilCompleted)/invisible_until_tasks、shape/size、quest `key`、quest_links→`linked_quest`）；响应附 origin/operation/permission/snapshot/diff。`reload()` 改为只对 TeamData `saveIfChanged`（不再 `saveNow()`）——根因：`ServerQuestFile.saveNow()` 会把内存中旧章节整本写回磁盘，覆盖刚写入的新章节（实测 reload 后新章内容回退）；而 `ftbquests reload` 只调 `load()` 不落盘，仍保留 R25 的 TeamData 进度落盘。`questJson()` 增 `dependencies` code 数组。
+  - `BridgeServer.java:156`：`POST /ftb/chapters` 传入 `server` → `FtbQuests.writeChapter(server, request)`。
+  - JUnit：`QuestGraphValidatorTest`（7 例）、`FtbWriteStoreTest`（2 例）。
+- **插件侧（`dsh-plugin/storyweaver-dsh`）**：
+  - 新增 `lib/ftbguide.js`（`FTB_GUIDE` 中文任务语汇手册：写入流程、写保护、章节/quest 字段与取值、questLinks、校验报错、嵌合原路线建议、完整 JSON 示例）→ `MOD_TOOLS` 增第 14 个工具 `storyweaver_ftb_guide`；`ftb_write_chapter` schema 扩展全部新字段（key/x/y/shape/size/dependencies/…/questLinks/snapshot/confirmOverwriteOriginal）。
+  - `lib/snapshots.js` 导出 `autoSnapshotName(filename, attempt=1)`（`auto-<安全截断名>-YYYYMMDD-HHmmss[-n]`，≤64）；`lib/index.js` 的 `ftb_write_chapter` execute 在写入前自动 `snapshotCreate`（重试重名，失败则中止写入并报错 `auto snapshot before ftb_write_chapter failed, write aborted`），成功后把快照名放进 `a.snapshot` 随请求发给 mod。修 snapshotCreate 回调签名（`(method, urlPath, body) => modCall(mctx, method, urlPath, body)`——此前参数错位导致 `modUrl must be an http(s) URL: undefined`）。
+  - `lib/waker.js` buildPrompt 与 `cordis.patch.yml` persona 增补：写前先看 `storyweaver_ftb_guide`、先读任务图 code、依赖原任务 code 嵌合、AI 章节归属/自动快照说明。
+  - `test/test.mjs`：更新工具数 14 + 新增 R27 用例（guide 内容、schema 字段、autoSnapshotName、prompt），**74 checks passed**。
+- **工具脚本（本地，不入库）**：`tools/tmp/r27_http_test.py`（实机 HTTP 测试套件，日志 `tools/tmp/r27_http_test.txt`）、`tools/tmp/r27_chunk.java`、`tools/tmp/r27_patch_ftb.py` 等。
+
+**验收证据**：
+- 单测：`./gradlew test compileJava`（mod）BUILD SUCCESSFUL，**28 JUnit 全过**（Auth 4、ChatPolicy 4、EventStore 4、NarrationLimiter 4、FtbWriteStore 2、QuestGraphValidator 7、StoryBookReload 3；`mod/build/test-results/test/*.xml`）；`node test/test.mjs` → 74 checks passed。
+- 实机 HTTP（runClient，New World，7 章 19 题原有任务书）：`docments/evidence/R27-http-test.txt` 全部 PASS（0 FAIL）——未知前置/循环依赖/重复 key/`minRequiredDependencies`>依赖数/非法 progressionMode/缺 title/自依赖均 400 拒绝；覆盖原章 `after_dawn` 被拒（400 含 `non-AI`，原文件 sha 不变）；新建 AI 章 `r27_forest_echo`（「林间回声」4 题，含 `dependencies:["13595E776D0E7DE5","bonfire"]`、`all_completed`、`hideUntilDepsComplete`、`optional`/`canRepeat`/`repeatCooldown`/`progressionMode`/`invisibleUntilTasks`/`maxCompletableDeps`/`hideTextUntilComplete`/`ignoreRewardBlocking`、`hideUntilDepsVisible`、`questLinks` 引已有任务 `28B9082DE0BC3F90`）→ ok origin ai operation create；`/ftb/reload` 后 `/ftb/quests?code=<chapter>` 返回 dependencies 正确；`overwrite=true` 更新 AI 章 → diff `quests added 1 removed 0 changed 0`、`dependencies added 1 removed 0`；临时非 AI 文件 `r27_orig_test`：`ai_only` 拒、`all` 无 `confirmOverwriteOriginal` 拒、带 true 才成功（`overwrite-original`）；结束后恢复 `ai_only` 并删除测试文件。SNBT 真字段见 `R27-r27_ai_echo.snbt`。
+- AI 流程实机（DSH 标准会话，`storyweaver_ftb_guide` 调通）：`docments/evidence/R27-ai-flow.txt`——AI 先调 `storyweaver_ftb_guide`（isError=false），再 `storyweaver_ftb_write_chapter` 新建 `r27_ai_echo`（「夜航者」：spark 拾起微光；follow 沿河而行 deps ["spark","13595E776D0E7DE5"] all_completed + hideUntilDepsComplete + optional）→ 自动生成快照 `auto-r27_ai_echo-20261228-020805`、diff added 2 → `ftb_reload`（9 章 26 题）→ `overwrite=true` 增 dawn（夜尽天明 deps ["follow"]）→ 快照 `auto-r27_ai_echo-20261228-020815` → `ftb_reload`（9 章 27 题）→ `ftb_list_chapters` 确认更新；每次 write 响应含 origin/operation/permission/snapshot/diff。
+- 快照与恢复：`docments/evidence/R27-snapshot-restore.txt`——AI 调 `storyweaver_snapshot_restore`（`auto-r27_ai_echo-20261228-020815`）→ `{ok:true,restored:["story","ftb","config"],reloaded:{...}}`，`ftb_list_chapters` 显示 r27_ai_echo questCount 2。
+- 归属清单/审计/快照：`docments/evidence/R27-manifest.json`、`R27-audit.jsonl`、`R27-manifest-audit.txt`（`storyweaver-manifest.json` 记录 r27_forest_echo/r27_orig_test/r27_ai_echo（origin ai, lastOperation create|update|overwrite-original, chapterCode, 时间戳）；audit 7 行含 create/update/overwrite-original 及 snapshot 名；快照目录 `mod/run/.snapshots/New World/` 新增 auto-r27_ai_echo-* 4 个）。
+- 游戏内可见性：`docments/evidence/R27-questbook.png`——`/ftbquests open_book 5511B46121B800B7` 打开 r27_ai_echo 章节视图，仅显示「拾起微光」1 个任务图标（follow 依赖 spark+收第一茬麦子、dawn 依赖 follow，均因前置未完成隐藏）。
+
+**偏差与遗留**：
+- `reload()` 根因修正：原实现（R25 修复）先 `saveNow()` 再 reload，但 `saveNow()` 会把内存中旧章节写回磁盘覆盖刚写的新章节（实机 reload 后新章节内容回退）；改为只对 TeamData `saveIfChanged` 后 reload，保留进度且新章正确加载。
+- diff 改为按 title 匹配（overwrite 时 FTB 为新 quest 重新生成 id/code，按 code 比对会误报 added/removed）；**覆盖 AI 章会重新生成任务/章节 code**，若其他章节依赖该章任务 code 会失效——留 R28/R29 在质量门/更新策略处理（或后续支持按 key 保留 code）。
+- 首轮 AI 会话误用了错误 cwd（`C:\d\...`，prompt 传 `'/d/...'` 导致）且在我修复插件后继续自主运行，在 02:09:07/02:10:10 又对 r27_ai_echo 执行了两次 `overwrite=true` write+reload（快照 auto-...-020907/021010）——导致 restore 到 2 题后又被该会话写回 3 题（无数据丢失，快照保留）。教训：prompt 助手 cwd 统一为 Windows 风格 `D:/JAVA项目/拼好整合包`（已修）；不要让两个 AI 会话同时写同一章。当前 r27_ai_echo 为 3 题（spark/follow/dawn），code 5511B46121B800B7。
+- `storyweaver-manifest.json` 残留 `r27_orig_test` 条目（其文件已删）——测试清理时未清 manifest；`r27_forest_echo`/`r27_ai_echo` 留在开发世界作为演示章节。
+- R27 条件字段只覆盖 Quest 条件（dependencies/hide/optional/canRepeat/progressionMode/invisibleUntilTasks 等）；任务类型仍只支持 item/checkmark，奖励与章节可见性/时机规则留 R28。
+- 未在样本整合包「逆转未来2.3.3」上跑 R27 验收（样本世界接入留到 R30）。
+
 ## R26 — 高级设置页 + 一键风格预设 + 频率/对话策略（2026-12-27）
 
 **目标**：把两端配置页升级为高级设置（分组/页签），并落地面向玩家的风格预设与频率/对话策略。
@@ -970,3 +1008,4 @@
 - 2026-12-27 用户 m09565「OK我们可以开启块六了」：块 6（R26–R30）详案确认开工 → create_goal 块 6 goal（goal-7061a55f-… rev1 active）；测试样本采用用户提供的逆转未来2.3.3（PCL 版本目录 + tools/samples/逆转未来2.3.3 冻结副本）；本轮按 PLAN.md 块 6 细案落实 R26。
 - 2026-12-27 用户 m09884：块 6 加「严格语言校验」——设定中文（zh_cn）就别吐英文，设定英文（en_us）就别吐中文。落 R26：插件层在 say/title 工具执行前按 mod /config 的 settings.language 做语言校验（zh_cn 需中文占字母类 ≥35%、纯英文拒绝；en_us 出现任何 CJK 字符拒绝），不符则抛错让 AI 改写重试；waker prompt 与 DSH persona 同步加【语言严格】条款。R29 质量门再扩展到剧情书/任务文本。
 - 2026-12-27 用户 m09894：块 6 完成后（进入块 7/S7 之前）做「代码质量与工程规范保障」专题，并上网学习大型典范开源项目吸收经验（如 FTB Quests / Architectury / Mineflayer / 大型 MC 整合包与 DSH 插件范例），含静态检查（Checkstyle/SpotBugs/ErrorProne）、CI/check 脚本、BridgeServer 纯逻辑单测、FtbQuests 反射能力自检、自动格式化等；待块 6 收尾后按用户确认排期。
+- 2026-12-27 用户 m10506（睡前在 PLAN.md 老板留言）：块 6 完成后记得修缮 GitHub 主页并发布一版 beta release；另有一项待商议——各类主流 mod 与热门整合包的适配性/兼容性测试什么时候做比较合适，等用户回来再议（本轮不擅自排期/开工）。github主页+beta release 记入块 6 收尾后待办。

@@ -7,6 +7,15 @@ import { modCall } from './modtools.js';
 export const SNAPSHOT_NAME_RE = /^[A-Za-z0-9_-]{1,64}$/;
 export const SNAPSHOT_SCOPES = ['story', 'ftb', 'config'];
 
+/** Name for the automatic pre-write snapshot (R27); always matches SNAPSHOT_NAME_RE and stays <= 64 chars. */
+export function autoSnapshotName(filename, attempt = 1) {
+  const safe = String(filename || 'chapter').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 36);
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, '0');
+  const ts = d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
+  return ('auto-' + safe + '-' + ts + (attempt > 1 ? '-' + attempt : '')).slice(0, 64);
+}
+
 export const SNAPSHOT_TOOLS = [
   {
     name: 'snapshot_create',
