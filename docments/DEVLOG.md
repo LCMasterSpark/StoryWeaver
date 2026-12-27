@@ -16,7 +16,10 @@
 - 验收证据：`docments/evidence/R25-fix-ftb-reload.txt`；实机 runClient28（单机 New World）：进度基线 total 12、打一把铁镐 0/1 → `/give @s minecraft:iron_pickaxe 1` 完成（total 13，事件 seq3 quest_completed）→ 立即 `POST /ftb/reload`（`{"ok":true,...,"chapters":7,"quests":19}`）→ 复查 progress 仍 completed、total 13；队伍 snbt mtime 11:14:52 更新。`./gradlew test compileJava` BUILD SUCCESSFUL（全测试 PASSED）。
 - 偏差：单机（无 /publish、Dev 单人）下验证；R24 的两人在线场景未重测（同属该队伍 TeamData，行为一致）。
 
-### 待办 ② DSH 设置页截图（等用户提供）
+### 待办 ② DSH 设置页真机截图（✅ 2026-12-27 11:33，用户提供）
+- 用户提供的 DSH 桌面端真机截图（PNG 2113×1355，sha256 `8e1ca8a4ef1a0c5337b555f85f88932a5b696b405b42253c66b9e697cc1f5993`）：左侧「插件」→ StoryWeaver 剧情主持人 v0.1.0（`@local/storyweaver-dsh`）的 bundle 页，含启用开关/卸载按钮与 `plugins.bundle.config` 自绘配置卡片「StoryWeaver · 剧情主持人插件 — AI 驱动的 FTB 剧情插件：通过本地 mod 桥读取/写入世界状态、剧情书与任务；配置修改保存后即时生效。」可见字段：mod 地址 `http://127.0.0.1:25585`、访问 token（仅写，提示留空沿用已保存 token 或 mod 配置）、唤醒器 ☑ 开（监听 mod 事件并唤醒剧情会话）、唤醒类型 `player_join, player_leave, player_death, advancement, quest_completed, player_message`、轮询间隔 5000 ms、最小唤醒间隔 30000 ms、附加人格/偏好 文本域、保存 / 测试连接 按钮。
+- 证据：`docments/evidence/R21-dsh-settings-page.png`（用户截图原文件副本）。说明：这是 bundle 级配置页（`plugins.bundle.config` 槽）的真机渲染；R21 注册的 `settings.section` / `plugins.row.config` 槽共用同一卡片组件，未另拍图。
+- 此前两次 CUA 对「DeepSeek Harness」窗口授权超时（`APP_ACCESS_TIMED_OUT`）未再重试；截图由用户直接提供，R21「DSH 设置页截图」遗留关闭。
 ### 待办 ③ 干净 profile 首次安装实测（✅ 等价实测 2026-12-27 11:23）
 - 限制：桌面端单实例锁（不能另起第二个 DSH）、无 PATH 上的 `dsh` CLI，无法在全新空白 profile 实测。等价实测在当前 profile：`remove_bundle @local/storyweaver-dsh` → 单次 `install_bundle target=D:\JAVA项目\拼好整合包\dsh-plugin\storyweaver-dsh`，不手改 profile 文件。
 - 结果：remove 后 `application:"applied"`、profile package.json 无 storyweaver、`POST /api/storyweaver/describe` HTTP 404；install 后 `application:"applied"`（bundle `@local/storyweaver-dsh` 0.1.0，pnpm `link:` 装入），describe HTTP 200 revision 16（值同前）、`/test` ok（world New World、latestSeq 3），`!R25 reinstall check` 触发实时 `player_message`→进程内 waker（lastWakeMs 1798341777425，约 1s 内）→ AI 调 storyweaver_* 工具并中文 say（11:23:10 日志），无手工 node/bridge 进程。
@@ -931,3 +934,4 @@
 - 2026-12-27 块 5 待办 ①：FtbQuests.reload() 先 saveNow() 落盘再 reload（修 FTB TeamData 懒落盘导致 reload 覆盖内存回退进度）；实机 runClient28 验证（give 完成→reload 后保持完成）+ 证据 R25-fix-ftb-reload.txt。
 - 2026-12-27 块 5 待办 ③：干净 profile 无法实测（桌面单实例+无 CLI）→ 当前 profile remove_bundle→install_bundle（workspace 目录单次安装）等价实测通过：describe rev16、/test ok、live player_message 唤醒 1s 内、AI 中文 say；证据 R25-reinstall-clean.txt。
 - 2026-12-27 块 5 待办 ④：S7 建议 = 立项块 6（R26–R30）但以 R26 一轮 spike 作 go/no-go（NeoForge 1.21.1 空壳 + /state 存活 + FTB 1.21.1 依赖与事件挂点核对）；风险中高、约 1 块；AI ADD MODS 排在 S7 后；交用户决定。
+- 2026-12-27 块 5 待办 ②：用户提供 DSH 插件页 StoryWeaver 配置卡片真机截图（evidence/R21-dsh-settings-page.png）→ R21 遗留「DSH 设置页截图」关闭；CUA 对 DeepSeek Harness 授权超时不再重试。
