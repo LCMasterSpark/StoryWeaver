@@ -1,0 +1,108 @@
+{
+	default_hide_dependency_lines: false
+	default_quest_shape: "rsquare"
+	filename: "r28_vow"
+	group: ""
+	hide_quest_details_until_startable: true
+	hide_quest_until_deps_complete: true
+	id: "273E2CCF0068F4E8"
+	order_index: 1
+	progression_mode: "linear"
+	quest_links: [{
+		id: "09F5C35A18970DF6"
+		linked_quest: "25F2AB10621889CD"
+		x: -2.0d
+		y: 2.0d
+	}]
+	quests: [
+		{
+			can_repeat: false
+			dependencies: ["13595E776D0E7DE5"]
+			description: [
+				"铁匠饿得发慌。"
+				"给他一块面包。"
+			]
+			id: "25F2AB10621889CD"
+			optional: true
+			rewards: [
+				{
+					auto: "enabled"
+					id: "69E986303D758EE6"
+					type: "xp_levels"
+					xp_levels: 1
+				}
+				{
+					auto: "disabled"
+					id: "7ED672412B9713E0"
+					type: "xp"
+					xp: 30
+				}
+				{
+					auto: "enabled"
+					count: 2
+					exclude_from_claim_all: true
+					id: "71EA5FEF0B22FF46"
+					item: "minecraft:diamond"
+					type: "item"
+				}
+				{
+					auto: "disabled"
+					id: "55BE8AF228EFF3D4"
+					table_data: {
+						loot_size: 1
+						rewards: [
+							{ item: "minecraft:emerald" }
+							{ count: 2, item: "minecraft:apple", weight: 0.5f }
+						]
+						title: "Internal"
+					}
+					table_id: -1L
+					type: "choice"
+				}
+				{
+					auto: "disabled"
+					description: "铁匠咧嘴笑了"
+					id: "216071711C8967C9"
+					type: "toast"
+				}
+			]
+			tasks: [{
+				id: "2872DD74072C37C6"
+				item: "minecraft:bread"
+				type: "item"
+			}]
+			title: "分我一块面包"
+			x: 0.0d
+			y: 0.0d
+		}
+		{
+			dependencies: ["25F2AB10621889CD"]
+			hide_details_until_startable: true
+			hide_until_deps_complete: true
+			id: "0199A8BAF49A905E"
+			invisible_until_tasks: 1
+			progression_mode: "linear"
+			rewards: [{
+				auto: "disabled"
+				id: "50CB42C351567B05"
+				table_data: {
+					loot_size: 1
+					rewards: [{ count: 2, item: "minecraft:iron_ingot" }]
+					title: "Internal"
+				}
+				table_id: -1L
+				type: "loot"
+			}]
+			tasks: [{
+				id: "44F4C5C3E113CEF2"
+				title: "在炉火前立誓"
+				type: "checkmark"
+			}]
+			title: "立下誓言"
+			x: 2.0d
+			y: 0.0d
+		}
+	]
+	subtitle: ["炉火旁的约定"]
+	title: "铁誓"
+}

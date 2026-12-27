@@ -7,6 +7,8 @@ import com.storyweaver.core.EventStore;
 import java.util.Set;
 import java.util.Locale;
 import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraftforge.registries.ForgeRegistries;
 import com.storyweaver.StoryWeaverConfig;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
@@ -523,6 +525,29 @@ public final class FtbQuests {
         if (!snapshot.isEmpty() && !CHAPTER_FILENAME.matcher(snapshot).matches()) {
             throw new BadQuery("snapshot must match [A-Za-z0-9_-]{1,64}");
         }
+        Boolean chAlwaysInvisible = boolOrNull(req, "alwaysInvisible");
+        String chProgression = optional(req, "chapterProgressionMode", 16).toLowerCase(Locale.ROOT);
+        if (!chProgression.isEmpty() && !chProgression.equals("default") && !chProgression.equals("linear") && !chProgression.equals("flexible")) {
+            throw new BadQuery("chapterProgressionMode must be default, linear or flexible: " + chProgression);
+        }
+        String chShape = optional(req, "defaultQuestShape", 32);
+        Double chSize = doubleOrNull(req, "defaultQuestSize");
+        if (chSize != null && (chSize <= 0 || chSize > 32)) throw new BadQuery("defaultQuestSize must be in (0, 32]");
+        Boolean chHideDepLines = boolOrNull(req, "defaultHideDependencyLines");
+        Boolean chHideDetails = boolOrNull(req, "hideQuestDetailsUntilStartable");
+        Boolean chHideVisible = boolOrNull(req, "hideQuestUntilDepsVisible");
+        Boolean chHideComplete = boolOrNull(req, "hideQuestUntilDepsComplete");
+        Boolean chRepeatable = boolOrNull(req, "defaultRepeatableQuest");
+        Boolean chRequireSeq = boolOrNull(req, "requireSequentialTasks");
+        RewardRules.Limits rewardLimits = new RewardRules.Limits(
+                StoryWeaverConfig.rewardsMaxPerQuest(),
+                StoryWeaverConfig.rewardsMaxItemCount(),
+                StoryWeaverConfig.rewardsMaxXp(),
+                StoryWeaverConfig.rewardsMaxXpLevels(),
+                StoryWeaverConfig.rewardsMaxRandomBonus(),
+                StoryWeaverConfig.rewardsAutoclaimDefault(),
+                StoryWeaverConfig.rewardsItemWhitelist(),
+                StoryWeaverConfig.rewardsItemBlacklist());
         Object folder;
         try {
             folder = invoke(file, "getFolder");
@@ -637,6 +662,16 @@ public final class FtbQuests {
         if (!subtitle.isEmpty()) {
             sb.append(", subtitle: [\"").append(esc(subtitle)).append("\"]");
         }
+        if (chAlwaysInvisible != null) sb.append(", always_invisible: ").append(chAlwaysInvisible);
+        if (!chProgression.isEmpty()) sb.append(", progression_mode: \"").append(esc(chProgression)).append("\"");
+        if (!chShape.isEmpty()) sb.append(", default_quest_shape: \"").append(esc(chShape)).append("\"");
+        if (chSize != null) sb.append(", default_quest_size: ").append(dbl(chSize));
+        if (chHideDepLines != null) sb.append(", default_hide_dependency_lines: ").append(chHideDepLines);
+        if (chHideDetails != null) sb.append(", hide_quest_details_until_startable: ").append(chHideDetails);
+        if (chHideVisible != null) sb.append(", hide_quest_until_deps_visible: ").append(chHideVisible);
+        if (chHideComplete != null) sb.append(", hide_quest_until_deps_complete: ").append(chHideComplete);
+        if (chRepeatable != null) sb.append(", default_repeatable_quest: ").append(chRepeatable);
+        if (chRequireSeq != null) sb.append(", require_sequential_tasks: ").append(chRequireSeq);
         JsonArray writtenQuests = new JsonArray();
         Map<String, JsonObject> afterQuests = new LinkedHashMap<>();
         sb.append(", quests: [\n");
@@ -652,6 +687,19 @@ public final class FtbQuests {
             StringBuilder tsb = new StringBuilder();
             for (int ti = 0; ti < tasksIn.size(); ti++) {
                 taskSnbt(file, objectAt(tasksIn, ti, "tasks"), tsb, ti > 0, writtenTasks);
+            }
+            JsonArray rewardsIn = optionalArray(q, "rewards", 64);
+            JsonArray writtenRewards = new JsonArray();
+            StringBuilder rsb = new StringBuilder();
+            if (!rewardsIn.isEmpty()) {
+                try {
+                    RewardRules.checkPerQuest(rewardsIn.size(), rewardLimits);
+                    for (int ri = 0; ri < rewardsIn.size(); ri++) {
+                        rewardSnbt(file, objectAt(rewardsIn, ri, "rewards"), rsb, ri > 0, writtenRewards, rewardLimits);
+                    }
+                } catch (IllegalArgumentException e) {
+                    throw new BadQuery("quest '" + bq.title + "': " + e.getMessage());
+                }
             }
             double qx = doubleField(q, "x", qi * 2.0);
             double qy = doubleField(q, "y", 0.0);
@@ -711,6 +759,7 @@ public final class FtbQuests {
             if (!shape.isEmpty()) sb.append(", shape: \"").append(esc(shape)).append("\"");
             if (size != null) sb.append(", size: ").append(dbl(size));
             if (tsb.length() > 0) sb.append(", tasks: [").append(tsb).append("]");
+            if (rsb.length() > 0) sb.append(", rewards: [").append(rsb).append("]");
             sb.append(" }");
             JsonObject qj = new JsonObject();
             qj.addProperty("id", questId);
@@ -721,6 +770,7 @@ public final class FtbQuests {
             for (String dc : depCodes) dj.add(dc);
             qj.add("dependencies", dj);
             qj.add("tasks", writtenTasks);
+            qj.add("rewards", writtenRewards);
             writtenQuests.add(qj);
             JsonObject afterInfo = new JsonObject();
             afterInfo.addProperty("title", bq.title);
@@ -1034,6 +1084,7 @@ public final class FtbQuests {
                 if (!ITEM_ID.matcher(item).matches()) {
                     throw new BadQuery("item must look like namespace:path (e.g. minecraft:oak_log): " + item);
                 }
+                requireRegisteredItem(item);
                 int count = 1;
                 if (t.has("count")) {
                     JsonElement c = t.get("count");
@@ -1053,6 +1104,113 @@ public final class FtbQuests {
         tj.addProperty("code", hex(tid));
         tj.addProperty("type", type);
         written.add(tj);
+    }
+
+    private static void requireRegisteredItem(String id) {
+        try {
+            ResourceLocation rl = new ResourceLocation(id);
+            if (!ForgeRegistries.ITEMS.containsKey(rl)) {
+                throw new BadQuery("unknown item id: " + id);
+            }
+        } catch (BadQuery e) {
+            throw e;
+        } catch (Exception e) {
+            throw new BadQuery("invalid item id: " + id);
+        }
+    }
+
+    private static void rewardSnbt(Object file, JsonObject r, StringBuilder rsb, boolean comma, JsonArray written,
+                                   RewardRules.Limits lim) {
+        String type = required(r, "type", 32).toLowerCase(Locale.ROOT);
+        try {
+            RewardRules.checkSupported(type);
+        } catch (IllegalArgumentException e) {
+            throw new BadQuery(e.getMessage());
+        }
+        String autoclaim = RewardRules.autoclaim(optional(r, "autoclaim", 32), lim);
+        Boolean team = boolOrNull(r, "teamReward");
+        Boolean excl = boolOrNull(r, "excludeFromClaimAll");
+        Boolean ign = boolOrNull(r, "ignoreRewardBlocking");
+        long rid = nextId(file);
+        if (comma) rsb.append(", ");
+        rsb.append("{ id: \"").append(hex(rid)).append("\", type: \"").append(esc(type)).append("\"");
+        switch (type) {
+            case "item" -> {
+                String item = required(r, "item", 200);
+                try {
+                    RewardRules.checkItemId(item, lim);
+                } catch (IllegalArgumentException e) {
+                    throw new BadQuery(e.getMessage());
+                }
+                requireRegisteredItem(item);
+                int count = RewardRules.count(intField(r, "count", 1, lim.maxItemCount, 1), lim);
+                int bonus = RewardRules.randomBonus(intField(r, "randomBonus", 0, lim.maxRandomBonus, 0), lim);
+                Boolean onlyOne = boolOrNull(r, "onlyOne");
+                rsb.append(", item: \"").append(esc(item)).append("\", count: ").append(count);
+                if (bonus > 0) rsb.append(", random_bonus: ").append(bonus);
+                if (onlyOne != null) rsb.append(", only_one: ").append(onlyOne);
+            }
+            case "xp" -> {
+                if (!r.has("xp")) throw new BadQuery("missing field for xp reward: xp");
+                int xp = RewardRules.xp(intField(r, "xp", 1, lim.maxXp, 0), lim);
+                rsb.append(", xp: ").append(xp);
+            }
+            case "xp_levels" -> {
+                if (!r.has("xpLevels")) throw new BadQuery("missing field for xp_levels reward: xpLevels");
+                int lv = RewardRules.xpLevels(intField(r, "xpLevels", 1, lim.maxXpLevels, 0), lim);
+                rsb.append(", xp_levels: ").append(lv);
+            }
+            case "choice", "loot", "random", "all_table" -> {
+                JsonArray items = optionalArray(r, "items", 32);
+                String tableId = optional(r, "tableId", 64);
+                if (!items.isEmpty()) {
+                    rsb.append(", table_data: { loot_size: 1, empty_weight: 0.0f, rewards: [");
+                    for (int ii = 0; ii < items.size(); ii++) {
+                        JsonObject it = objectAt(items, ii, "items");
+                        String item = required(it, "item", 200);
+                        try {
+                            RewardRules.checkItemId(item, lim);
+                        } catch (IllegalArgumentException e) {
+                            throw new BadQuery(e.getMessage());
+                        }
+                        requireRegisteredItem(item);
+                        int count = RewardRules.count(intField(it, "count", 1, lim.maxItemCount, 1), lim);
+                        double w = RewardRules.weight(doubleField(it, "weight", 1.0d));
+                        if (ii > 0) rsb.append(", ");
+                        rsb.append("{ type: \"item\", id: \"").append(hex(nextId(file))).append("\", item: \"").append(esc(item))
+                                .append("\", count: ").append(count).append(", weight: ").append(w).append("f }");
+                    }
+                    rsb.append("] }");
+                } else if (!tableId.isEmpty()) {
+                    if (!tableId.matches("[0-9A-Fa-f]{16}")) throw new BadQuery("tableId must be a 16-hex table code: " + tableId);
+                    rsb.append(", table_id: ").append(Long.parseUnsignedLong(tableId, 16)).append("L");
+                } else {
+                    throw new BadQuery(type + " reward needs items (inline table) or tableId");
+                }
+            }
+            case "toast" -> {
+                String desc = required(r, "description", 200);
+                rsb.append(", description: \"").append(esc(desc)).append("\"");
+            }
+            case "advancement" -> {
+                String adv = required(r, "advancement", 200);
+                if (!ITEM_ID.matcher(adv).matches()) throw new BadQuery("advancement must look like namespace:path: " + adv);
+                rsb.append(", advancement: \"").append(esc(adv)).append("\"");
+                String criterion = optional(r, "criterion", 200);
+                if (!criterion.isEmpty()) rsb.append(", criterion: \"").append(esc(criterion)).append("\"");
+            }
+            default -> throw new BadQuery("unsupported reward type: " + type);
+        }
+        rsb.append(", auto: \"").append(esc(autoclaim)).append("\"");
+        if (team != null) rsb.append(", team_reward: ").append(team);
+        if (excl != null) rsb.append(", exclude_from_claim_all: ").append(excl);
+        if (ign != null) rsb.append(", ignore_reward_blocking: ").append(ign);
+        rsb.append(" }");
+        JsonObject wj = new JsonObject();
+        wj.addProperty("id", rid);
+        wj.addProperty("code", hex(rid));
+        wj.addProperty("type", type);
+        written.add(wj);
     }
 
     private static long nextId(Object file) {

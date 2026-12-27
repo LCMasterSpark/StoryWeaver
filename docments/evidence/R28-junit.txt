@@ -1,0 +1,3 @@
+# R28 JUnit results (mod/build/test-results/test)
+tests=35 failures=0 errors=0
+classes: AuthTest(4) ChatPolicyTest(4) EventSamplerTest(3) EventStoreTest(4) FtbWriteStoreTest(2) NarrationLimiterTest(4) QuestGraphValidatorTest(7) RewardRulesTest(4) StoryBookReloadTest(3)

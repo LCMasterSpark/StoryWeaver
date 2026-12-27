@@ -1,9 +1,9 @@
 // FTB Quests 1.20.1 (Forge, FTB Quests 2001.4.22) vocabulary guide returned by storyweaver_ftb_guide.
-// Every field listed here is actually supported and validated by the mod's writeChapter (R27).
-export const FTB_GUIDE = `StoryWeaver FTB Quests 任务语汇手册（Minecraft 1.20.1 / FTB Quests 2001.4.22，R27）
+// Every field listed here is actually supported and validated by the mod's writeChapter (R27/R28).
+export const FTB_GUIDE = `StoryWeaver FTB Quests 任务语汇手册（Minecraft 1.20.1 / FTB Quests 2001.4.22，R27/R28）
 
 【写入流程】
-1. 先读任务图：storyweaver_ftb_list_chapters → storyweaver_ftb_list_quests（chapter 用 16 位 hex code，不要用长数字 id）。
+1. 先读任务图：storyweaver_ftb_list_chapters → storyweaver_ftb_list_quests（chapter 用 16 位 hex code，不要用长数字 id）。需要按模组/维度/物品构思剧情时，先看 storyweaver_get_state 里的 mods 与 dimensions。
 2. 记下要依赖的原有任务 code（16 位大写 hex，如 "0F3A…"），或给本章新任务起 key（[A-Za-z0-9_-]{1,32}）来互相引用。
 3. 调用 storyweaver_ftb_write_chapter 写新章节（filename 只含字母、数字、_、-，≤64；插件会在写入前自动创建快照，并在失败时报错中止）。
 4. 再调用 storyweaver_ftb_reload，让任务书加载新章。若未 reload，玩家看不到新任务。
@@ -17,6 +17,12 @@ export const FTB_GUIDE = `StoryWeaver FTB Quests 任务语汇手册（Minecraft 
 【章节字段】
 filename、title、subtitle、overwrite、confirmOverwriteOriginal、snapshot（由插件注入，一般不用手填）、
 questLinks: [{ quest: "已有 task 的 code 或本章任务 key", x: 数字, y: 数字 }] — 章节画布上的连线/链接图标。
+章节级时机（可选，作为本章任务默认值）：
+- alwaysInvisible：true = 整章在完成前隐藏。
+- chapterProgressionMode："default" / "linear" / "flexible"。
+- defaultQuestShape（字符串）、defaultQuestSize（0<数值≤32）、defaultHideDependencyLines（布尔）。
+- hideQuestDetailsUntilStartable / hideQuestUntilDepsVisible / hideQuestUntilDepsComplete：布尔，章节默认隐藏行为。
+- defaultRepeatableQuest（布尔）、requireSequentialTasks（布尔，章节默认顺序完成任务）。
 quests: [ 任务… ]（1–100 个）。
 
 【任务字段（quests[] 每一项）】
@@ -24,9 +30,19 @@ quests: [ 任务… ]（1–100 个）。
 - title（必填）、subtitle、description（字符串或 ≤50 行字符串数组）。
 - x、y：画布坐标（默认 y=0、x 按顺序 2,4,6…）；shape（字符串，如 "rsquare"、"diamond" 等 FTB 形状 id）、size（数字）。
 - tasks：最多 20 个，目前支持两种：
-  · {"type":"item","item":"minecraft:iron_ingot","count":4,"title":"…"} — 收集物品（count 1..9999）
+  · {"type":"item","item":"minecraft:iron_ingot","count":4,"title":"…"} — 收集物品（count 1..9999；物品 id 必须在当前注册表存在）
   · {"type":"checkmark","title":"…"} — 手动确认/对话节点
-  （奖励与更多任务类型在 R28 扩展，本版不要写 rewards。）
+- rewards：显式奖励数组（可选，最多 8 个；插件/模组校验上限、白名单、黑名单与注册表）。每个奖励对象都必须有 type：
+  · {"type":"item","item":"minecraft:bread","count":2,"randomBonus":0,"autoclaim":"default"} — 物品；count 1..上限，randomBonus 0..上限（额外随机数量），onlyOne 布尔。
+  · {"type":"xp","xp":100} — 经验值（1..上限）。
+  · {"type":"xp_levels","xpLevels":1} — 经验等级（1..上限）。
+  · {"type":"choice","items":[{ "item":"minecraft:diamond", "count":1, "weight":1.0 }, ...]} — 多选一（内嵌权重表；也可用 tableId 指向已有 16 位 hex 奖励表）。
+  · {"type":"loot","items":[...]} / {"type":"random","items":[...]} / {"type":"all_table","tableId":"<16位hex>"} — 随机掉落 / 全部发放奖励表。
+  · {"type":"toast","description":"…"} — 提示文字奖励。
+  · {"type":"advancement","advancement":"minecraft:story/root","criterion":"…"} — 发放成就（命名空间路径；criterion 可选）。
+  通用字段：autoclaim（领取时机：default / disabled / enabled / no_toast / invisible，省略用配置默认）、teamReward（布尔）、excludeFromClaimAll（布尔，排除一键领取）、ignoreRewardBlocking（布尔）。
+  · 不支持 command / custom / stage 奖励（写前拒绝并说明）。
+  · 奖励规则（每个任务上限、物品数量上限、经验上限、随机加成上限、物品白名单/黑名单、默认 autoclaim）由 mod 配置 rewards.* 控制，可在 /state 的 rewardRules 查看；默认黑名单 minecraft:command_block/barrier/structure_block/jigsaw/bedrock。
 - dependencies：[ "16位hex code 或本章 key", … ]。可引用原任务书已有任务或本章其它任务，实现嵌合；写前校验：必须存在、不可自依赖、全图不可成环。
 - dependencyRequirement：前置满足条件，取值 all_completed（默认：全部完成）/ one_completed（任一完成）/ all_started（全部开始）/ one_started（任一开始）；省略即默认。
 - minRequiredDependencies：整数；>0 时表示至少需要这么多个前置满足（需先有 dependencies，且不超过依赖个数；与 dependencyRequirement 共享语义）。
@@ -43,11 +59,17 @@ quests: [ 任务… ]（1–100 个）。
 - ignoreRewardBlocking：布尔，忽略奖励阻塞。
 （布尔字段可省略；写 false 表示显式覆盖章节默认。）
 
+【事件与模组感知】
+- /events 现在还会记录（可配置开关/采样）：dimension_change、craft、smelt、item_pickup、mob_kill（含 entity、name、boss 标记）、sleep、night_start、dawn_start、new_day、block_place、block_break；高频事件受采样阈值限制，超限部分在窗口结束后汇总为 event_summary。
+- 默认唤醒类型仍为 player_join/player_leave/player_death/advancement/chat(按配置)/player_message/quest_completed；要响应新事件需加到 waker 的唤醒类型。
+- storyweaver_get_state 返回 mods:[{id,name,version}] 与 dimensions（当前整合包已加载模组与维度），可据此设计相关剧情与任务目标。
+
 【校验（写前拒绝并返回 400 错误，按提示修正）】
 - 依赖引用必须是已有 16 位 hex code 或本章 key；未知依赖 → unknown dependency…
 - 自依赖 → cannot depend on itself；环 → dependency cycle detected: A -> B -> A。
 - minRequiredDependencies 超过依赖数或没有依赖 → 报错。
 - invisibleUntilTasks 超过 tasks 数 → 报错。
+- 物品/奖励物品 id 必须存在于当前注册表；黑名单/白名单、数量/经验/随机加成/奖励个数上限按配置校验。
 - 枚举字段只能是上面列出的取值；数值范围、布尔类型、数组类型都会被检查。
 - 重复的任务 code / 同章重复 key 会被拒绝。
 
@@ -56,22 +78,26 @@ quests: [ 任务… ]（1–100 个）。
 - 若只想把新任务挂到原章画布旁边，用 questLinks 指向原任务 code（不影响原章文件）。
 - 原章任务完成时，依赖它的新任务会自动开始/可见（按 hideUntil* / optional 设定）。
 
-【示例：新章接入原任务，带隐藏与支线】
+【示例：新章接入原任务，带奖励、隐藏与支线】
 {
-  "filename": "r27_forest_echo",
-  "title": "林间回声",
-  "subtitle": "原任务线延伸",
+  "filename": "r28_iron_vow",
+  "title": "铁誓",
+  "subtitle": "炉火旁的约定",
   "quests": [
     { "key": "start", "title": "向铁匠打听", "subtitle": "回应旧路的召唤",
       "description": ["村口的铁匠似乎还记得你的名字。", "先去和他聊聊。"],
       "tasks": [{"type":"checkmark","title":"和铁匠交谈"}],
+      "rewards": [{"type":"xp","xp":50}],
       "dependencies": ["<原章节某任务的16位hex code>"],
       "hideUntilDepsComplete": true },
-    { "key": "collect", "title": "备齐铁锭", "optional": true,
-      "tasks": [{"type":"item","item":"minecraft:iron_ingot","count":4}],
+    { "key": "collect", "title": "备齐铁钉", "optional": true,
+      "tasks": [{"type":"item","item":"minecraft:iron_nugget","count":8}],
+      "rewards": [{"type":"item","item":"minecraft:bread","count":2,"autoclaim":"enabled"},
+                  {"type":"xp_levels","xpLevels":1}],
       "dependencies": ["start"], "dependencyRequirement": "all_completed" },
     { "key": "boss", "title": "深处的低语", "progressionMode": "linear",
       "tasks": [{"type":"checkmark","title":"在夜里听清低语"}],
+      "rewards": [{"type":"choice","items":[{ "item":"minecraft:diamond", "count":1 }, { "item":"minecraft:emerald", "count":2, "weight":0.5 }]}],
       "dependencies": ["collect"], "invisibleUntilCompleted": true, "invisibleUntilTasks": 1,
       "hideDetailsUntilStartable": true }
   ],

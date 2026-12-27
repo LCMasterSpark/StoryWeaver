@@ -1,0 +1,41 @@
+WARN: MC window is not foreground; chat commands may fail.
+PASS state loaded
+PASS /state mods list has ftbquests/ftbteams/architectury/storyweaver
+PASS /state dimensions include overworld/nether/end
+PASS /state eventSwitches has all 11 new event types
+PASS new high-noise events default off, others on
+PASS /state eventSampling present
+PASS /state rewardRules present
+PASS reject reward type command
+PASS reject reward type custom
+PASS reject reward type stage
+PASS reject reward type teleport
+PASS reject blacklisted reward item
+PASS reject unregistered reward item
+PASS reject item count above limit (64)
+PASS reject xp above limit (500)
+PASS reject more than 8 rewards per quest
+PASS reject invalid autoclaim
+PASS reject invalid chapterProgressionMode
+PASS reject unregistered item task id
+PASS create r28_vow with rewards & timing ok
+PASS response echoes rewards
+PASS SNBT contains chapter timing fields
+PASS SNBT contains rewards block with fields
+PASS reload after r28_vow
+PASS /ftb/chapters lists r28_vow (5 quests)
+PASS quest feast completes after giving bread
+PASS autoclaim xp_levels +1 applied (xpLevel increased)
+PASS quest_completed event recorded for r28_vow
+PASS item_pickup event recorded when picking up dropped item (bread)
+PASS dimension_change events recorded (nether & back)
+PASS player alive after dimension round trip
+PASS mob_kill event recorded with entity & boss flag
+PASS night_start recorded
+PASS dawn_start recorded
+PASS new_day recorded
+PASS sampling caps mob_kill at 2 in window
+PASS event_summary emitted after window with suppressed count
+PASS mob_kill disabled -> not recorded
+PASS restored defaults: item_pickup off, sampling 30/60
+FAILURES: 0 ()

@@ -85,10 +85,11 @@ const modUrl = 'http://127.0.0.1:' + server.address().port;
     const long = autoSnapshotName('a'.repeat(64), 1);
     check('autoSnapshotName truncates long filename', SNAPSHOT_NAME_RE.test(long) && long.length <= 64, long);
     const guide = await callModTool(mctx, 'ftb_guide', {});
-    check('ftb_guide returns vocabulary manual', guide.includes('dependencyRequirement') && guide.includes('questLinks') && guide.includes('confirmOverwriteOriginal') && guide.includes('hideUntilDepsComplete'), guide.slice(0, 60));
+    check('ftb_guide returns vocabulary manual', guide.includes('dependencyRequirement') && guide.includes('questLinks') && guide.includes('confirmOverwriteOriginal') && guide.includes('hideUntilDepsComplete') && guide.includes('rewards') && guide.includes('autoclaim'), guide.slice(0, 60));
     const wspec = MOD_TOOLS.find((t) => t.name === 'ftb_write_chapter');
     const qprops = wspec.parameters.properties.quests.items.properties;
     check('ftb_write_chapter schema exposes R27 fields', ['key', 'dependencies', 'dependencyRequirement', 'minRequiredDependencies', 'maxCompletableDeps', 'invisibleUntilTasks', 'optional', 'canRepeat', 'repeatCooldown', 'requireSequentialTasks', 'progressionMode', 'hideUntilDepsComplete', 'hideUntilDepsVisible', 'hideDetailsUntilStartable', 'questLinks'].every((k) => k in qprops || k === 'questLinks') && 'questLinks' in wspec.parameters.properties && 'confirmOverwriteOriginal' in wspec.parameters.properties, Object.keys(qprops));
+    check('ftb_write_chapter schema exposes R28 fields', 'rewards' in qprops && 'alwaysInvisible' in wspec.parameters.properties && 'chapterProgressionMode' in wspec.parameters.properties && 'defaultQuestSize' in wspec.parameters.properties && 'hideQuestUntilDepsComplete' in wspec.parameters.properties, Object.keys(wspec.parameters.properties).slice(-12));
   }
 
   const st = await callModTool(mctx, 'get_state', {});

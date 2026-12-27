@@ -4,6 +4,40 @@
 
 ---
 
+## R28 — 奖励与时机规则 + 感知其他 mod 与事件（2026-12-28）
+
+**目标**：块 6 第 3 轮：`writeChapter` 支持显式奖励与章节/任务时机字段（按 FTB Quests 2001.4.22 真实 SNBT 键）；奖励规则与上限可调；物品注册表校验；`/state` 暴露已加载 mod 列表与维度；Forge 事件感知扩展（每类开关、高频采样 + 窗口汇总 `event_summary`）。
+
+**不做**：质量门/经验库（R29）；样本整合包验收（R30）；`command`/`custom`/`stage` 奖励（明确拒绝）；不把新事件加入 waker 默认唤醒类型（仍六类，可配置加入）。
+
+**验收标准**（PLAN.md R28）：生成带 item/xp 等奖励 + 时机条件的任务：实机完成并在游戏内成功领取/获得奖励（物品/经验/进度记录），违规奖励被校验拒；`/state` mod 列表与 mods 目录一致；各新事件触发一次进入 `/events`，关闭开关后不采集；高频事件聚合/采样阈值生效；单测 + 实机证据 `evidence/R28-*`。
+
+**改动**：
+- **mod 侧**：
+  - `StoryWeaverConfig.java`：新增 11 个事件开关（`dimension_change`/`mob_kill`/`sleep`/`night_start`/`dawn_start`/`new_day` 默认开；`craft`/`smelt`/`item_pickup`/`block_place`/`block_break` 高频类默认关）、`events.sampleMaxPerTypePerWindow`（默认 30，0=不限）、`events.sampleWindowSeconds`（默认 60）、`rewards.*` 8 键（`maxPerQuest` 8、`maxItemCount` 64、`maxXp` 500、`maxXpLevels` 20、`maxRandomBonus` 8、`autoclaimDefault` "default"、`itemWhitelist` []、`itemBlacklist` [command_block, barrier, structure_block, jigsaw, bedrock]）；`snapshot()`/`applySetting()`/`reloadFromDisk()` 全同步。
+  - 新增 `core/EventSampler.java`：按类型窗口配额（超限计数 suppressed，`rollover()` 生成 `{type, sampled, suppressed, windowSeconds}` 并重置窗口）。
+  - `game/GameEvents.java`：`record()` 统一走 `eventEnabled` + 高频类采样；新订阅 `dimension_change`、`craft`、`smelt`、`item_pickup`、`mob_kill`（玩家击杀，记录 entity/name/boss 旗标）、`block_place`、`block_break`、`sleep`；`ServerTickEvent` 每 tick 做 `rollover`→`event_summary` 与昼夜转换（`night_start` 13000–23000、`dawn_start` ≥23000、`new_day` 跨日）。
+  - 新增 `ftb/RewardRules.java`：支持类型 item/xp/xp_levels/choice/loot/random/all_table/toast/advancement（command/custom/stage 与未知类型 400 拒绝）；数值上限、autoclaim 枚举默认、物品白/黑名单（支持 `ns:*` 通配）、每任务奖励数上限。
+  - `ftb/FtbQuests.java` `writeChapter`：章节时机字段（`alwaysInvisible`、`chapterProgressionMode`、`defaultQuestShape`、`defaultQuestSize`、`defaultHideDependencyLines`、`hideQuestDetailsUntilStartable`、`hideQuestUntilDepsVisible`、`hideQuestUntilDepsComplete`、`defaultRepeatableQuest`、`requireSequentialTasks`）写入 SNBT；quest `rewards`（如实字段：item 的 item/count/randomBonus/onlyOne；xp；xp_levels；choice/loot/random/all_table 的 items→内联 `table_data:{loot_size,empty_weight,rewards:[{type:"item",id,item,count,weight}]}` 或 tableId→`table_id`；toast description；advancement advancement/criterion；通用 auto/teamReward/excludeFromClaimAll/ignoreRewardBlocking）写 `rewards:[{id,type,...}]` 并在响应回显；item 任务/奖励按 `ForgeRegistries.ITEMS` 校验（`unknown item id`）。
+  - `bridge/BridgeServer.java` `buildState`：`eventSwitches` 扩为 18 键，新增 `eventSampling`、`rewardRules`、`mods`（`ModList` 按 id 排序 `{id,name,version}`）、`dimensions`（`server.levelKeys()` 排序）。
+  - 新增 JUnit：`EventSamplerTest`（3）、`RewardRulesTest`（4）；全量 **35 tests 0 failures**。
+- **插件侧（`dsh-plugin/storyweaver-dsh`）**：
+  - `lib/ftbguide.js` 重写（R28 奖励/时机/章节字段完整说明、`rewardRules` 限制、不支持类型、`/state` 的 mods/dimensions/eventSwitches、新事件与 `event_summary`、r28_iron_vow 示例）；`lib/modtools.js` `ftb_write_chapter` schema 增章节时机字段与 quests[].rewards；`lib/waker.js` prompt 与 `cordis.patch.yml` persona 同步 R28 规则与 mod/事件感知；`test/test.mjs` 增 R28 字段检查 → **75 checks passed**。
+  - bundle 已重载（`set_bundle` false→true applied）。
+- **本地脚本（不入库）**：`tools/tmp/r28_http_test.py`（实机 HTTP/事件测试套件；输出 `tools/tmp/r28_http_test.txt`）、`tools/tmp/r28_patch_ftb.py`。
+
+**验收证据**：
+- 单测：`R28-junit.txt`（35 tests 0 failures：Auth 4、ChatPolicy 4、EventSampler 3、EventStore 4、FtbWriteStore 2、NarrationLimiter 4、QuestGraphValidator 7、RewardRules 4、StoryBookReload 3）；`R28-plugin-tests.txt`（75 checks passed）。
+- 实机 `R28-http-test.txt`：**39 PASS / 0 FAIL**——`/state`（7 mods、3 维度、18 开关默认值、eventSampling、rewardRules）；违规拒绝（command/custom/stage/未知奖励类型、黑名单/未注册物品、count 65>64、xp 501>500、9 奖励>8、非法 autoclaim、非法 chapterProgressionMode、未注册任务物品）全部 400；新建 `r28_vow`「铁誓」（章节 code 273E2CCF0068F4E8：2 题：feast 面包任务 + 奖励 xp_levels1(autoclaim enabled)/xp30(disabled)/diamond×2(enabled, excludeFromClaimAll)/choice(emerald/apple)/toast；oath checkmark + loot(iron×2)；章节时机 linear/rsquare/1.0/hideQuestUntilDepsComplete/hideQuestDetailsUntilStartable；questLinks）→ SNBT 字段见 `R28-r28_vow.snbt`；`/ftb/reload` 后列表可见；实机 `/give Dev minecraft:bread 1` → feast 完成、autoclaim `xp_levels` 生效（`/state` xpLevel 3→4）、`quest_completed` 入 events；掉落面包拾取 → `item_pickup {item:"minecraft:bread",player:"Dev",count:1}`；维度往返（overworld→the_nether→overworld，slow_falling + 安全坐标 0 100 0）→ 两条 `dimension_change`；`/summon minecraft:pig` + `/damage … minecraft:player_attack by Dev` → `mob_kill {entity:"minecraft:pig",boss:false,player:"Dev"}`；`/time set 14000`→`/time set 23000`→`/time add 1000` → `night_start`/`dawn_start`/`new_day`；采样（cap 2 / window 30s，4 次玩家击杀）→ 恰好 2 条 `mob_kill` + 窗口滚动后 `event_summary {type:"mob_kill",sampled:2,suppressed:2,windowSeconds:30}`；关闭 `events.mob_kill` 后不再采集；恢复默认（item_pickup off、30/60）。
+- `/state` 快照 `R28-state.json`；`R28-manifest.json` / `R28-audit.jsonl`（r28_vow 多次 create，origin ai）；任务书截图 `R28-questbook.png`（r28_vow 章视图：已完成任务带红色可领奖励标记、任务连线/questLink 可见）。
+
+**偏差与遗留**：
+- 新事件实机覆盖 7 类（item_pickup / dimension_change / mob_kill / night_start / dawn_start / new_day / event_summary）+ 开关与采样；`craft`/`smelt`/`sleep`/`block_place`/`block_break` 已接线走同一 `record()` 路径并默认关闭，未逐个实机触发（留 R30/后续补）。
+- `command`/`custom`/`stage` 奖励不支持（400 明确拒绝）；`advancement` 只校验 id 格式未查注册表；`table_id` 未校验存在性；实体/维度 ID 未逐个做注册表校验（`/state` 暴露 mods/dimensions 供 AI 参考）。
+- 实机触发方式注意：`/give` 不触发 `ItemPickupEvent`（改用掉落实体拾取验证）；`/kill` 无玩家击杀者（改用 `/damage … player_attack by Dev`）；维度传送首次尝试落入下界墙内窒息死亡（inWall），respawn 后改用 slow_falling + 安全坐标重测通过。
+- 测试脚本在 create 前删除旧的 `r28_vow.snbt` 并 reload，因此 manifest/audit 留有多条 create 记录（对应多次重跑）；每次开头强制把开关/采样参数恢复到默认再断言。
+- 未在样本整合包「逆转未来2.3.3」上验收（留 R30）。
+
 ## R27 — FTB 写安全 + 条件语汇 + 嵌合（2026-12-28）
 
 **目标**：块 6 第 2 轮：让 AI 安全地写 FTB 章节——写保护（AI 章节归属清单/非 AI 原章拒绝/显式开关）、写前自动快照、diff 摘要、审计日志；FTB 1.20.1 真实任务条件语汇（`storyweaver_ftb_guide` 手册 + `writeChapter` 扩展 + 校验器）；支持依赖原整合包已有任务 code 嵌合。

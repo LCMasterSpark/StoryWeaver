@@ -22,6 +22,8 @@ import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.storage.WorldData;
+import net.minecraftforge.fml.ModList;
+import net.minecraftforge.forgespi.language.IModInfo;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -30,6 +32,7 @@ import java.io.OutputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -344,11 +347,45 @@ public final class BridgeServer {
         }
         out.add("chatIgnoredPlayers", ignored);
         JsonObject switches = new JsonObject();
-        for (String t : new String[]{"player_join", "player_leave", "player_death", "advancement", "chat", "player_message", "quest_completed"}) {
+        for (String t : new String[]{"player_join", "player_leave", "player_death", "advancement", "mob_kill", "chat",
+                "player_message", "quest_completed", "dimension_change", "craft", "smelt", "item_pickup", "sleep",
+                "night_start", "dawn_start", "new_day", "block_place", "block_break"}) {
             switches.addProperty(t, StoryWeaverConfig.eventEnabled(t));
         }
         out.add("eventSwitches", switches);
+        JsonObject sampling = new JsonObject();
+        sampling.addProperty("maxPerTypePerWindow", StoryWeaverConfig.eventSampleMaxPerWindow());
+        sampling.addProperty("windowSeconds", StoryWeaverConfig.eventSampleWindowSeconds());
+        out.add("eventSampling", sampling);
+        JsonObject rewardRules = new JsonObject();
+        rewardRules.addProperty("maxPerQuest", StoryWeaverConfig.rewardsMaxPerQuest());
+        rewardRules.addProperty("maxItemCount", StoryWeaverConfig.rewardsMaxItemCount());
+        rewardRules.addProperty("maxXp", StoryWeaverConfig.rewardsMaxXp());
+        rewardRules.addProperty("maxXpLevels", StoryWeaverConfig.rewardsMaxXpLevels());
+        rewardRules.addProperty("maxRandomBonus", StoryWeaverConfig.rewardsMaxRandomBonus());
+        rewardRules.addProperty("autoclaimDefault", StoryWeaverConfig.rewardsAutoclaimDefault());
+        JsonArray rw = new JsonArray();
+        for (String r : StoryWeaverConfig.rewardsItemWhitelist()) rw.add(r);
+        rewardRules.add("itemWhitelist", rw);
+        JsonArray rb = new JsonArray();
+        for (String r : StoryWeaverConfig.rewardsItemBlacklist()) rb.add(r);
+        rewardRules.add("itemBlacklist", rb);
+        out.add("rewardRules", rewardRules);
         out.addProperty("ftbWritePermission", StoryWeaverConfig.ftbWritePermission());
+        JsonArray mods = new JsonArray();
+        List<IModInfo> modInfos = new ArrayList<>(ModList.get().getMods());
+        modInfos.sort((a, b) -> a.getModId().compareToIgnoreCase(b.getModId()));
+        for (IModInfo mi : modInfos) {
+            JsonObject mo = new JsonObject();
+            mo.addProperty("id", mi.getModId());
+            mo.addProperty("name", mi.getDisplayName());
+            mo.addProperty("version", mi.getVersion().toString());
+            mods.add(mo);
+        }
+        out.add("mods", mods);
+        JsonArray dimensions = new JsonArray();
+        server.levelKeys().stream().map(k -> k.location().toString()).sorted().forEach(dimensions::add);
+        out.add("dimensions", dimensions);
         JsonArray players = new JsonArray();
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             JsonObject o = new JsonObject();

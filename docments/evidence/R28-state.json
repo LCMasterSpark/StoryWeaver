@@ -1,0 +1,86 @@
+{
+  "world": "New World",
+  "mods": [
+    {
+      "id": "architectury",
+      "name": "Architectury",
+      "version": "9.1.12"
+    },
+    {
+      "id": "forge",
+      "name": "Forge",
+      "version": "47.4.29"
+    },
+    {
+      "id": "ftblibrary",
+      "name": "FTB Library",
+      "version": "2001.2.13"
+    },
+    {
+      "id": "ftbquests",
+      "name": "FTB Quests",
+      "version": "2001.4.22"
+    },
+    {
+      "id": "ftbteams",
+      "name": "FTB Teams",
+      "version": "2001.3.2"
+    },
+    {
+      "id": "minecraft",
+      "name": "Minecraft",
+      "version": "1.20.1"
+    },
+    {
+      "id": "storyweaver",
+      "name": "StoryWeaver",
+      "version": "0.1.0"
+    }
+  ],
+  "dimensions": [
+    "minecraft:overworld",
+    "minecraft:the_end",
+    "minecraft:the_nether"
+  ],
+  "eventSwitches": {
+    "player_join": true,
+    "player_leave": true,
+    "player_death": true,
+    "advancement": true,
+    "mob_kill": true,
+    "chat": true,
+    "player_message": true,
+    "quest_completed": true,
+    "dimension_change": true,
+    "craft": false,
+    "smelt": false,
+    "item_pickup": false,
+    "sleep": true,
+    "night_start": true,
+    "dawn_start": true,
+    "new_day": true,
+    "block_place": false,
+    "block_break": false
+  },
+  "eventSampling": {
+    "maxPerTypePerWindow": 30,
+    "windowSeconds": 60
+  },
+  "rewardRules": {
+    "maxPerQuest": 8,
+    "maxItemCount": 64,
+    "maxXp": 500,
+    "maxXpLevels": 20,
+    "maxRandomBonus": 8,
+    "autoclaimDefault": "default",
+    "itemWhitelist": [],
+    "itemBlacklist": [
+      "minecraft:command_block",
+      "minecraft:barrier",
+      "minecraft:structure_block",
+      "minecraft:jigsaw",
+      "minecraft:bedrock"
+    ]
+  },
+  "latestSeq": 65
+}

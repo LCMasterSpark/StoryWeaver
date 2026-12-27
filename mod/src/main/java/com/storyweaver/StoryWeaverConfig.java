@@ -36,6 +36,27 @@ public final class StoryWeaverConfig {
     public static final ForgeConfigSpec.BooleanValue EVENTS_ADVANCEMENT;
     public static final ForgeConfigSpec.BooleanValue EVENTS_PLAYER_MESSAGE;
     public static final ForgeConfigSpec.BooleanValue EVENTS_QUEST_COMPLETED;
+    public static final ForgeConfigSpec.BooleanValue EVENTS_DIMENSION_CHANGE;
+    public static final ForgeConfigSpec.BooleanValue EVENTS_CRAFT;
+    public static final ForgeConfigSpec.BooleanValue EVENTS_SMELT;
+    public static final ForgeConfigSpec.BooleanValue EVENTS_ITEM_PICKUP;
+    public static final ForgeConfigSpec.BooleanValue EVENTS_MOB_KILL;
+    public static final ForgeConfigSpec.BooleanValue EVENTS_SLEEP;
+    public static final ForgeConfigSpec.BooleanValue EVENTS_NIGHT_START;
+    public static final ForgeConfigSpec.BooleanValue EVENTS_DAWN_START;
+    public static final ForgeConfigSpec.BooleanValue EVENTS_NEW_DAY;
+    public static final ForgeConfigSpec.BooleanValue EVENTS_BLOCK_PLACE;
+    public static final ForgeConfigSpec.BooleanValue EVENTS_BLOCK_BREAK;
+    public static final ForgeConfigSpec.IntValue EVENTS_SAMPLE_MAX_PER_WINDOW;
+    public static final ForgeConfigSpec.IntValue EVENTS_SAMPLE_WINDOW_SECONDS;
+    public static final ForgeConfigSpec.IntValue REWARDS_MAX_PER_QUEST;
+    public static final ForgeConfigSpec.IntValue REWARDS_MAX_ITEM_COUNT;
+    public static final ForgeConfigSpec.IntValue REWARDS_MAX_XP;
+    public static final ForgeConfigSpec.IntValue REWARDS_MAX_XP_LEVELS;
+    public static final ForgeConfigSpec.IntValue REWARDS_MAX_RANDOM_BONUS;
+    public static final ForgeConfigSpec.ConfigValue<String> REWARDS_AUTOCLAIM_DEFAULT;
+    public static final ForgeConfigSpec.ConfigValue<java.util.List<? extends String>> REWARDS_ITEM_WHITELIST;
+    public static final ForgeConfigSpec.ConfigValue<java.util.List<? extends String>> REWARDS_ITEM_BLACKLIST;
     public static final ForgeConfigSpec.ConfigValue<String> FTB_WRITE_PERMISSION;
     public static final ForgeConfigSpec.ConfigValue<String> LANGUAGE;
     public static final ForgeConfigSpec.ConfigValue<java.util.List<? extends String>> CHANNELS;
@@ -102,11 +123,45 @@ public final class StoryWeaverConfig {
         EVENTS_ADVANCEMENT = b.comment("Record advancement events.").define("advancement", true);
         EVENTS_PLAYER_MESSAGE = b.comment("Record player_message events.").define("player_message", true);
         EVENTS_QUEST_COMPLETED = b.comment("Record quest_completed events from FTB Quests.").define("quest_completed", true);
+        EVENTS_DIMENSION_CHANGE = b.comment("Record dimension_change events.").define("dimension_change", true);
+        EVENTS_CRAFT = b.comment("Record craft events (high noise; sampled).").define("craft", false);
+        EVENTS_SMELT = b.comment("Record smelt events (high noise; sampled).").define("smelt", false);
+        EVENTS_ITEM_PICKUP = b.comment("Record item_pickup events (high noise; sampled).").define("item_pickup", false);
+        EVENTS_MOB_KILL = b.comment("Record mob_kill events for player kills (sampled).").define("mob_kill", true);
+        EVENTS_SLEEP = b.comment("Record sleep events.").define("sleep", true);
+        EVENTS_NIGHT_START = b.comment("Record night_start when the overworld crosses into night.").define("night_start", true);
+        EVENTS_DAWN_START = b.comment("Record dawn_start when the overworld crosses into dawn.").define("dawn_start", true);
+        EVENTS_NEW_DAY = b.comment("Record new_day when the overworld day counter increments.").define("new_day", true);
+        EVENTS_BLOCK_PLACE = b.comment("Record block_place events (high noise; sampled).").define("block_place", false);
+        EVENTS_BLOCK_BREAK = b.comment("Record block_break events (high noise; sampled).").define("block_break", false);
+        EVENTS_SAMPLE_MAX_PER_WINDOW = b.comment("Per-type cap for sampled events per sampling window (0 = unlimited); overflow is reported once as event_summary at rollover.")
+                .defineInRange("sampleMaxPerTypePerWindow", 30, 0, 10000);
+        EVENTS_SAMPLE_WINDOW_SECONDS = b.comment("Sampling window length in seconds for high-noise events.")
+                .defineInRange("sampleWindowSeconds", 60, 5, 3600);
         b.pop();
 
         b.push("ftb");
         FTB_WRITE_PERMISSION = b.comment("FTB chapter write permission: off (nobody), ai_only (AI-owned chapters only; enforced from R27), all (any chapter, overwrite=true still required).")
                 .defineInList("writePermission", "ai_only", java.util.List.of("off", "ai_only", "all"));
+        b.pop();
+
+        b.push("rewards");
+        REWARDS_MAX_PER_QUEST = b.comment("Maximum rewards per quest written by the story host.")
+                .defineInRange("maxPerQuest", 8, 1, 32);
+        REWARDS_MAX_ITEM_COUNT = b.comment("Maximum stack count for an item reward.")
+                .defineInRange("maxItemCount", 64, 1, 9999);
+        REWARDS_MAX_XP = b.comment("Maximum xp points for an xp reward.")
+                .defineInRange("maxXp", 500, 1, 100000);
+        REWARDS_MAX_XP_LEVELS = b.comment("Maximum levels for an xp_levels reward.")
+                .defineInRange("maxXpLevels", 20, 1, 10000);
+        REWARDS_MAX_RANDOM_BONUS = b.comment("Maximum random_bonus for an item reward.")
+                .defineInRange("maxRandomBonus", 8, 0, 9999);
+        REWARDS_AUTOCLAIM_DEFAULT = b.comment("Default autoclaim for rewards without an explicit autoclaim: default, disabled, enabled, no_toast, invisible.")
+                .defineInList("autoclaimDefault", "default", java.util.List.of("default", "disabled", "enabled", "no_toast", "invisible"));
+        REWARDS_ITEM_WHITELIST = b.comment("Item rewards must match this whitelist when non-empty. Entries are <namespace>:<item> or <namespace>:* .")
+                .defineListAllowEmpty("itemWhitelist", java.util.List.of(), StoryWeaverConfig::isValidItemRule);
+        REWARDS_ITEM_BLACKLIST = b.comment("Item rewards matching this blacklist are rejected. Entries are <namespace>:<item> or <namespace>:* .")
+                .defineListAllowEmpty("itemBlacklist", java.util.List.of("minecraft:command_block", "minecraft:barrier", "minecraft:structure_block", "minecraft:jigsaw", "minecraft:bedrock"), StoryWeaverConfig::isValidItemRule);
         b.pop();
 
         SPEC = b.build();
@@ -171,6 +226,68 @@ public final class StoryWeaverConfig {
         return name != null && chatIgnoredPlayers().contains(name);
     }
 
+    public static int eventSampleMaxPerWindow() {
+        return Math.max(0, EVENTS_SAMPLE_MAX_PER_WINDOW.get());
+    }
+
+    public static int eventSampleWindowSeconds() {
+        return Math.max(5, EVENTS_SAMPLE_WINDOW_SECONDS.get());
+    }
+
+    public static int rewardsMaxPerQuest() {
+        return Math.max(1, REWARDS_MAX_PER_QUEST.get());
+    }
+
+    public static int rewardsMaxItemCount() {
+        return Math.max(1, REWARDS_MAX_ITEM_COUNT.get());
+    }
+
+    public static int rewardsMaxXp() {
+        return Math.max(1, REWARDS_MAX_XP.get());
+    }
+
+    public static int rewardsMaxXpLevels() {
+        return Math.max(1, REWARDS_MAX_XP_LEVELS.get());
+    }
+
+    public static int rewardsMaxRandomBonus() {
+        return Math.max(0, REWARDS_MAX_RANDOM_BONUS.get());
+    }
+
+    public static String rewardsAutoclaimDefault() {
+        String v = REWARDS_AUTOCLAIM_DEFAULT.get();
+        return isAutoclaimValue(v) ? v : "default";
+    }
+
+    public static java.util.List<String> rewardsItemWhitelist() {
+        return itemRules(REWARDS_ITEM_WHITELIST.get());
+    }
+
+    public static java.util.List<String> rewardsItemBlacklist() {
+        return itemRules(REWARDS_ITEM_BLACKLIST.get());
+    }
+
+    private static boolean isAutoclaimValue(String v) {
+        return "default".equals(v) || "disabled".equals(v) || "enabled".equals(v)
+                || "no_toast".equals(v) || "invisible".equals(v);
+    }
+
+    private static boolean isValidItemRule(Object o) {
+        return o instanceof String s && s.length() <= 64
+                && s.matches("[a-z0-9_.-]+:(\\*|[a-z0-9_/.-]+)");
+    }
+
+    private static java.util.List<String> itemRules(java.util.List<? extends String> raw) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (String s : raw) {
+            String t = s == null ? "" : s.trim();
+            if (isValidItemRule(t) && !out.contains(t)) {
+                out.add(t);
+            }
+        }
+        return out;
+    }
+
     /** Whether the given event type is recorded into the /events feed. */
     public static boolean eventEnabled(String type) {
         return switch (type == null ? "" : type) {
@@ -181,6 +298,18 @@ public final class StoryWeaverConfig {
             case "chat" -> COLLECT_CHAT.get();
             case "player_message" -> EVENTS_PLAYER_MESSAGE.get();
             case "quest_completed" -> EVENTS_QUEST_COMPLETED.get();
+            case "dimension_change" -> EVENTS_DIMENSION_CHANGE.get();
+            case "craft" -> EVENTS_CRAFT.get();
+            case "smelt" -> EVENTS_SMELT.get();
+            case "item_pickup" -> EVENTS_ITEM_PICKUP.get();
+            case "mob_kill" -> EVENTS_MOB_KILL.get();
+            case "sleep" -> EVENTS_SLEEP.get();
+            case "night_start" -> EVENTS_NIGHT_START.get();
+            case "dawn_start" -> EVENTS_DAWN_START.get();
+            case "new_day" -> EVENTS_NEW_DAY.get();
+            case "block_place" -> EVENTS_BLOCK_PLACE.get();
+            case "block_break" -> EVENTS_BLOCK_BREAK.get();
+            case "event_summary" -> true;
             default -> true;
         };
     }
@@ -214,6 +343,27 @@ public final class StoryWeaverConfig {
         m.put("events.chat", COLLECT_CHAT.get());
         m.put("events.player_message", EVENTS_PLAYER_MESSAGE.get());
         m.put("events.quest_completed", EVENTS_QUEST_COMPLETED.get());
+        m.put("events.dimension_change", EVENTS_DIMENSION_CHANGE.get());
+        m.put("events.craft", EVENTS_CRAFT.get());
+        m.put("events.smelt", EVENTS_SMELT.get());
+        m.put("events.item_pickup", EVENTS_ITEM_PICKUP.get());
+        m.put("events.mob_kill", EVENTS_MOB_KILL.get());
+        m.put("events.sleep", EVENTS_SLEEP.get());
+        m.put("events.night_start", EVENTS_NIGHT_START.get());
+        m.put("events.dawn_start", EVENTS_DAWN_START.get());
+        m.put("events.new_day", EVENTS_NEW_DAY.get());
+        m.put("events.block_place", EVENTS_BLOCK_PLACE.get());
+        m.put("events.block_break", EVENTS_BLOCK_BREAK.get());
+        m.put("events.sampleMaxPerTypePerWindow", eventSampleMaxPerWindow());
+        m.put("events.sampleWindowSeconds", eventSampleWindowSeconds());
+        m.put("rewards.maxPerQuest", rewardsMaxPerQuest());
+        m.put("rewards.maxItemCount", rewardsMaxItemCount());
+        m.put("rewards.maxXp", rewardsMaxXp());
+        m.put("rewards.maxXpLevels", rewardsMaxXpLevels());
+        m.put("rewards.maxRandomBonus", rewardsMaxRandomBonus());
+        m.put("rewards.autoclaimDefault", rewardsAutoclaimDefault());
+        m.put("rewards.itemWhitelist", rewardsItemWhitelist());
+        m.put("rewards.itemBlacklist", rewardsItemBlacklist());
         m.put("ftb.writePermission", ftbWritePermission());
         return m;
     }
@@ -281,6 +431,51 @@ public final class StoryWeaverConfig {
             case "events.chat" -> COLLECT_CHAT.set(requireBool(key, value));
             case "events.player_message" -> EVENTS_PLAYER_MESSAGE.set(requireBool(key, value));
             case "events.quest_completed" -> EVENTS_QUEST_COMPLETED.set(requireBool(key, value));
+            case "events.dimension_change" -> EVENTS_DIMENSION_CHANGE.set(requireBool(key, value));
+            case "events.craft" -> EVENTS_CRAFT.set(requireBool(key, value));
+            case "events.smelt" -> EVENTS_SMELT.set(requireBool(key, value));
+            case "events.item_pickup" -> EVENTS_ITEM_PICKUP.set(requireBool(key, value));
+            case "events.mob_kill" -> EVENTS_MOB_KILL.set(requireBool(key, value));
+            case "events.sleep" -> EVENTS_SLEEP.set(requireBool(key, value));
+            case "events.night_start" -> EVENTS_NIGHT_START.set(requireBool(key, value));
+            case "events.dawn_start" -> EVENTS_DAWN_START.set(requireBool(key, value));
+            case "events.new_day" -> EVENTS_NEW_DAY.set(requireBool(key, value));
+            case "events.block_place" -> EVENTS_BLOCK_PLACE.set(requireBool(key, value));
+            case "events.block_break" -> EVENTS_BLOCK_BREAK.set(requireBool(key, value));
+            case "events.sampleMaxPerTypePerWindow" -> EVENTS_SAMPLE_MAX_PER_WINDOW.set(requireInt(key, value, 0, 10000));
+            case "events.sampleWindowSeconds" -> EVENTS_SAMPLE_WINDOW_SECONDS.set(requireInt(key, value, 5, 3600));
+            case "rewards.maxPerQuest" -> REWARDS_MAX_PER_QUEST.set(requireInt(key, value, 1, 32));
+            case "rewards.maxItemCount" -> REWARDS_MAX_ITEM_COUNT.set(requireInt(key, value, 1, 9999));
+            case "rewards.maxXp" -> REWARDS_MAX_XP.set(requireInt(key, value, 1, 100000));
+            case "rewards.maxXpLevels" -> REWARDS_MAX_XP_LEVELS.set(requireInt(key, value, 1, 10000));
+            case "rewards.maxRandomBonus" -> REWARDS_MAX_RANDOM_BONUS.set(requireInt(key, value, 0, 9999));
+            case "rewards.autoclaimDefault" -> {
+                String s = requireString(key, value).trim();
+                if (!isAutoclaimValue(s)) {
+                    throw new IllegalArgumentException("rewards.autoclaimDefault must be default, disabled, enabled, no_toast or invisible: " + s);
+                }
+                REWARDS_AUTOCLAIM_DEFAULT.set(s);
+            }
+            case "rewards.itemWhitelist", "rewards.itemBlacklist" -> {
+                java.util.List<String> out = new java.util.ArrayList<>();
+                for (Object o : requireList(key, value)) {
+                    String s = String.valueOf(o).trim();
+                    if (!isValidItemRule(s)) {
+                        throw new IllegalArgumentException(key + " entries must be <namespace>:<item> or <namespace>:* : " + s);
+                    }
+                    if (!out.contains(s)) {
+                        out.add(s);
+                    }
+                }
+                if (out.size() > 64) {
+                    throw new IllegalArgumentException(key + " accepts at most 64 entries");
+                }
+                if (key.equals("rewards.itemWhitelist")) {
+                    REWARDS_ITEM_WHITELIST.set(out);
+                } else {
+                    REWARDS_ITEM_BLACKLIST.set(out);
+                }
+            }
             case "ftb.writePermission" -> {
                 String s = requireString(key, value).trim();
                 if (!s.equals("off") && !s.equals("ai_only") && !s.equals("all")) {
@@ -410,6 +605,30 @@ public final class StoryWeaverConfig {
         boolean evChat = boolValue(parsed, "settings.collectChat", true);
         boolean evMsg = boolValue(parsed, "events.player_message", true);
         boolean evQuest = boolValue(parsed, "events.quest_completed", true);
+        boolean evDim = boolValue(parsed, "events.dimension_change", true);
+        boolean evCraft = boolValue(parsed, "events.craft", false);
+        boolean evSmelt = boolValue(parsed, "events.smelt", false);
+        boolean evPickup = boolValue(parsed, "events.item_pickup", false);
+        boolean evMobKill = boolValue(parsed, "events.mob_kill", true);
+        boolean evSleep = boolValue(parsed, "events.sleep", true);
+        boolean evNight = boolValue(parsed, "events.night_start", true);
+        boolean evDawn = boolValue(parsed, "events.dawn_start", true);
+        boolean evNewDay = boolValue(parsed, "events.new_day", true);
+        boolean evPlace = boolValue(parsed, "events.block_place", false);
+        boolean evBreak = boolValue(parsed, "events.block_break", false);
+        int sampleMax = intRange(parsed, "events.sampleMaxPerTypePerWindow", 30, 0, 10000);
+        int sampleWindow = intRange(parsed, "events.sampleWindowSeconds", 60, 5, 3600);
+        int rwMaxPerQuest = intRange(parsed, "rewards.maxPerQuest", 8, 1, 32);
+        int rwMaxItemCount = intRange(parsed, "rewards.maxItemCount", 64, 1, 9999);
+        int rwMaxXp = intRange(parsed, "rewards.maxXp", 500, 1, 100000);
+        int rwMaxXpLevels = intRange(parsed, "rewards.maxXpLevels", 20, 1, 10000);
+        int rwMaxRandomBonus = intRange(parsed, "rewards.maxRandomBonus", 8, 0, 9999);
+        String rwAutoclaim = stringValue(parsed, "rewards.autoclaimDefault", "default").trim();
+        if (!isAutoclaimValue(rwAutoclaim)) {
+            throw new IllegalArgumentException("rewards.autoclaimDefault must be default, disabled, enabled, no_toast or invisible: " + rwAutoclaim);
+        }
+        List<String> rwWhite = itemRuleList(parsed, "rewards.itemWhitelist", List.of());
+        List<String> rwBlack = itemRuleList(parsed, "rewards.itemBlacklist", List.of("minecraft:command_block", "minecraft:barrier", "minecraft:structure_block", "minecraft:jigsaw", "minecraft:bedrock"));
         String ftbWrite = stringValue(parsed, "ftb.writePermission", "ai_only").trim();
         if (!ftbWrite.equals("off") && !ftbWrite.equals("ai_only") && !ftbWrite.equals("all")) {
             throw new IllegalArgumentException("ftb.writePermission must be off, ai_only or all: " + ftbWrite);
@@ -434,6 +653,27 @@ public final class StoryWeaverConfig {
         COLLECT_CHAT.set(evChat);
         EVENTS_PLAYER_MESSAGE.set(evMsg);
         EVENTS_QUEST_COMPLETED.set(evQuest);
+        EVENTS_DIMENSION_CHANGE.set(evDim);
+        EVENTS_CRAFT.set(evCraft);
+        EVENTS_SMELT.set(evSmelt);
+        EVENTS_ITEM_PICKUP.set(evPickup);
+        EVENTS_MOB_KILL.set(evMobKill);
+        EVENTS_SLEEP.set(evSleep);
+        EVENTS_NIGHT_START.set(evNight);
+        EVENTS_DAWN_START.set(evDawn);
+        EVENTS_NEW_DAY.set(evNewDay);
+        EVENTS_BLOCK_PLACE.set(evPlace);
+        EVENTS_BLOCK_BREAK.set(evBreak);
+        EVENTS_SAMPLE_MAX_PER_WINDOW.set(sampleMax);
+        EVENTS_SAMPLE_WINDOW_SECONDS.set(sampleWindow);
+        REWARDS_MAX_PER_QUEST.set(rwMaxPerQuest);
+        REWARDS_MAX_ITEM_COUNT.set(rwMaxItemCount);
+        REWARDS_MAX_XP.set(rwMaxXp);
+        REWARDS_MAX_XP_LEVELS.set(rwMaxXpLevels);
+        REWARDS_MAX_RANDOM_BONUS.set(rwMaxRandomBonus);
+        REWARDS_AUTOCLAIM_DEFAULT.set(rwAutoclaim);
+        REWARDS_ITEM_WHITELIST.set(rwWhite);
+        REWARDS_ITEM_BLACKLIST.set(rwBlack);
         FTB_WRITE_PERMISSION.set(ftbWrite);
         SPEC.save();
         return "narration=" + (narration ? "on" : "off") + ", language=" + language
@@ -441,6 +681,8 @@ public final class StoryWeaverConfig {
                 + ", maxPerMinute=" + maxPerMinute + ", triggerPrefix=" + prefix
                 + ", responseMode=" + responseMode + ", ignoredPlayers=" + ignored
                 + ", ftbWritePermission=" + ftbWrite
+                + ", eventsSample=" + sampleMax + "/" + sampleWindow + "s"
+                + ", rewards.maxPerQuest=" + rwMaxPerQuest + ", autoclaimDefault=" + rwAutoclaim
                 + " (bridge host/port/token changes need a restart)";
     }
 
@@ -479,6 +721,38 @@ public final class StoryWeaverConfig {
             return n.intValue();
         }
         throw new IllegalArgumentException(path + " must be an integer");
+    }
+
+    private static int intRange(CommentedConfig c, String path, int def, int min, int max) {
+        int v = intValue(c, path, def);
+        if (v < min || v > max) {
+            throw new IllegalArgumentException(path + " must be " + min + "-" + max + ": " + v);
+        }
+        return v;
+    }
+
+    private static List<String> itemRuleList(CommentedConfig c, String path, List<String> def) {
+        Object v = raw(c, path);
+        if (v == null) {
+            return def;
+        }
+        if (!(v instanceof List<?> list)) {
+            throw new IllegalArgumentException(path + " must be a list");
+        }
+        List<String> out = new ArrayList<>();
+        for (Object o : list) {
+            String s = String.valueOf(o).trim();
+            if (!isValidItemRule(s)) {
+                throw new IllegalArgumentException(path + " entries must be <namespace>:<item> or <namespace>:* : " + s);
+            }
+            if (!out.contains(s)) {
+                out.add(s);
+            }
+        }
+        if (out.size() > 64) {
+            throw new IllegalArgumentException(path + " accepts at most 64 entries");
+        }
+        return out;
     }
 
     private StoryWeaverConfig() {
