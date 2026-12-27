@@ -16,13 +16,17 @@
 - 验收证据：`docments/evidence/R25-fix-ftb-reload.txt`；实机 runClient28（单机 New World）：进度基线 total 12、打一把铁镐 0/1 → `/give @s minecraft:iron_pickaxe 1` 完成（total 13，事件 seq3 quest_completed）→ 立即 `POST /ftb/reload`（`{"ok":true,...,"chapters":7,"quests":19}`）→ 复查 progress 仍 completed、total 13；队伍 snbt mtime 11:14:52 更新。`./gradlew test compileJava` BUILD SUCCESSFUL（全测试 PASSED）。
 - 偏差：单机（无 /publish、Dev 单人）下验证；R24 的两人在线场景未重测（同属该队伍 TeamData，行为一致）。
 
-### 待办 ② DSH 设置页截图（待做）
+### 待办 ② DSH 设置页截图（等用户提供）
 ### 待办 ③ 干净 profile 首次安装实测（✅ 等价实测 2026-12-27 11:23）
 - 限制：桌面端单实例锁（不能另起第二个 DSH）、无 PATH 上的 `dsh` CLI，无法在全新空白 profile 实测。等价实测在当前 profile：`remove_bundle @local/storyweaver-dsh` → 单次 `install_bundle target=D:\JAVA项目\拼好整合包\dsh-plugin\storyweaver-dsh`，不手改 profile 文件。
 - 结果：remove 后 `application:"applied"`、profile package.json 无 storyweaver、`POST /api/storyweaver/describe` HTTP 404；install 后 `application:"applied"`（bundle `@local/storyweaver-dsh` 0.1.0，pnpm `link:` 装入），describe HTTP 200 revision 16（值同前）、`/test` ok（world New World、latestSeq 3），`!R25 reinstall check` 触发实时 `player_message`→进程内 waker（lastWakeMs 1798341777425，约 1s 内）→ AI 调 storyweaver_* 工具并中文 say（11:23:10 日志），无手工 node/bridge 进程。
 - 证据：`docments/evidence/R25-reinstall-clean.txt`（pre/remove/post 状态、plugin_manager 结果、live wake 日志与会话摘录）。
 - 偏差/警告：pnpm 对 link 依赖报 peer 警告（@deepseek-ai/schemastery/dsh-settings/dsh-tools/react 由宿主 app.asar 运行时提供，实测正常）；better-sidebar 既有 import 报错仍出现（无关）；全新 profile 未实测（限制如此）。
-### 待办 ④ S7 建议（待做）
+### 待办 ④ S7（1.21.1 NeoForge）立项建议（✅ 2026-12-27 11:25，交用户决定）
+- **建议：立项，但用一轮 spike 作 go/no-go，即块 6（R26–R30）**。理由：S7 是阶段结束线最后一块拼图；块 5 之后 mod 只剩 HTTP 契约 + mod 自身逻辑，DSH 插件已完全不依赖独立 bridge，迁移正好检验这条分界（预期插件零改动，只可能改 mod 地址/端口配置）；AI ADD MODS（第二阶段）依赖稳定底座，应排在 S7 之后（不建议现在并行启动）。
+- **R26（spike，1 轮）**：JDK21 + NeoForge 1.21.1 MDK（ModDevGradle/NeoGradle）空壳 mod 编译并进世界；`/storyweaver status` 与 `GET /state`、`/events` 存活（HTTP 契约零改动）；核对 FTB Quests/Library/Teams/Architectury 1.21.1 版本可得性、Architectury 完成事件挂点（`ObjectCompletedEvent.QUEST`）与 FTB `ServerQuestFile.saveNow()`；验证 DSH 插件仅改配置即可连上。
+- **go/no-go 门**：R26 通过 → R27 配置/自定义页面/事件采集 + JUnit；R28 FTB 接入（读工具 + 写章 + reload + quest_completed + saveNow flush）；R29 真实游玩全链路复验（含双端）；R30 S1–S7 收口 + 块 6 汇报。R26 未过（关键依赖缺失或事件系统不可用）→ 记录阻塞点，收尾为「S7 暂缓，留在 Forge 1.20.1」，请用户决定是否转向 AI ADD MODS。
+- **代价/风险**：约 1 块（5 轮）；风险中高，集中在 FTB 1.21.1 四件套版本与 remap 工具链（原 `DevRemap`/`mixin-srg.srg` 方案需重做或替换）、事件 API 变化（`GameEvents`、`FtbQuests` 反射挂点）、自定义配置页/按键 API 微调（`client/StoryWeaverConfigScreen`）；`core/`、`StoryBook`、`BridgeServer` 与 DSH 插件预期基本不动。结论：请用户决定是否立项块 6；若同意，按 R26 spike 起（详细计划在立项前给出）。
 
 ## R25 — 全链路复验 + 阶段结束线收口 + 块 5 汇报（2026-12-27）
 
@@ -926,3 +930,4 @@
 - 2026-12-27 用户 m08840「先完成这些待办」：resume 块 5 goal（rev4 active），作为块 5 遗留收尾（不改 goal 范围）：① 修 ftb_reload 后任务进度回退缺陷并复验；② DSH 设置页真机截图（用户在场可再次请求 CUA 授权）；③ 干净 profile 首次安装实测；④ S7 立项建议交用户决定。新要求先记本决策日志，再改文档/代码。
 - 2026-12-27 块 5 待办 ①：FtbQuests.reload() 先 saveNow() 落盘再 reload（修 FTB TeamData 懒落盘导致 reload 覆盖内存回退进度）；实机 runClient28 验证（give 完成→reload 后保持完成）+ 证据 R25-fix-ftb-reload.txt。
 - 2026-12-27 块 5 待办 ③：干净 profile 无法实测（桌面单实例+无 CLI）→ 当前 profile remove_bundle→install_bundle（workspace 目录单次安装）等价实测通过：describe rev16、/test ok、live player_message 唤醒 1s 内、AI 中文 say；证据 R25-reinstall-clean.txt。
+- 2026-12-27 块 5 待办 ④：S7 建议 = 立项块 6（R26–R30）但以 R26 一轮 spike 作 go/no-go（NeoForge 1.21.1 空壳 + /state 存活 + FTB 1.21.1 依赖与事件挂点核对）；风险中高、约 1 块；AI ADD MODS 排在 S7 后；交用户决定。
