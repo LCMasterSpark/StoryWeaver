@@ -62,6 +62,7 @@ window.__ModuleLoader__.load({
       var v = value || {};
       return {
         modUrl: String(v.modUrl == null ? MOD_URL_DEFAULT : v.modUrl),
+        runDir: String(v.runDir == null ? "" : v.runDir),
         tokenInput: "",
         wakerEnabled: v.wakerEnabled !== false,
         wakeTypes: Array.isArray(v.wakeTypes) ? v.wakeTypes.join(", ") : WAKE_TYPES_DEFAULT.join(", "),
@@ -153,6 +154,7 @@ window.__ModuleLoader__.load({
           var minWake = Number(form.minWakeIntervalMs);
           if (!Number.isFinite(minWake) || minWake < 0 || minWake > 600000) throw new Error("最小唤醒间隔需为 0-600000 ms");
           addSet("modUrl", modUrl, String(loaded.modUrl == null ? MOD_URL_DEFAULT : loaded.modUrl));
+          addSet("runDir", String(form.runDir || "").trim(), String(loaded.runDir == null ? "" : loaded.runDir));
           addSet("wakerEnabled", !!form.wakerEnabled, loaded.wakerEnabled !== false);
           var wakeTypes = parseWakeTypes(form.wakeTypes);
           if (wakeTypes.length === 0) throw new Error("唤醒类型不能为空");
@@ -271,6 +273,11 @@ window.__ModuleLoader__.load({
             h("div", { style: S.grid },
               h("label", { style: S.label }, "mod 地址"),
               h("input", { style: S.input, type: "text", value: form.modUrl, spellCheck: false, onChange: function (e) { patch("modUrl", e.target.value); } }),
+              h("label", { style: S.label }, "游戏目录 runDir（可选）"),
+              h("div", null,
+                h("input", { style: S.input, type: "text", value: form.runDir, spellCheck: false, placeholder: "留空 = 仓库 mod/run", onChange: function (e) { patch("runDir", e.target.value); } }),
+                h("div", { style: S.hint }, "快照与经验库所在的 gameDir（外部启动器/整合包样本用）；留空默认仓库 mod/run。")
+              ),
               h("label", { style: S.label }, "访问 token"),
               h("div", null,
                 h("input", { style: S.input, type: "password", autoComplete: "off", value: form.tokenInput, placeholder: "留空 = 沿用已保存的 token 或 mod 配置中的 token", onChange: function (e) { patch("tokenInput", e.target.value); } }),

@@ -1,0 +1,105 @@
+PASS normalizeModUrl strips trailing slash
+PASS 14 mod tools exported
+PASS 3 snapshot tools exported
+PASS autoSnapshotName valid and bounded
+PASS autoSnapshotName collision suffix
+PASS autoSnapshotName truncates long filename
+PASS ftb_guide returns vocabulary manual
+PASS ftb_write_chapter schema exposes R27 fields
+PASS ftb_write_chapter schema exposes R28 fields
+PASS get_state returns raw text
+PASS get_events passes since/limit
+PASS get_events query
+PASS say posts message
+PASS title posts title/stay
+PASS ftb_list_quests prefers code
+PASS ftb_get_progress passes player
+PASS ftb_reload posted
+PASS ftb_write_chapter forwards body
+PASS story_set_worldview body
+PASS remaining get tools hit mod
+PASS snapshot_create ok
+PASS snapshot_list sees pre-r22
+PASS story-only restore
+PASS story-only leaves quests/config
+PASS full restore ok
+PASS full restore files
+PASS full restore reloads ftb once
+PASS broken live create leaves no dir
+PASS loadState defaults
+PASS saveState atomic (no .tmp left)
+PASS defaultStateFile uses DSH_HOME
+PASS questKey sorts players
+PASS WAKE_TYPES default six
+PASS syncEpoch world change resets
+PASS syncEpoch epoch reset
+PASS buildPrompt names native tools
+PASS buildPrompt no channels
+PASS no hits advances lastSeq, no session
+PASS hit wakes session
+PASS prompt mentions event + native tool
+PASS state after wake
+PASS failure rebuilds session + retries once
+PASS double failure does not advance lastSeq
+PASS retry after double failure recovers
+PASS quest dedupe collapses batch duplicate
+PASS quest dedupe across ticks suppresses wake
+PASS new quest key wakes
+PASS min interval defers and keeps lastSeq
+PASS after interval merged wake
+PASS pagination reads all pages
+PASS world change resets epoch + session
+PASS quest key cap constant
+PASS startWakerLoop wakes + saves state
+PASS sanitize strips tags and adds [DS] prefix
+PASS sanitize does not double prefix
+PASS sanitize empty becomes placeholder
+PASS sanitizeNarrationArgs say
+PASS sanitizeNarrationArgs title falls back to subtitle
+PASS 8 presets with expected ids
+PASS dev preset keeps special tags, others strip
+PASS presets never contain connection fields
+PASS plugin preset keys are whitelisted
+PASS preset summaries list
+PASS abstract preset carries a warning
+PASS language zh_cn rejects pure English
+PASS language zh_cn accepts Chinese with names
+PASS language zh_cn rejects mixed mostly-English
+PASS language en_us rejects Chinese
+PASS language en_us accepts English
+PASS validateNarrationArgsLanguage checks subtitle
+PASS player_message wakes and records lastDialogueMs
+PASS dialogue min interval defers player_message
+PASS dialogue wakes again after interval
+PASS prompt mentions sanitizing when keepSpecialTags=false
+PASS prompt omits sanitizing line when keepSpecialTags=true
+PASS quality gate accepts a valid chapter
+PASS quality gate rejects empty tasks
+PASS quality gate rejects command rewards
+PASS quality gate rejects blacklisted items
+PASS quality gate rejects over-limit reward amounts
+PASS quality gate rejects unknown dependency + duplicate title
+PASS quality gate rejects self dependency
+PASS learningFileFor is world scoped
+PASS learning store defaults empty
+PASS addLearning auto-status: normal kind active, high-impact low confidence pending
+PASS injectLearnings includes active only and ranks relevant first
+PASS setLearningStatus activates pending entry
+PASS updateLearning edits text/confidence
+PASS learning store round-trips through disk
+PASS runLearningAction set_status persists
+PASS rollback restores previous state
+PASS clear archives entries
+PASS rollback after clear restores entries
+PASS maxEntries evicts when over cap
+PASS compactLearnings enforces cap
+PASS runLearningAction list filters by kind
+PASS metrics file starts empty
+PASS bumpMetric accumulates counters and categories
+PASS resetMetrics clears counters
+PASS defaultMetricsFile respects DSH_HOME
+PASS buildPrompt injects learnings section
+PASS buildPrompt respects learningEnabled=false
+PASS wakeOnce passes learningProvider text into prompt
+
+103 checks passed

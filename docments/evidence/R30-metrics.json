@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "counters": {
+    "learningAdded": 6,
+    "writeAttempts": 6,
+    "writeGateRejected": 2,
+    "writeSuccess": 3,
+    "learningInjected": 2,
+    "wakeSucceeded": 4,
+    "learningUpdated": 1,
+    "wakeFailed": 306,
+    "writeFirstTrySuccess": 2
+  },
+  "errorCategories": {
+    "tasks": 2,
+    "waker": 306
+  },
+  "updatedAtMs": 1798403697282
+}

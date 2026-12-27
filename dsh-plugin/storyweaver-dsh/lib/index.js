@@ -43,6 +43,7 @@ const DEFAULTS = {
   qualityGateRetries: 2,
   learningMaxEntries: 80,
   learningInjectLimit: 5,
+  runDir: '',
 };
 
 export const Config = z.object({
@@ -63,6 +64,7 @@ export const Config = z.object({
   qualityGateRetries: z.number().default(DEFAULTS.qualityGateRetries).volatile(),
   learningMaxEntries: z.number().default(DEFAULTS.learningMaxEntries).volatile(),
   learningInjectLimit: z.number().default(DEFAULTS.learningInjectLimit).volatile(),
+  runDir: z.string().default(DEFAULTS.runDir).volatile(),
 });
 
 function log(...args) {
@@ -74,10 +76,10 @@ function log(...args) {
 }
 
 /** Token source: plugin config token, else env, else the mod's common TOML (loopback token). */
-function readModToken() {
+function readModToken(runDir) {
   if (process.env.STORYWEAVER_TOKEN) return process.env.STORYWEAVER_TOKEN;
   try {
-    const text = fs.readFileSync(MOD_CONFIG, 'utf8');
+    const text = fs.readFileSync(path.join(runDir || RUN_DIR, 'config', 'storyweaver-common.toml'), 'utf8');
     const m = /^\s*token\s*=\s*"([^"]*)"/m.exec(text);
     return m ? m[1] : '';
   } catch {
@@ -86,7 +88,12 @@ function readModToken() {
 }
 
 function effectiveToken(value) {
-  return (value && value.token) || readModToken();
+  return (value && value.token) || readModToken(resolveRunDir(value));
+}
+
+function resolveRunDir(value) {
+  const raw = String((value && value.runDir) || '').trim();
+  return raw ? path.resolve(raw) : RUN_DIR;
 }
 
 function normalizeModUrl(raw) {
@@ -340,7 +347,8 @@ export function apply(ctx) {
     const publicValue = () => ({ ...currentValue(), token: '' });
     const modCtx = () => {
       const value = currentValue();
-      return { modUrl: normalizeModUrl(value.modUrl), token: effectiveToken(value), runDir: RUN_DIR, snapshotRoot: SNAPSHOT_ROOT };
+      const runDir = resolveRunDir(value);
+      return { modUrl: normalizeModUrl(value.modUrl), token: effectiveToken(value), runDir, snapshotRoot: path.join(runDir, '.snapshots') };
     };
     const modConfigOf = async (value) => {
       const data = await modJson(value, 'GET', '/config');
@@ -393,7 +401,7 @@ export function apply(ctx) {
     const ALLOWED_PATHS = new Set([
       'modUrl', 'token', 'wakerEnabled', 'wakeTypes', 'pollMs', 'minWakeIntervalMs', 'persona',
       'dialogueMinIntervalSeconds', 'newTaskCooldownSeconds', 'maxNewTasksPerWake', 'maxNewTasksPerHour',
-      'rewardRulePreset', 'learningEnabled', 'keepSpecialTags', 'qualityGateRetries', 'learningMaxEntries', 'learningInjectLimit',
+      'rewardRulePreset', 'learningEnabled', 'keepSpecialTags', 'qualityGateRetries', 'learningMaxEntries', 'learningInjectLimit', 'runDir',
     ]);
     const VALIDATORS = {
       modUrl: (v) => {
@@ -417,6 +425,11 @@ export function apply(ctx) {
         return n;
       },
       persona: (v) => String(v ?? ''),
+      runDir: (v) => {
+        const s = String(v ?? '').trim();
+        if (s && !path.isAbsolute(s)) throw new Error('runDir must be an absolute path');
+        return s;
+      },
       dialogueMinIntervalSeconds: (v) => {
         const n = Number(v);
         if (!Number.isFinite(n) || n < 0 || n > 3600) throw new Error('dialogueMinIntervalSeconds must be 0-3600');
@@ -635,7 +648,7 @@ export function apply(ctx) {
         run: async ({ mctx, value, args }) => {
           const a = args && typeof args === 'object' ? args : {};
           const world = await resolveCurrentWorld(mctx);
-          const file = learningFileFor(RUN_DIR, world);
+          const file = learningFileFor(resolveRunDir(currentValue()), world);
           const result = runLearningAction(file, a, { maxEntries: Number(value.learningMaxEntries) || DEFAULTS.learningMaxEntries });
           const action = a.action || 'add';
           if (action === 'add') safeBump('learningAdded', 1);
@@ -843,7 +856,7 @@ export function apply(ctx) {
               }
               if (!world) return '';
               try {
-                const store = loadLearningStore(learningFileFor(RUN_DIR, world));
+                const store = loadLearningStore(learningFileFor(resolveRunDir(currentValue()), world));
                 const contextText = world + ' ' + (events || []).map((e) => e.type + ' ' + JSON.stringify(e.data || {})).join(' ');
                 const text = injectLearnings(store, contextText, { limit: Number(v.learningInjectLimit) || DEFAULTS.learningInjectLimit });
                 if (text) safeBump('learningInjected', 1);

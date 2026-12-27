@@ -1,0 +1,96 @@
+{
+	default_hide_dependency_lines: false
+	default_quest_shape: ""
+	filename: "arctic_echo"
+	group: ""
+	id: "6725AE11E9D40965"
+	order_index: 0
+	quest_links: [ ]
+	quests: [
+		{
+			dependencies: ["3B585DE77EC6BEBD"]
+			description: [
+				"北极基地的走廊里只剩下风机低沉的嗡鸣。"
+				"确认你已身处基地内部，再决定往哪里走。"
+			]
+			entity_vis_size: 1.0f
+			id: "2B935D0ACF9919D2"
+			rewards: [{
+				id: "4744F4C7EEDF785A"
+				type: "xp"
+				xp: 30
+			}]
+			subtitle: "序章·雪原上的回响"
+			tasks: [{
+				id: "24607BF177963D93"
+				title: "在北极基地内站稳脚跟"
+				type: "checkmark"
+			}]
+			title: "冰原上的第一道足迹"
+			x: 0.0d
+			y: 0.0d
+		}
+		{
+			dependencies: ["2B935D0ACF9919D2"]
+			description: [
+				"拉普拉斯把通往主世界的传送凭证留在了基地里。"
+				"任务书的序章会指引你找到它。"
+			]
+			entity_vis_size: 1.0f
+			id: "780537E883F37018"
+			rewards: [
+				{
+					auto: "enabled"
+					count: 2
+					id: "6474E4AFA79D91A5"
+					item: "minecraft:bread"
+					type: "item"
+				}
+				{
+					id: "325E1899C87E4B6A"
+					type: "xp"
+					xp: 50
+				}
+			]
+			subtitle: "锚点计划的下一枚钥匙"
+			tasks: [{
+				id: "1774DB0A24013510"
+				title: "拿到拉普拉斯遗留的传送凭证"
+				type: "checkmark"
+			}]
+			title: "取回拉普拉斯的凭证"
+			x: 3.0d
+			y: 0.0d
+		}
+		{
+			dependencies: ["2B935D0ACF9919D2"]
+			description: [
+				"冰雪不会等人，但一盏灯可以替你守住一小块暖意。"
+				"收集一点木材或者火把，为接下来的长夜做准备。"
+			]
+			entity_vis_size: 1.0f
+			id: "2C530B841484CF26"
+			optional: true
+			rewards: [{
+				auto: "enabled"
+				count: 4
+				id: "54D9CFD82D5D766B"
+				item: "minecraft:torch"
+				type: "item"
+			}]
+			subtitle: "支线·冰原上的余温"
+			tasks: [{
+				count: 4L
+				id: "1F209E64AE3D9C5C"
+				item: "minecraft:torch"
+				title: "火把"
+				type: "item"
+			}]
+			title: "留一盏灯"
+			x: 3.0d
+			y: 3.0d
+		}
+	]
+	subtitle: ["来自拉普拉斯的回声"]
+	title: "冰原的余温"
+}

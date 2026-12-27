@@ -1,0 +1,5 @@
+{ id: "248176DC703DB446", group: "", order_index: 0, filename: "echo_beneath_ice", title: "冰原下的回声", subtitle: ["第三夜·低频的应答"], quests: [
+    { id: "42E9B62BD62A294F", title: "循声而下", subtitle: "冰层之下，有什么在应答", description: ["夜风把低频的回声送进基地走廊，一下，又一下。", "它不来自拉普拉斯的凭证，而来自冰层更深处。", "顺着声音走一段，听清它到底在说什么。"], x: 6.0d, y: 0.0d, dependencies: ["3B585DE77EC6BEBD"], tasks: [{ id: "07CDCED703A15E62", type: "checkmark", title: "在基地深处听清那道回声" }], rewards: [{ id: "13F463DFC223E184", type: "xp", xp: 40, auto: "default" }] },
+    { id: "6773782BE77C139B", title: "给回声一个回答", subtitle: "灯火是最诚实的信号", description: ["沉睡的锚点只认得光。", "带上足够多的火把，把它们点亮，让冰原知道有人来过。"], x: 9.0d, y: 0.0d, dependencies: ["42E9B62BD62A294F"], tasks: [{ id: "6112A28F779175ED", type: "item", title: "火把", item: "minecraft:torch", count: 8L }], rewards: [{ id: "0AA47B5109761FBA", type: "xp", xp: 50, auto: "default" }, { id: "28BFA02486917C0F", type: "item", item: "minecraft:bread", count: 2, auto: "enabled" }] }
+  ]
+}

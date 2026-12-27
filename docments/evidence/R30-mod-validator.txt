@@ -1,0 +1,3 @@
+cycle status=400 body={"ok":false,"error":"dependency cycle detected: 任务甲 -> 任务乙 -> 任务甲"}
+unknown status=400 body={"ok":false,"error":"unknown dependency for quest \"任务丙\": DEADBEEFDEADBEEF (use an existing 16-hex quest code or a key from this chapter; see storyweaver_ftb_guide)"}
+self status=400 body={"ok":false,"error":"quest \"任务丁\" cannot depend on itself"}

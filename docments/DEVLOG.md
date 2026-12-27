@@ -4,6 +4,54 @@
 
 ---
 
+## R30 — 样本整合包「逆转未来2.3.3」全链路复验 + S1–S7 核对 + 块 6 汇报（2026-12-28）
+
+**目标**：块 6 第 5 轮：以测试样本整合包（`D:\PCL\.minecraft\versions\逆转未来2.3.3`，237 jar / `/state` mods 257 条 / 48 章既有任务书）实机复验「真实事件 → 唤醒 → AI 按预设写章（前置/奖励/嵌合原任务 code）→ 自动快照 + 质量门 → reload → 游戏内任务书可见」；做一次学习对照（先失败/被拒并 learn → 下次唤醒注入经验 → 首试通过）；故障路径抽测（坏章节校验失败 / 快照回滚）；S1–S7 核对（S7 标块 7）；块 6 汇报。
+
+**不做**：不在样本整合包上跑第二客户端（内存限制，见偏差）；不改 mod HTTP 契约；不把样本世界并入开发 `mod/run`（插件新增 `runDir` 设置项按样本 run 目录独立指向）；不做 S7 迁移；不动既有 48 章原任务书（AI 仅新建章节）。
+
+**验收标准**（PLAN.md R30）：证据 `docments/evidence/R30-*`；全链路数据与截图；S1–S7 核对表；块 6 汇报等用户确认。
+
+**改动**：
+- 插件 `dsh-plugin/storyweaver-dsh/lib/index.js`：新增 `runDir` 设置字段（`DEFAULTS.runDir: ''`、`Config.runDir`、`resolveRunDir(value)` 空白回退 `mod/run`、`modCtx()` 的 `runDir`/`snapshotRoot` 跟随、`ALLOWED_PATHS` + `VALIDATORS.runDir` 必须绝对路径）；`readModToken(runDir)` 按 `path.join(runDir || RUN_DIR, 'config', 'storyweaver-common.toml')` 读 token、`effectiveToken(value)` 改用 `resolveRunDir(value)`（样本 config 的 token 为 `2bb3e146…`，与开发世界不同）；**修复 R30 实机发现的 bug**：`learningProvider` 里 `learningFileFor(RUN_DIR, world)` 改为 `learningFileFor(resolveRunDir(currentValue()), world)`（此前 wake2 提示始终「暂无活跃经验条目」、learningInjected 不增）。
+- 插件 `lib/client.js`：设置表单新增 `runDir` 输入框（留空 = 仓库 `mod/run`，提示快照与经验库所在目录）。
+- mod 侧：本轮未改 Java 代码（沿用 R28/R29 构建）；为样本整合包按 R23 手动/本地流程构建并复制 `storyweaver-0.1.0.jar` 到样本 `mods/`（`./gradlew jar` + JDK17 手动执行 renamer；plugin 用 renamer JDK8 处理中文路径乱码失败）。
+- 工具/环境：样本客户端用 PCL 生成的启动命令行加 `--quickPlaySingleplayer "新的世界"` 直接进存档；Win+Ctrl+Shift+B 图形重置规避 GL 白屏；hwnd 为 `0x1a1002`（1708034，窗口 rect 842,515,876,536）；聊天/命令用 `tools/tw/posttype.py`，焦点切换用 Alt-trick + ShowWindow/SetForegroundWindow（`SetProcessDpiAwarenessContext(c_void_p(-4))`）。
+- 实机过程见**验收证据**；`docments/evidence/R30-*` 共 19 个文件；`node test/test.mjs` 103 checks、`./gradlew test` 35 tests 0 failures。
+
+**验收证据**：
+- 插件/模组回归：`R30-plugin-tests.txt`（103 checks passed）、`R30-junit.txt`（35 tests, 0 failures）。
+- 样本状态与任务书：`R30-state.json`（world 新的世界、mods 257、dimensions 43、eventSwitches 18、rewardRules 标准）、`R30-chapters.json`（50 章：原 48 章 + AI 2 章）。
+- 全链路（自动唤醒）：`player_join`（seq2）→ 进程内 waker 唤醒（会话 `session-2b0a0108-70a8-49e6-8c94-c2613dc2f2c0`，cwd 仓库、preset storyweaver）→ `storyweaver_get_state/get_events/story_get/ftb_list_chapters/ftb_get_progress` → `story_set_worldview`（锚点计划/拉普拉斯/北极基地）→ `story_open_chapter`（序章·雪原上的回响）→ `story_add_summary` → `storyweaver_ftb_guide` → **`ftb_write_chapter` 写 `arctic_echo`「冰原的余温」**（3 quests：`wake` 冰原上的第一道足迹 code 2B935D0ACF9919D2 依赖原任务 code `3B585DE77EC6BEBD`（序章「前往北极基地内部」已完成）、checkmark + reward xp 30；`oath` 取回拉普拉斯的凭证 依赖 wake、reward item minecraft:bread ×2 `auto:enabled` + xp 50；`optional` 支线「留一盏灯」item task torch ×4、reward torch ×4 `auto:enabled`）→ `ftb_reload`（49 章 2192 题）→ `title`/`say` → `learn add`（l1 world_fact 0.8）；全部 `isError=false`。`R30-wake-session.txt`。
+- 自动快照/审计/清单：`auto-arctic_echo-20261228-042247`（`R30-snapshots.txt`）；`R30-manifest.json`（arctic_echo origin ai create chapterCode 6725AE11E9D40965）、`R30-audit.jsonl`（create，diff quests added 3、dependencies added 3，counts questsBefore 0 → questsAfter 3）；`R30-arctic_echo.snbt`（真字段 dependencies/rewards/optional/auto 等）；`R30-story.json`（worldview/tone/章节 active/summary）。
+- 游戏内可见：`R30-questbook.png`（`/ftbquests open_book 6725AE11E9D40965` 后任务书打开「冰原的余温」章节，章节列表首位、3 个任务节点+连线）；`R30-log-ds.txt`（latest.log `[DS] 风雪在北极基地的铁壁上敲了一整夜…` 服务端与客户端 ChatComponent 均带 `[DS]` 前缀，非 Dev 清洗生效）；`R30-echo_beneath_ice.snbt`（第二次 AI 新章，见下）。
+- 学习对照（同一会话续跑，DSH 环境）：① `R30-gate-session.txt`（session-98a2bd9e，standard）：AI 故意传缺 tasks 的 `r30_gate_probe` → 质量门拒 `quests[0].tasks: tasks must contain at least 1 task`（attempt 1/3，AI 未重试）→ `storyweaver_learn add kind=pitfall`（l2 active 0.9）→ `metrics` 显示 writeGateRejected 2、tasks 2、learningAdded 4。② chat `!R30 第二夜…` 触发 wake2（seq3/4）→ AI `story_add_summary`、`say`、`learn add player_preference`（l3 active 0.75）；本轮提示仍「暂无活跃经验条目」→ 查得 learningProvider 读开发 runDir bug，修后重载。③ 再次 chat `!R30 第三夜：请在任务书里添一个新任务` 触发 wake3（期间真实 `night_start` 事件 seq5）→ `R30-wake3-prompt.txt` 显示【经验库（按相关性注入…）】含 `[world_fact 0.80]`、`[pitfall 0.90]` 等条目；AI **首试即通过**写新章 `echo_beneath_ice`「冰原下的回声」（chapter code 248176DC703DB446；2 quests：`listen` 循声而下 依赖原任务 code `3B585DE77EC6BEBD`、「给回声一个回答」需 8 支火把与奖励；`auto-echo_beneath_ice-20261228-043351` 自动快照）→ `ftb_reload`（50 章 2194 题）→ `say`、`learn add pattern`（l4：「临时添任务优先新建 AI 章节而非覆盖重写，重写会重生成 code 可能丢进度」）；`R30-wake-session.txt` 第 46 行起、`R30-audit.jsonl` 第 2 行（diff quests added 2、dependencies added 2）。
+- 指标（`R30-metrics.json`）：learningAdded 6、writeAttempts 6、writeGateRejected 2、writeSuccess 3、learningInjected 2、wakeSucceeded 4、learningUpdated 1、writeFirstTrySuccess 2、wakeFailed 306（样本进世界前每 5s poll 失败累积的历史计数）；errorCategories tasks 2/waker 306。经验库 `R30-learnings.json`：l1 world_fact 0.8、l2 pitfall 0.9、l3 player_preference 0.75、l4 pattern 0.7，全部 active（含 history）。
+- 故障路径抽测：`R30-fault-session.txt`（session-2c07a877，standard）：`snapshot_create r30_fault_snap` → ok（scopes story/ftb/config，questFiles 61）；`ftb_write_chapter` 循环依赖 `r30_cycle_bad` → 被**新章冷却**拦（`new task chapter cooldown active: 55s left (newTaskCooldownSeconds=120)`，未触达图校验）；`snapshot_restore r30_fault_snap` → ok（三域恢复并 reload）；`ftb_list_chapters` 50 章。校验器另用 mod HTTP 直连实测（`R30-mod-validator.txt`，样本 token）：循环依赖 400 `dependency cycle detected: 任务甲 -> 任务乙 -> 任务甲`；未知依赖 400 `unknown dependency for quest "任务丙": DEADBEEFDEADBEEF (use an existing 16-hex quest code or a key from this chapter; see storyweaver_ftb_guide)`；自依赖 400 `quest "任务丁" cannot depend on itself`；三次均未写盘（chapters 目录无 r30_* 文件，仍 50 章）。
+
+**S1–S7 阶段核对表**：
+
+| 里程碑 | 验收标准（PLAN） | 轮次 / 证据 | 结论 |
+|---|---|---|---|
+| S1 地基 | 仓库/文档/五轮节奏；JDK、Forge 1.20.1 实例、FTB；`mod/` 脚手架与 `/storyweaver status` | R1–R3；流程文档在位，PCL 实例加载 Forge 47.4.29 + storyweaver + FTB 四件套，`compileJava` 成功，runClient 进游戏命令有输出 | 通过 |
+| S2 通信层 | 配置项、本地 HTTP 127.0.0.1+token、`/state` `/events` `/tool/*`、事件最小集、say/title、core DTO + JUnit | R4 + R28/R30；JUnit 35 tests 0 failures；HTTP 存活；事件采集（含 R28 扩展 18 类与采样 `event_summary`）；say/title 实机生效 | 通过 |
+| S3 DSH 桥与预设 | `bridge/` Node MCP + 唤醒器 + `storyweaver-dsh` + 端到端 | R5（stub 往返/插件安装/事件唤醒）；R21–R23 将桥与 waker 产品化并入插件（`storyweaver_*` 原生工具 + 进程内 waker，HTTP 契约不变） | 通过（形态演进，非缺口） |
+| S4 FTB 接入 | 只读任务/书/进度；写章走生成 snbt + `/ftbquests reload`；任务完成事件回传 | 块 2 R6–R10；R27 写安全/条件语汇/校验；R28 奖励/时机；quest_completed 事件 + waker；R30 样本 48 章任务书只读 + AI 新建 2 章嵌合原任务 code | 通过 |
+| S5 剧情/播报/设置 | `story.json`、预设提示词、播报/交流/语言/开关/聊天入口/游戏内配置页 | 块 2 R9–R10；R16/R19（F9 配置页 6 页签、`!` 触发、限流、config reload）；R21/R26（DSH 插件设置页、8 预设、严格语言校验、`[DS]` 清洗）；R30 样本 `[DS]` 播报与剧情书推进 | 通过（偏差：预设提示词维护在 DSH 插件 `cordis.patch.yml` 而非 mod 配置；mod `story.preset` 为 dead 配置） |
+| S6 稳定性与联机 | FTB Teams 双人联机、断连/失败处理、快照回滚、排查文档 | R17 快照/回滚（三域 + `/story/reload`）；R18 韧性（纪元重置/512 分页/去重/重试/原子状态）+ `TROUBLESHOOTING.md`；R22 进程内 waker 韧性；R24 双人 LAN + Teams 共享进度 + `quest_completed.players`；R30 样本快照 restore、新章冷却/质量门/校验器 400 故障路径 | 通过（偏差：样本整合包未复测双客户端——单客户端 6.3GB、系统可用 7.3GB 内存不足；双人已在 R24 开发整合包验证；世界存档不做在线快照，离线备份文档化） |
+| S7 1.21.1 NeoForge | 只换模组壳；1.21.1 实例启动/加载/命令/HTTP/主线 | 按用户 m09155 移至块 7（R31–R35）；预检见 DEVLOG 决策（JDK21 已有、ModDevGradle 可达、`maven.neoforged.net` 本机 DNS 污染待解） | 未开始，移至块 7 |
+
+**偏差与遗留**：
+- 偏差：样本双客户端未复测（内存限制；见上）；故障路径「循环依赖」先用工具触发时被新章冷却（120s）拦截，遂改用 mod HTTP 直连验证校验器+快照回滚（均已验）；样本第二轮唤醒（wake2）暴露的 `learningProvider` 未按 `runDir` 读经验库 bug 已在本轮修复并复验 wake3；plugin renamer 处理中文路径需手动改用 JDK17 执行；AI 新建章节头两章显示在章节列表最前（order_index 0/group ""）属正常；R30 用 `--quickPlaySingleplayer "新的世界"` 直接进样本存档（主菜单自绘按钮在 Win32 消息下难以操作）。
+- 遗留：样本整合包双端联机/多人（内存允许时再补）；主流 mod/热门整合包兼容性测试时机（PLAN 老板留言待商议，用户回来再定）；世界存档离线备份文档化建议；mod 反射层（BridgeServer/FtbQuests 等）自动化测试覆盖留工程规范专题；块 6 goal 待用户确认后 complete。
+
+**块 6 汇报（R26–R30）**：
+- 完成：R26 高级设置页 6 页签 + 8 一键预设 + 对话/频率策略 + 严格语言校验；R27 FTB 写安全（AI 章节 manifest + 审计 + 自动快照 + diff + 非 AI 原章保护 + 显式开关）+ 任务语汇手册 `storyweaver_ftb_guide` + `QuestGraphValidator` + 原任务 code 嵌合；R28 奖励（item/xp/xp_levels/choice/loot/random/all_table/toast/advancement + autoclaim/team/exclude/ignore，command/custom/stage 拒绝；`RewardRules` 上限/白黑名单/默认）+ 章节/任务时机字段 + 11 类新事件与 `EventSampler` 采样汇总 + `/state` mods/dimensions/eventSampling/rewardRules；R29 质量门（path+reason 重试预算）+ 世界经验库（learnings.json，active/pending/禁用/回滚/上限/压缩/注入）+ `storyweaver_learn` + `storyweaver_metrics` + 提示升级；R30 样本整合包「逆转未来2.3.3」全链路 + 学习对照 + 故障抽测 + S1–S7 核对。
+- 轮次提交：R26 `2a8ceff`、R27 `2761789`、R28 `82032f3`、R29 `cbf285f`、R30 本轮（见 git log）；证据 `docments/evidence/R26-*` `R27-*` `R28-*` `R29-*` `R30-*`。
+- 偏差：见上及 R26–R29 各条；R30 样本双客户端未复测、wake2 注入 bug 已修；经验库中的 l2/l3/l4 为样本世界真实生成（AI 沉淀）。
+- 遗留：主流 mod/整合包兼容性测试时机待商议；S7 块 7 预检风险（neoforged maven DNS）；世界存档离线快照文档化；工程规范专题待做。
+- 下一块建议：按用户 m09894 先做「代码质量与工程规范保障专题」（静态检查 / `scripts/check.sh` / CI / BridgeServer 纯逻辑与 FtbQuests 反射自检测试 / 格式规范 / 调研大型开源项目），并按 m10506 留言在块 6 收尾阶段修缮 GitHub 主页并发一版 beta release；之后再进块 7 S7（R31–R35，先做 R31 spike go/no-go，DNS 污染用镜像/代理/本地搬运）。等用户确认块 6 完成后 `update_goal complete`。
+
 ## R29 — 生成质量门 + 学习闭环（2026-12-28）
 
 **目标**：块 6 第 4 轮：插件 `storyweaver_ftb_write_chapter` 写入前统一质量门（字段/奖励/依赖/文案/非空校验；失败返回字段与原因供 AI 修正，重试次数可调，仍失败不写入）；唤醒提示词升级（提纲 → 自检 → 生成 → 复盘；质量门被拒按 path 修正）；世界级经验库（`saves/<world>/storyweaver/learnings.json`，版本化/可回滚/条数上限/压缩）与原生工具 `storyweaver_learn`（kind：player_preference / world_fact / pitfall / pattern；tags、证据、置信度、状态）；每轮唤醒按相关性注入活跃经验；高影响/低置信进待审、可编辑/停用/清空/回滚、学习开关可关、不覆盖安全规则；插件侧指标 `$DSH_HOME/storyweaver/metrics.json` 可查/重置。
@@ -1078,3 +1126,9 @@
 - 2026-12-27 用户 m09884：块 6 加「严格语言校验」——设定中文（zh_cn）就别吐英文，设定英文（en_us）就别吐中文。落 R26：插件层在 say/title 工具执行前按 mod /config 的 settings.language 做语言校验（zh_cn 需中文占字母类 ≥35%、纯英文拒绝；en_us 出现任何 CJK 字符拒绝），不符则抛错让 AI 改写重试；waker prompt 与 DSH persona 同步加【语言严格】条款。R29 质量门再扩展到剧情书/任务文本。
 - 2026-12-27 用户 m09894：块 6 完成后（进入块 7/S7 之前）做「代码质量与工程规范保障」专题，并上网学习大型典范开源项目吸收经验（如 FTB Quests / Architectury / Mineflayer / 大型 MC 整合包与 DSH 插件范例），含静态检查（Checkstyle/SpotBugs/ErrorProne）、CI/check 脚本、BridgeServer 纯逻辑单测、FtbQuests 反射能力自检、自动格式化等；待块 6 收尾后按用户确认排期。
 - 2026-12-27 用户 m10506（睡前在 PLAN.md 老板留言）：块 6 完成后记得修缮 GitHub 主页并发布一版 beta release；另有一项待商议——各类主流 mod 与热门整合包的适配性/兼容性测试什么时候做比较合适，等用户回来再议（本轮不擅自排期/开工）。github主页+beta release 记入块 6 收尾后待办。
+- 2026-12-28 R30：插件新增 `runDir` 设置（绝对路径，空白=仓库 `mod/run`）让快照/经验库/token 跟随样本整合包目录；`readModToken(runDir)`/`effectiveToken` 与 `modCtx` 同步；样本 config token=2bb3e146…。
+- 2026-12-28 R30：样本整合包经 PCL 启动参数追加 `--quickPlaySingleplayer "新的世界"` 直进存档（自绘主菜单 Win32 消息点击不稳）；GL 白屏用 Win+Ctrl+Shift+B 重置解决；hwnd `0x1a1002`。
+- 2026-12-28 R30：`learningProvider` 读 `learningFileFor(RUN_DIR, world)` 导致样本世界 wake2 提示「暂无活跃经验条目」——修为 `resolveRunDir(currentValue())`；wake3 验证注入（world_fact/pitfall/player_preference）+ `writeFirstTrySuccess` 1→2。
+- 2026-12-28 R30：样本双客户端未复测（单客户端 6.3GB、可用 7.3GB）；双人链路 R24 已在开发整合包验证；R30 证据以样本任务书截图 + `[DS]` 日志 + waker 会话记录为准。
+- 2026-12-28 R30：循环依赖工具测试首次被 `newTaskCooldownSeconds=120` 新章冷却拦截（非校验器）；改用 mod HTTP 直连验证 循环/未知/自依赖 400 且未写盘，并实测 `snapshot_create`→`snapshot_restore` 三域恢复 + reload。
+

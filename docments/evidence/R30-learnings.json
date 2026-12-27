@@ -1,0 +1,205 @@
+{
+  "version": 1,
+  "nextId": 5,
+  "entries": [
+    {
+      "id": "l1",
+      "kind": "world_fact",
+      "text": "整合包《逆转未来》开局：玩家在北极基地（bf_dimension:arctic_base）出生，原任务书序章「前往北极基地内部」(3B585DE77EC6BEBD) 已完成；剧情应围绕锚点计划与拉普拉斯遗留的传送凭证展开。",
+      "tags": [
+        "北极基地",
+        "序章",
+        "锚点计划"
+      ],
+      "evidence": "player_join 时玩家位于 bf_dimension:arctic_base；ftb_get_progress 显示序章任务「前往北极基地内部」code 3B585DE77EC6BEBD 已 completed。",
+      "confidence": 0.8,
+      "status": "active",
+      "source": "ai",
+      "createdAtMs": 1798402979986,
+      "updatedAtMs": 1798402979986
+    },
+    {
+      "id": "l2",
+      "kind": "pitfall",
+      "text": "ftb_write_chapter 的每个 quest 都必须带至少 1 个 tasks，否则被质量门拒绝（quests[0].tasks: tasks must contain at least 1 task）；写前先自检",
+      "tags": [
+        "质量门",
+        "tasks"
+      ],
+      "evidence": "",
+      "confidence": 0.9,
+      "status": "active",
+      "source": "ai",
+      "createdAtMs": 1798403284638,
+      "updatedAtMs": 1798403284638
+    },
+    {
+      "id": "l3",
+      "kind": "player_preference",
+      "text": "LCMasterSpark 偏好沉浸式悬疑旁白：会追问「冰原上还有别的回声吗」这类氛围线索，回应宜用有画面感的暗示与留白，而不是直接摊开设定。",
+      "tags": [
+        "氛围",
+        "悬念",
+        "回声"
+      ],
+      "evidence": "player_message「R30 第二夜，冰原上还有别的回声吗？」，同时带 chat 前缀「!」触发同一句。",
+      "confidence": 0.75,
+      "status": "pending",
+      "source": "ai",
+      "createdAtMs": 1798403420217,
+      "updatedAtMs": 1798403420217
+    },
+    {
+      "id": "l4",
+      "kind": "pattern",
+      "text": "玩家要求临时添任务时，优先新建一个 AI 章节续写，而不是覆盖重写已有 AI 章节——重写会重新生成任务 code，可能丢失玩家已积累的进度；新章用 dependencies 挂到已完成的原任务上即可立即开放。",
+      "tags": [
+        "FTB",
+        "新章节",
+        "补任务"
+      ],
+      "evidence": "R30 第三夜玩家要求在任务书里添新任务，新建 AI 章节 echo_beneath_ice 写入并 reload 成功，章节数 49→50。",
+      "confidence": 0.7,
+      "status": "active",
+      "source": "ai",
+      "createdAtMs": 1798403644576,
+      "updatedAtMs": 1798403644576
+    }
+  ],
+  "archive": [],
+  "history": [
+    {
+      "at": 1798402979986,
+      "action": "add:l1",
+      "prev": {
+        "nextId": 2,
+        "entries": [],
+        "archive": []
+      }
+    },
+    {
+      "at": 1798403284638,
+      "action": "add:l2",
+      "prev": {
+        "nextId": 3,
+        "entries": [
+          {
+            "id": "l1",
+            "kind": "world_fact",
+            "text": "整合包《逆转未来》开局：玩家在北极基地（bf_dimension:arctic_base）出生，原任务书序章「前往北极基地内部」(3B585DE77EC6BEBD) 已完成；剧情应围绕锚点计划与拉普拉斯遗留的传送凭证展开。",
+            "tags": [
+              "北极基地",
+              "序章",
+              "锚点计划"
+            ],
+            "evidence": "player_join 时玩家位于 bf_dimension:arctic_base；ftb_get_progress 显示序章任务「前往北极基地内部」code 3B585DE77EC6BEBD 已 completed。",
+            "confidence": 0.8,
+            "status": "active",
+            "source": "ai",
+            "createdAtMs": 1798402979986,
+            "updatedAtMs": 1798402979986
+          }
+        ],
+        "archive": []
+      }
+    },
+    {
+      "at": 1798403420217,
+      "action": "add:l3",
+      "prev": {
+        "nextId": 4,
+        "entries": [
+          {
+            "id": "l1",
+            "kind": "world_fact",
+            "text": "整合包《逆转未来》开局：玩家在北极基地（bf_dimension:arctic_base）出生，原任务书序章「前往北极基地内部」(3B585DE77EC6BEBD) 已完成；剧情应围绕锚点计划与拉普拉斯遗留的传送凭证展开。",
+            "tags": [
+              "北极基地",
+              "序章",
+              "锚点计划"
+            ],
+            "evidence": "player_join 时玩家位于 bf_dimension:arctic_base；ftb_get_progress 显示序章任务「前往北极基地内部」code 3B585DE77EC6BEBD 已 completed。",
+            "confidence": 0.8,
+            "status": "active",
+            "source": "ai",
+            "createdAtMs": 1798402979986,
+            "updatedAtMs": 1798402979986
+          },
+          {
+            "id": "l2",
+            "kind": "pitfall",
+            "text": "ftb_write_chapter 的每个 quest 都必须带至少 1 个 tasks，否则被质量门拒绝（quests[0].tasks: tasks must contain at least 1 task）；写前先自检",
+            "tags": [
+              "质量门",
+              "tasks"
+            ],
+            "evidence": "",
+            "confidence": 0.9,
+            "status": "active",
+            "source": "ai",
+            "createdAtMs": 1798403284638,
+            "updatedAtMs": 1798403284638
+          }
+        ],
+        "archive": []
+      }
+    },
+    {
+      "at": 1798403644577,
+      "action": "add:l4",
+      "prev": {
+        "nextId": 5,
+        "entries": [
+          {
+            "id": "l1",
+            "kind": "world_fact",
+            "text": "整合包《逆转未来》开局：玩家在北极基地（bf_dimension:arctic_base）出生，原任务书序章「前往北极基地内部」(3B585DE77EC6BEBD) 已完成；剧情应围绕锚点计划与拉普拉斯遗留的传送凭证展开。",
+            "tags": [
+              "北极基地",
+              "序章",
+              "锚点计划"
+            ],
+            "evidence": "player_join 时玩家位于 bf_dimension:arctic_base；ftb_get_progress 显示序章任务「前往北极基地内部」code 3B585DE77EC6BEBD 已 completed。",
+            "confidence": 0.8,
+            "status": "active",
+            "source": "ai",
+            "createdAtMs": 1798402979986,
+            "updatedAtMs": 1798402979986
+          },
+          {
+            "id": "l2",
+            "kind": "pitfall",
+            "text": "ftb_write_chapter 的每个 quest 都必须带至少 1 个 tasks，否则被质量门拒绝（quests[0].tasks: tasks must contain at least 1 task）；写前先自检",
+            "tags": [
+              "质量门",
+              "tasks"
+            ],
+            "evidence": "",
+            "confidence": 0.9,
+            "status": "active",
+            "source": "ai",
+            "createdAtMs": 1798403284638,
+            "updatedAtMs": 1798403284638
+          },
+          {
+            "id": "l3",
+            "kind": "player_preference",
+            "text": "LCMasterSpark 偏好沉浸式悬疑旁白：会追问「冰原上还有别的回声吗」这类氛围线索，回应宜用有画面感的暗示与留白，而不是直接摊开设定。",
+            "tags": [
+              "氛围",
+              "悬念",
+              "回声"
+            ],
+            "evidence": "player_message「R30 第二夜，冰原上还有别的回声吗？」，同时带 chat 前缀「!」触发同一句。",
+            "confidence": 0.75,
+            "status": "pending",
+            "source": "ai",
+            "createdAtMs": 1798403420217,
+            "updatedAtMs": 1798403420217
+          }
+        ],
+        "archive": []
+      }
+    }
+  ]
+}
