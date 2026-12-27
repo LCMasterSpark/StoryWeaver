@@ -17,7 +17,11 @@
 - 偏差：单机（无 /publish、Dev 单人）下验证；R24 的两人在线场景未重测（同属该队伍 TeamData，行为一致）。
 
 ### 待办 ② DSH 设置页截图（待做）
-### 待办 ③ 干净 profile 首次安装实测（待做）
+### 待办 ③ 干净 profile 首次安装实测（✅ 等价实测 2026-12-27 11:23）
+- 限制：桌面端单实例锁（不能另起第二个 DSH）、无 PATH 上的 `dsh` CLI，无法在全新空白 profile 实测。等价实测在当前 profile：`remove_bundle @local/storyweaver-dsh` → 单次 `install_bundle target=D:\JAVA项目\拼好整合包\dsh-plugin\storyweaver-dsh`，不手改 profile 文件。
+- 结果：remove 后 `application:"applied"`、profile package.json 无 storyweaver、`POST /api/storyweaver/describe` HTTP 404；install 后 `application:"applied"`（bundle `@local/storyweaver-dsh` 0.1.0，pnpm `link:` 装入），describe HTTP 200 revision 16（值同前）、`/test` ok（world New World、latestSeq 3），`!R25 reinstall check` 触发实时 `player_message`→进程内 waker（lastWakeMs 1798341777425，约 1s 内）→ AI 调 storyweaver_* 工具并中文 say（11:23:10 日志），无手工 node/bridge 进程。
+- 证据：`docments/evidence/R25-reinstall-clean.txt`（pre/remove/post 状态、plugin_manager 结果、live wake 日志与会话摘录）。
+- 偏差/警告：pnpm 对 link 依赖报 peer 警告（@deepseek-ai/schemastery/dsh-settings/dsh-tools/react 由宿主 app.asar 运行时提供，实测正常）；better-sidebar 既有 import 报错仍出现（无关）；全新 profile 未实测（限制如此）。
 ### 待办 ④ S7 建议（待做）
 
 ## R25 — 全链路复验 + 阶段结束线收口 + 块 5 汇报（2026-12-27）
@@ -921,3 +925,4 @@
 - 2026-12-27 R25：块 5 goal 在汇报后等用户确认再 complete（保持 active）。
 - 2026-12-27 用户 m08840「先完成这些待办」：resume 块 5 goal（rev4 active），作为块 5 遗留收尾（不改 goal 范围）：① 修 ftb_reload 后任务进度回退缺陷并复验；② DSH 设置页真机截图（用户在场可再次请求 CUA 授权）；③ 干净 profile 首次安装实测；④ S7 立项建议交用户决定。新要求先记本决策日志，再改文档/代码。
 - 2026-12-27 块 5 待办 ①：FtbQuests.reload() 先 saveNow() 落盘再 reload（修 FTB TeamData 懒落盘导致 reload 覆盖内存回退进度）；实机 runClient28 验证（give 完成→reload 后保持完成）+ 证据 R25-fix-ftb-reload.txt。
+- 2026-12-27 块 5 待办 ③：干净 profile 无法实测（桌面单实例+无 CLI）→ 当前 profile remove_bundle→install_bundle（workspace 目录单次安装）等价实测通过：describe rev16、/test ok、live player_message 唤醒 1s 内、AI 中文 say；证据 R25-reinstall-clean.txt。

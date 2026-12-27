@@ -1,0 +1,71 @@
+StoryWeaver R25 todo-3 evidence — bundle reinstall via install_bundle (2026-12-27 11:20-11:23)
+
+Limit: a second DSH instance cannot be started (desktop single-instance lock) and no dsh CLI is on PATH, so a
+brand-new profile could not be exercised. Equivalent test on the current profile: remove_bundle -> install_bundle
+with the workspace package directory as target (one install action, no manual profile edits), then live wake.
+
+== PRE-STATE ==
+== pre-install state 2026-12-27 11:20:48
+7:    "@local/storyweaver-dsh": "link:D:/JAVA项目/拼好整合包/dsh-plugin/storyweaver-dsh",
+59:        "@local/storyweaver-dsh"
+lrwxrwxrwx 1 lenovo lenovo     0 Dec 25 17:38 storyweaver-dsh -> D:\JAVA项目\拼好整合包\dsh-plugin\storyweaver-dsh
+== describe
+HTTP 200
+{"ok":true,"ns":"storyweaver","value":{"modUrl":"http://127.0.0.1:25585","token":"","wakerEnabled":true,"wakeTypes":["player_join","player_leave","player_death","advancement","quest_completed","player_message"],"pollMs":5000,"minWakeIntervalMs":30000,"persona":""},"revision":14}
+== test
+HTTP 200
+{"ok":true,"mod":"http://127.0.0.1:25585","world":"New World","difficulty":"normal","dayTime":1416,"playerCount":1,"latestSeq":3,"narration":true,"language":"zh_cn","channels":["chat","title"],"players":["Dev"]}
+== waker-state
+{
+  "lastSeq": 3,
+  "sessionId": "session-b9f6a57b-0fc4-4d39-b442-0e1a984151b1",
+  "world": "New World",
+  "wokenQuestKeys": [
+    "64BA6C83AED85F4F|Dev"
+  ],
+  "lastWakeMs": 1798341277609
+}
+
+== AFTER remove_bundle ==
+== after remove_bundle 2026-12-27 11:22:19
+not in profile package.json
+mcbot-dsh
+storyweaver-dsh
+== describe (expect 404)
+HTTP 404
+not found
+
+== AFTER install_bundle reinstall ==
+== after install_bundle 2026-12-27 11:22:45
+7:    "@local/storyweaver-dsh": "link:D:/JAVA项目/拼好整合包/dsh-plugin/storyweaver-dsh",
+59:        "@local/storyweaver-dsh"
+lrwxrwxrwx 1 lenovo lenovo        0 Dec 25 17:38 C:/Users/lenovo/.dsh/profiles/desktop/node_modules/@local/storyweaver-dsh -> D:\JAVA项目\拼好整合包\dsh-plugin\storyweaver-dsh
+== describe
+HTTP 200
+{"ok":true,"ns":"storyweaver","value":{"modUrl":"http://127.0.0.1:25585","token":"","wakerEnabled":true,"wakeTypes":["player_join","player_leave","player_death","advancement","quest_completed","player_message"],"pollMs":5000,"minWakeIntervalMs":30000,"persona":""},"revision":16}
+== test
+HTTP 200
+{"ok":true,"mod":"http://127.0.0.1:25585","world":"New World","difficulty":"normal","dayTime":1416,"playerCount":1,"latestSeq":3,"narration":true,"language":"zh_cn","channels":["chat","title"],"players":["Dev"]}
+== waker-state
+{
+  "lastSeq": 3,
+  "sessionId": "session-b9f6a57b-0fc4-4d39-b442-0e1a984151b1",
+  "world": "New World",
+  "wokenQuestKeys": [
+    "64BA6C83AED85F4F|Dev"
+  ],
+  "lastWakeMs": 1798341277609
+}
+
+== plugin_manager results (2026-12-27 11:22) ==
+remove_bundle target=@local/storyweaver-dsh -> stage remove, changed true, application "applied", warnings: better-sidebar import error only (pre-existing, unrelated).
+install_bundle target=D:\JAVA项目\拼好整合包\dsh-plugin\storyweaver-dsh -> stage enable, target "@local/storyweaver-dsh", enabled true, changed true, application "applied", registries [null], bundle @local/storyweaver-dsh 0.1.0.
+  packageResult exitCode 0; pnpm: "+ @local/storyweaver-dsh link:D:/JAVA项目/拼好整合包/dsh-plugin/storyweaver-dsh"; pnpm peer warnings for @deepseek-ai/schemastery / dsh-settings / dsh-tools / react with a linked dependency (resolved at runtime from the bundled dsh); warnings: better-sidebar import error only.
+
+== live wake after reinstall (11:22:57) ==
+chat via posttype: "!R25 reinstall check" -> events seq4 player_message {"message":"R25 reinstall check","player":"Dev"}, seq5 chat
+waker-state: lastSeq 5, sessionId session-b9f6a57b-0fc4-4d39-b442-0e1a984151b1, lastWakeMs 1798341777425 (woke within ~1s)
+runclient28.log 11:23:10 [System] [CHAT] 听见了，Dev——R25 的铃声穿过重装，守夜人还在火边应声。账本也还认着那笔旧账：铁镐落印，七章十九题原样，裂痕没有再裂开。
+session transcript (tail): story_get / story_add_summary / say (delivered 1) all isError=false; assistant: 已应下 Dev 的 R25 重装复验：铁镐旧账仍认，七章十九题的账本没有褪色，守夜人已记档并回话。
+
+Note: /api/storyweaver/describe after reinstall returned revision 16 (was 14 before remove); all 16 storyweaver_* tools and the in-process waker were live again without any manual node process or bridge.
