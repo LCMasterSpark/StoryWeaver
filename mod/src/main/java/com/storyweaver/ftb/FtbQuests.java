@@ -211,6 +211,111 @@ public final class FtbQuests {
         throw new BadQuery("unknown chapter code: " + wanted + " (use ftb_list_chapters to see valid codes)");
     }
 
+    /** R37: paged whole-book read for the AI's first pass (chapters -> quests -> tasks). */
+    public static JsonObject book(int offset, int limit) {
+        Object file = file();
+        List<?> all = chapters(file);
+        int total = all.size();
+        int start = Math.max(0, Math.min(offset, total));
+        int size = Math.max(1, Math.min(8, limit <= 0 ? 3 : limit));
+        int end = Math.min(total, start + size);
+        JsonArray arr = new JsonArray();
+        int totalQuests = 0;
+        for (int ci = 0; ci < total; ci++) {
+            Object chapter = all.get(ci);
+            List<?> qs = (List<?>) invoke(chapter, "getQuests");
+            totalQuests += qs.size();
+            if (ci >= start && ci < end) {
+                arr.add(bookChapter(chapter, qs));
+            }
+        }
+        JsonObject out = new JsonObject();
+        out.addProperty("ok", true);
+        out.addProperty("totalChapters", total);
+        out.addProperty("totalQuests", totalQuests);
+        out.addProperty("offset", start);
+        out.addProperty("limit", size);
+        out.addProperty("returned", Math.max(0, end - start));
+        out.addProperty("nextOffset", end);
+        out.addProperty("done", end >= total);
+        out.add("chapters", arr);
+        return out;
+    }
+
+    private static JsonObject bookChapter(Object chapter, List<?> quests) {
+        JsonObject o = new JsonObject();
+        o.addProperty("code", String.valueOf(invoke(chapter, "getCodeString")));
+        o.addProperty("title", title(chapter));
+        o.addProperty("subtitle", lines(safeInvoke(chapter, "getRawSubtitle")));
+        Object g = safeInvoke(chapter, "getGroup");
+        if (g != null) {
+            String gc = normCode(String.valueOf(safeInvoke(g, "getCodeString")));
+            if (!isUngroupedCode(gc)) {
+                JsonObject group = new JsonObject();
+                group.addProperty("code", gc);
+                group.addProperty("title", title(g));
+                o.add("group", group);
+            }
+        }
+        JsonArray arr = new JsonArray();
+        for (Object quest : quests) {
+            arr.add(bookQuest(quest));
+        }
+        o.add("quests", arr);
+        return o;
+    }
+
+    private static JsonObject bookQuest(Object quest) {
+        JsonObject o = new JsonObject();
+        o.addProperty("code", String.valueOf(invoke(quest, "getCodeString")));
+        o.addProperty("title", title(quest));
+        Object subtitle = safeInvoke(quest, "getRawSubtitle");
+        if (subtitle != null) {
+            o.addProperty("subtitle", lines(subtitle));
+        }
+        Object desc = safeInvoke(quest, "getRawDescription");
+        if (desc != null) {
+            String text = lines(desc);
+            if (!text.isEmpty()) {
+                o.addProperty("description", text);
+            }
+        }
+        JsonArray deps = new JsonArray();
+        for (String d : dependencyCodes(quest)) {
+            deps.add(d);
+        }
+        o.add("dependencies", deps);
+        Object optional = safeInvoke(quest, "isOptional");
+        if (optional instanceof Boolean b && b) {
+            o.addProperty("optional", true);
+        }
+        Object invisible = safeInvoke(quest, "isInvisible");
+        if (invisible instanceof Boolean b && b) {
+            o.addProperty("invisible", true);
+        } else {
+            Object iuc = safeInvoke(quest, "isInvisibleUntilCompleted");
+            if (iuc instanceof Boolean b && b) {
+                o.addProperty("invisibleUntilCompleted", true);
+            }
+        }
+        JsonArray tasks = new JsonArray();
+        for (Object task : (Collection<?>) invoke(quest, "getTasks")) {
+            JsonObject t = new JsonObject();
+            Object type = invoke(task, "getType");
+            Object typeName = safeInvoke(type, "getTypeForNBT");
+            t.addProperty("type", typeName instanceof String s ? s : String.valueOf(typeName));
+            t.addProperty("title", title(task));
+            t.addProperty("maxProgress", ((Number) invoke(task, "getMaxProgress")).longValue());
+            Object stack = safeInvoke(task, "getItemStack");
+            if (stack instanceof ItemStack is && !is.isEmpty()) {
+                t.addProperty("item", String.valueOf(net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(is.getItem())));
+            }
+            tasks.add(t);
+        }
+        o.add("tasks", tasks);
+        return o;
+    }
+
     public static JsonObject progress(MinecraftServer server, String playerName) {
         Object file = file();
         ServerPlayer player = null;
@@ -317,8 +422,20 @@ public final class FtbQuests {
         o.addProperty("code", String.valueOf(invoke(quest, "getCodeString")));
         o.addProperty("title", title(quest));
         o.addProperty("chapterId", chapterId);
+        boolean completed = Boolean.TRUE.equals(invoke(teamData, "isCompleted", quest));
         o.addProperty("started", (Boolean) invoke(teamData, "isStarted", quest));
-        o.addProperty("completed", (Boolean) invoke(teamData, "isCompleted", quest));
+        o.addProperty("completed", completed);
+        boolean unlocked = completed;
+        if (!unlocked) {
+            try {
+                Object canStart = safeInvoke(teamData, "canStartTasks", quest);
+                Object visible = safeInvoke(quest, "isVisible", teamData);
+                unlocked = Boolean.TRUE.equals(canStart) && Boolean.TRUE.equals(visible);
+            } catch (RuntimeException ignored) {
+                unlocked = false;
+            }
+        }
+        o.addProperty("unlocked", unlocked);
         o.addProperty("completionCount", ((Number) invoke(teamData, "getCompletionCount", quest)).intValue());
         o.addProperty("relativeProgress", ((Number) invoke(teamData, "getRelativeProgress", quest)).intValue());
         Object completedTime = safeInvoke(teamData, "getCompletedTime", id(quest));

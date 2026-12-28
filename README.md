@@ -24,6 +24,8 @@
 
 **开放试用中：`0.2.0-beta`（2026-12-28）** · Minecraft 1.20.1 Forge · DeepSeek Harness 桌面版 · 已在 257 个 mod 的整合包「逆转未来 2.3.3」上端到端实测。
 
+> **⚠️ 效果取决于你使用的 LLM**：本模组的最终效果由你使用的 LLM 模型决定。开发时的基准模型为 **deepseek-v4.1-flash-1214**；同时由于 LLM 的特性，其质量会有天然浮动——不同模型、不同时间、不同存档下的剧情与任务质量可能不同。建议使用能力较强的模型，并善用快照与回滚。
+
 ---
 
 ## 它玩起来是什么样
@@ -167,6 +169,14 @@ StoryWeaver 是 **FTB Quests 的非官方附属模组（unofficial add-on）**�
 - Minecraft Forge / Mojang
 - 开源项目调研对象：FTB Quests、Create、mineflayer、Architectury API（见 [QUALITY.md](docments/QUALITY.md)）
 - 「逆转未来 2.3.3」整合包（兼容性实测样本）
+
+## 效果取决于你使用的 LLM
+
+StoryWeaver 的 mod 与插件提供事件感知、工具、校验、快照与提示词框架，**最终剧情、任务与播报的质量取决于你为 DSH 会话选择的 LLM 模型**。
+
+- **开发与验收基准模型**：`deepseek-v4.1-flash-1214`（DeepSeek Harness 会话模型）。
+- LLM 具有随机性与上下文敏感性：同一输入在不同时间也可能出现质量波动；更换模型、推理档位或上下文长度后，效果可能明显不同。出现跑题、空话或漏用工具时，可改用更强的模型、调低唤醒频率，或回滚后重试。
+- 本文档与发布说明中的示例截图来自基准模型，不代表所有模型都能达到同样表现。
 
 ## Beta 说明
 

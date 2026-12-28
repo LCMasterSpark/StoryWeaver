@@ -12,6 +12,7 @@ import {
   WAKE_TYPES, loadState, saveState, syncEpoch, questKey, buildPrompt, wakeOnce, startWakerLoop, defaultStateFile, MAX_QUEST_KEYS,
 } from '../lib/waker.js';
 import { projectKey, ensureWorkspace, attachProjectSessions, sessionsRoot, WORKSPACE_TITLE, workspaceDirFor, ensureDir } from '../lib/workspace.js';
+import { mergeCodex, queryCodex, loadCodex, codexSummary, computeUnlockedSet, codexFileFor, codexPromptSummary } from '../lib/codex.js';
 
 let passed = 0;
 function check(name, cond, detail) {
@@ -60,6 +61,7 @@ function handler(req, res) {
     if (u.pathname === '/ftb/quests') return json({ ok: true, quests: [] });
     if (u.pathname === '/ftb/progress') return json({ ok: true, quests: [] });
     if (u.pathname === '/ftb/items') return json({ ok: true, registeredTotal: 2, namespace: u.searchParams.get('namespace'), query: u.searchParams.get('q'), limit: 60, matched: 1, namespaces: [{ id: 'minecraft', count: 1 }, { id: 'modpack', count: 1 }], rewardItems: [{ item: 'modpack:mana_shard', uses: 3 }], items: ['modpack:mana_shard'] });
+    if (u.pathname === '/ftb/book') return json({ ok: true, totalChapters: 2, totalQuests: 2, offset: Number(u.searchParams.get('offset') || 0), limit: Number(u.searchParams.get('limit') || 3), returned: 1, nextOffset: 1, done: false, chapters: [{ code: 'AAAAAAAAAAAAAAAA', title: 'A', quests: [] }] });
     if (u.pathname === '/ftb/entities') return json({ ok: true, registeredTotal: 3, namespace: u.searchParams.get('namespace'), query: u.searchParams.get('q'), limit: 60, matched: 1, namespaces: [{ id: 'minecraft', count: 1 }, { id: 'modpack', count: 2 }], items: ['modpack:ice_golem'], rewardItems: [{ item: 'modpack:mana_shard', uses: 3 }] });
     if (u.pathname === '/ftb/chapters' && req.method === 'POST') return json({ ok: true });
     if (u.pathname === '/ftb/reload') { mod.ftbReloads++; return json({ ok: true, command: 'ftbquests reload', result: 1, chapters: 6, quests: 16 }); }
@@ -78,7 +80,7 @@ const modUrl = 'http://127.0.0.1:' + server.address().port;
   assert.throws(() => normalizeModUrl('ftp://x'), /modUrl must be an http/);
   check('normalizeModUrl strips trailing slash', normalizeModUrl('http://127.0.0.1:25585/') === 'http://127.0.0.1:25585');
   const mctx = { modUrl, token: mod.token, runDir: 'x', snapshotRoot: 'y' };
-  check('16 mod tools exported', MOD_TOOLS.length === 16, MOD_TOOLS.length);
+  check('17 mod tools exported', MOD_TOOLS.length === 17, MOD_TOOLS.length);
   check('3 snapshot tools exported', SNAPSHOT_TOOLS.length === 3, SNAPSHOT_TOOLS.length);
   {
     const one = autoSnapshotName('r27_forest_echo', 1);
@@ -87,6 +89,9 @@ const modUrl = 'http://127.0.0.1:' + server.address().port;
     check('autoSnapshotName collision suffix', SNAPSHOT_NAME_RE.test(two) && two.length <= 64 && two.endsWith('-2'), two);
     const long = autoSnapshotName('a'.repeat(64), 1);
     check('autoSnapshotName truncates long filename', SNAPSHOT_NAME_RE.test(long) && long.length <= 64, long);
+    const lbk = await callModTool(mctx, 'ftb_book', { offset: 0, limit: 3 });
+    const lbkCall = mod.calls.filter((c) => c.path === '/ftb/book').pop();
+    check('ftb_book forwards offset/limit pagination', !!lbkCall && lbkCall.method === 'GET' && lbkCall.query.includes('offset=0') && lbkCall.query.includes('limit=3') && lbk.includes('totalChapters'), lbkCall);
     const guide = await callModTool(mctx, 'ftb_guide', {});
     check('ftb_guide returns vocabulary manual', guide.includes('dependencyRequirement') && guide.includes('questLinks') && guide.includes('confirmOverwriteOriginal') && guide.includes('hideUntilDepsComplete') && guide.includes('rewards') && guide.includes('autoclaim'), guide.slice(0, 60));
     check('ftb_guide covers R32 reward magnitude and item catalog', guide.includes('奖励幅度建议') && guide.includes('storyweaver_ftb_list_items') && guide.includes('rewardItems') && guide.includes('standard（标准）') && guide.includes('generous（慷慨）'), guide.length);
@@ -482,6 +487,48 @@ function makeClient() {
   const cL = makeClient();
   const rL = await wakeOnce({ state: stL, ...mctx, client: cL, wakeTypes: ['player_join'], log: false, now: 7_000_000, minWakeIntervalMs: 0, policy: { learningEnabled: true }, learningProvider: () => '- [pattern 0.80] Wake injects learnings' });
   check('wakeOnce passes learningProvider text into prompt', rL.woke === true && cL.prompts[0].text.includes('Wake injects learnings'), cL.prompts[0]?.text?.slice(0, 300));
+
+  // R37 worldbook + storybook (lib/codex.js)
+  {
+    const cxTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sw-codex-'));
+    check('codexFileFor lives under saves/<world>/storyweaver', codexFileFor('/run', 'W').replace(/\\/g, '/').endsWith('/saves/W/storyweaver/codex.json'), codexFileFor('/run', 'W'));
+    const known = new Set(['AAAAAAAAAAAAAAAA', 'BBBBBBBBBBBBBBBB']);
+    const m1 = mergeCodex(cxTmp, 'W', {
+      storybook: { mainline: [{ code: 'AAAAAAAAAAAAAAAA', title: '主线卷一', summary: '开场', keyNodes: ['1111111111111111'] }], tutorial: [{ code: 'BBBBBBBBBBBBBBBB', title: '教程' }] },
+      worldbook: { entries: [
+        { name: '拉普拉斯', type: 'faction', keys: ['拉普拉斯', '锚点'], text: '世界书的设定转述', sources: ['chapter:AAAAAAAAAAAAAAAA'] },
+        { name: '终局真相', type: 'history', keys: ['真相'], text: '隐藏', sources: ['chapter:BBBBBBBBBBBBBBBB'], spoiler: { requires: ['1111111111111111'] } },
+        { name: '总纲', type: 'rule', text: '常驻规则', sources: ['mod:ftbquests'], constant: true },
+      ] }, notes: '初版',
+    }, { knownChapters: known, now: 1000 });
+    check('codex merge creates storybook volumes and worldbook entries', m1.report.volumesAdded === 2 && m1.report.entriesAdded === 3 && m1.codex.built && m1.codex.storybook.mainline.length === 1 && m1.codex.storybook.tutorial.length === 1 && m1.codex.worldbook.entries.length === 3, m1.report);
+    check('codex source sets derive from volumes and entries', m1.codex.source.chapters.includes('AAAAAAAAAAAAAAAA') && m1.codex.source.quests.includes('1111111111111111') && m1.codex.source.mods.includes('ftbquests'), m1.codex.source);
+    const loaded = loadCodex(cxTmp, 'W');
+    check('codex persists atomically and reloads', loaded && loaded.world === 'W' && loaded.storybook.mainline[0].summary === '开场' && loaded.notes === '初版');
+    const sum = codexSummary(loaded);
+    check('codexSummary counts volumes and entries', sum.volumeCounts.mainline === 1 && sum.volumeCounts.tutorial === 1 && sum.entryCount === 3 && sum.constantEntryCount === 1, sum.volumeCounts);
+    const prog = { quests: [{ code: '1111111111111111', completed: false, unlocked: false }, { code: '2222222222222222', completed: true }] };
+    const unlock = computeUnlockedSet(prog);
+    check('computeUnlockedSet collects completed or unlocked quest codes', unlock.has('2222222222222222') && !unlock.has('1111111111111111'), [...unlock]);
+    const q1 = queryCodex(cxTmp, 'W', { query: '拉普拉斯 锚点', unlocked: unlock });
+    check('codex query matches keyword entry and hides locked spoiler entry', q1.entries.some((e) => e.name === '拉普拉斯') && !q1.entries.some((e) => e.name === '终局真相') && q1.lockedEntries === 1 && q1.entries.every((e) => e.spoiler.requires.every((c) => unlock.has(c))), q1.entries.map((e) => e.name));
+    const q2 = queryCodex(cxTmp, 'W', { query: '拉普拉斯 锚点 真相', unlocked: new Set(['1111111111111111']) });
+    check('codex query reveals spoiler entry once required code unlocked', q2.entries.some((e) => e.name === '终局真相'), q2.entries.map((e) => e.name));
+    check('codex query returns constant entry with empty query', queryCodex(cxTmp, 'W', { unlocked: unlock }).entries.some((e) => e.constant));
+    assert.throws(() => mergeCodex(cxTmp, 'W', { storybook: { mainline: [{ code: 'CCCCCCCCCCCCCCCC' }] } }, { knownChapters: known }), /not in the loaded FTB book/);
+    assert.throws(() => mergeCodex(cxTmp, 'W', { worldbook: { entries: [{ name: 'x', type: 'place', text: 'y', sources: ['chapter:AAAAAAAAAAAAAAAA'] }] } }), /needs keys unless constant/);
+    const m2 = mergeCodex(cxTmp, 'W', { storybook: { mainline: [{ code: 'AAAAAAAAAAAAAAAA', summary: '更新后的摘要' }] }, worldbook: { entries: [{ name: '拉普拉斯', type: 'faction', keys: ['拉普拉斯'], text: '更新正文', sources: ['chapter:AAAAAAAAAAAAAAAA'] }] } }, { knownChapters: known, now: 2000 });
+    check('codex merge upserts existing volume and entry', m2.report.volumesUpdated === 1 && m2.report.volumesAdded === 0 && m2.report.entriesUpdated === 1 && m2.report.entriesAdded === 0 && m2.codex.storybook.mainline[0].summary === '更新后的摘要' && m2.codex.worldbook.entries.filter((e) => e.name === '拉普拉斯').length === 1, m2.report);
+    const m3 = mergeCodex(cxTmp, 'W', { replace: true, worldbook: { entries: [{ name: '唯一', type: 'concept', keys: ['唯一'], text: '新本', sources: ['mod:storyweaver'] }] } }, { knownChapters: known });
+    check('codex replace rebuilds from scratch', m3.codex.storybook.mainline.length === 0 && m3.codex.worldbook.entries.length === 1 && m3.codex.worldbook.entries[0].name === '唯一');
+    check('buildPrompt renders codex status section', buildPrompt([], {}, {}, '', 'codex ready block').includes('【世界书与剧情书（R37）】') && buildPrompt([], {}, {}, '', 'codex ready block').includes('codex ready block'));
+    check('buildPrompt names R37 tools', buildPrompt([]).includes('storyweaver_ftb_book') && buildPrompt([]).includes('storyweaver_codex_write') && buildPrompt([]).includes('storyweaver_codex_query'));
+    const m4 = mergeCodex(cxTmp, 'W', { readNextOffset: 16, notes: '读中' });
+    check('codex tracks readNextOffset for resumable first read', m4.codex.readNextOffset === 16 && codexSummary(m4.codex).readNextOffset === 16 && codexPromptSummary(m4.codex).includes('offset=16') && codexPromptSummary(m4.codex).includes('通读尚未完成'), codexPromptSummary(m4.codex));
+    const m5 = mergeCodex(cxTmp, 'W', { readNextOffset: 0 });
+    check('codex clears readNextOffset when first read is done', m5.codex.readNextOffset === 0 && !codexPromptSummary(m5.codex).includes('通读尚未完成'));
+    fs.rmSync(cxTmp, { recursive: true, force: true });
+  }
 
   // workspace grouping (lib/workspace.js)
   check('projectKey matches DSH directory key', projectKey('D:\\JAVA项目\\拼好整合包') === '--D-JAVA~9879~76EE-~62FC~597D~6574~5408~5305--', projectKey('D:\\JAVA项目\\拼好整合包'));

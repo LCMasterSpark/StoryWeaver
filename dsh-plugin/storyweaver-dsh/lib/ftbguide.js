@@ -118,4 +118,11 @@ quests: [ 任务… ]（1–100 个）。
   "questLinks": [{"quest": "start", "x": -2, "y": 2}]
 }
 写完立刻 storyweaver_ftb_reload。
+
+【R37 世界书与剧情书（codex）】
+- 首次进入新世界或任务书大改后：用 storyweaver_ftb_book（offset 从 0 起、每次 limit=2（不要超过 3，避免输出过大被截断/溢出），按 nextOffset 翻页直到 done=true）读完全部章节与任务；不要尝试用 cua/bash/文件工具读取溢出文件。
+- 自动分类剧情书：storybook = { mainline:[主线卷], sideline:[支线卷], tutorial:[教程/新手引导卷] }，每卷 { code: 章节 16-hex, title, summary(≤2000), keyNodes: [关键任务 16-hex], order }。
+- 世界书（作者只读，AI 只做原文提取、不得编造）：worldbook.entries = [{ name, type: character|place|faction|item|concept|rule|history|term, keys: [关键词...], text(≤4000，只转述原文), sources: ["chapter:<16hex>"|"quest:<16hex>"|"mod:<modid>"], spoiler:{requires:[任务 16-hex...]}, constant: 是否常驻注入, priority: 0-100, enabled }]。
+- 用 storyweaver_codex_write 增量保存（同 code/同 id 或同 type+name 覆盖；replace=true 全量重建；可分批写入）。之后需要设定或剧情摘要时，用 storyweaver_codex_query（query 关键词 / keys / limit）——它只返回已启用的条目；带 spoiler.requires 的条目仅当所需任务已解锁或完成时返回（解锁状态取自 storyweaver_ftb_get_progress）。未解锁内容可用于规划但不得向玩家或任务文本剧透。
+- 文件位置：<runDir>/saves/<world>/storyweaver/codex.json。
 `;

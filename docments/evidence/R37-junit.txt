@@ -1,0 +1,15 @@
+total=59 failures=0
+com.storyweaver.bridge.BridgeServerParseTest: tests=6 failures=0
+com.storyweaver.core.AuthTest: tests=4 failures=0
+com.storyweaver.core.ChatPolicyTest: tests=4 failures=0
+com.storyweaver.core.EventSamplerTest: tests=3 failures=0
+com.storyweaver.core.EventStoreTest: tests=4 failures=0
+com.storyweaver.core.NarrationLimiterTest: tests=4 failures=0
+com.storyweaver.ftb.ChapterGroupsTest: tests=4 failures=0
+com.storyweaver.ftb.FtbQuestsHelpersTest: tests=4 failures=0
+com.storyweaver.ftb.FtbWriteStoreTest: tests=2 failures=0
+com.storyweaver.ftb.ItemCatalogTest: tests=4 failures=0
+com.storyweaver.ftb.QuestGraphValidatorTest: tests=7 failures=0
+com.storyweaver.ftb.RewardRulesTest: tests=4 failures=0
+com.storyweaver.story.StoryBookReloadTest: tests=3 failures=0
+com.storyweaver.story.StoryBookTest: tests=6 failures=0

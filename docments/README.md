@@ -99,6 +99,8 @@ R36 已完成（用户 m13583 追加：CI 流程完善 + GitHub 主页重写）�
 
 块 7（R31–R35，用户 m11957 开工）方向：R31 代码质量与工程规范保障专题（静态检查/check.sh/测试补强/CI + 上网学习大型开源项目，结论写 `docments/QUALITY.md`）；R32 奖励增强 + 模组物品奖励学习；R33 FTB 大章/任务线组（chapter groups）；R34 逆转未来样本兼容性（不崩溃）+ LLM 模组内容感知；R35 GitHub 主页修缮 + beta release + 收口汇报。
 
-下一步：**块 7 已完成（R31–R35）；R36（CI + 主页）已完成**；GitHub Actions 远端待验证（Actions 页面查看）；beta 后待命；beta 后 backlog：S7 1.21.1 NeoForge（触发条件触发再立项）、AI ADD MODS 块 8+ 待用户确认。S7 1.21.1 NeoForge 按 m11996 列为 beta 后 backlog（不占轮次）；AI ADD MODS 块 9+ 不排期。块 6 已完成（goal complete）。
+R37 已完成（块 8 第 1 轮：世界书 + 剧情书）：`GET /ftb/book` 分页读全任务书、`progressJson.unlocked`、插件 `lib/codex.js`（56 卷/72 条目 codex.json）与 `storyweaver_ftb_book/codex_write/codex_query`（21 工具）、`codexProvider` 与首次通读/续读（`readNextOffset`）；样本实机 56/56 章通读完成；JUnit 59、插件 136 checks；证据 `R37-*`。
+
+下一步：**块 8 进行中（R37 ✅，R38 记忆神殿进行中）**；块 7 已完成（R31–R35）；R36（CI + 主页）已完成；GitHub Actions 远端待验证（Actions 页面查看）；beta 后待命；beta 后 backlog：S7 1.21.1 NeoForge（触发条件触发再立项）、AI ADD MODS 块 8+ 待用户确认。S7 1.21.1 NeoForge 按 m11996 列为 beta 后 backlog（不占轮次）；AI ADD MODS 块 9+ 不排期。块 6 已完成（goal complete）。
 
 中远期规划（见 [PLAN.md](PLAN.md)）：块 7 之后，S7（1.21.1 NeoForge 迁移）按 m11996 列为 beta 后 backlog（不占轮次，触发条件：1.21.1 NeoForge 出现 FTB Quests 实际需求）；AI ADD MODS 块 9+ 不排期。

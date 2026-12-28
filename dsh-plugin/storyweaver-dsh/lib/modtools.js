@@ -175,6 +175,25 @@ export const MOD_TOOLS = [
     },
   },
   {
+    name: 'ftb_book',
+    description: 'R37: read the WHOLE FTB quest book in pages (chapters -> quests -> tasks). Each chapter has code, title, subtitle, optional group, and quests with code, title, subtitle, description, dependencies (16-hex quest codes), optional/invisible flags, and tasks (type, title, maxProgress, item). Use offset=0&limit=3 first, then pass nextOffset as offset until done=true. Read-only. Use this for the first full read that builds the 世界书/剧情书 (codex).',
+    parameters: {
+      type: 'object',
+      properties: {
+        offset: { type: 'integer', minimum: 0, maximum: 10000, description: 'Chapter offset from the previous page nextOffset (default 0).' },
+        limit: { type: 'integer', minimum: 1, maximum: 8, description: 'Chapters per page (default 3).' },
+      },
+      additionalProperties: false,
+    },
+    call: async (mctx, a) => {
+      const q = new URLSearchParams();
+      if (Number.isInteger(a.offset)) q.set('offset', String(a.offset));
+      if (Number.isInteger(a.limit)) q.set('limit', String(a.limit));
+      const qs = q.toString();
+      return await modCall(mctx, 'GET', '/ftb/book' + (qs ? '?' + qs : ''));
+    },
+  },
+  {
     name: 'ftb_guide',
     description: 'FTB Quests 1.20.1 vocabulary guide (Chinese): supported chapter timing fields, quest fields (dependencies, dependencyRequirement, minRequiredDependencies, maxCompletableDeps, invisibleUntilTasks, optional, canRepeat, repeatCooldown, requireSequentialTasks, progressionMode, hideUntil* / hideDetailsUntilStartable / hideTextUntilComplete / hideDependencyLines, questLinks), explicit rewards (item/xp/xp_levels/choice/loot/random/all_table/toast/advancement with autoclaim and limits), event/mod awareness, validation rules and a full JSON example. Read this before writing a chapter. No arguments.',
     parameters: EMPTY,

@@ -29,6 +29,7 @@
         qualityGateRetries: 2
         learningMaxEntries: 80
         learningInjectLimit: 5
+        codexAutoBuild: true
     - id: preset-storyweaver
       name: '@deepseek-ai/dsh-agent-preset'
       config:

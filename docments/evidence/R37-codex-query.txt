@@ -1,0 +1,38 @@
+[user] 请调用 storyweaver_codex_query 工具，参数 {"query":"拉普拉斯","limit":3}，然后把工具返回的 summary、entries 名称、lockedEntries 简要告诉我，不要调用其他工具或做额外创作。
+[user] <system-reminder> The following information describes your current session:  Current working directory: "D:\\JAVA项目\\拼好整合包".  Current DSH file policy: workspace-write. Any available operation enforced by the DSH file sandbox may modify files under the session workspace: "D:\\JAVA项目\\拼好整合包". Some platform temporary areas may also be writable.  Approval prompts are enabled in this session: operation
+[user] <system-reminder> A skill is a reusable set of task-specific instructions. The following skills are available in this session:  <available_skills> - `analyzing-dotnet-performance`: Scans .NET code for ~50 performance anti-patterns across async, memory, strings, collections, LINQ, regex, serialization, and I/O with tiered severity classification. Use when analyzing .NET code for optimization opport
+[user] <system-reminder> Time sampled while preparing turn 1, step 1: 2026-12-28T19:08:45+08:00[Asia/Shanghai] Browser time zone for this request: unavailable. Ask the user to clarify otherwise-unqualified dates and times. Elapsed since the preceding model-visible message: unavailable. </system-reminder>
+[tool/call] name=storyweaver_codex_query args="{\"limit\":3,\"query\":\"拉普拉斯\"}"
+[tool/result] isError=false text={"ok":true,"world":"新的世界","built":true,"query":"拉普拉斯","tokens":["拉普拉斯"],"unlockedKnown":true,"unlockedCount":1596,"entries":[{"id":"wb-17-yi0skt","name":"拉普拉斯","type":"character","keys":["拉普拉斯","先行者","AI","通讯器"],"text":"拉普拉斯是一台足以预演未来的AI。它推演出人类将在约一万年后灭亡，向世界发布消息却无人相信；于是设计锚点计划，从全宇宙绑架合适的人选来执行，也因此遭全宇宙通缉，
+
+--- direct query probe ---
+{
+ "built": true,
+ "world": "新的世界",
+ "builtAtMs": 1798454363825,
+ "updatedAtMs": 1798456037673,
+ "volumeCounts": {
+  "mainline": 8,
+  "sideline": 39,
+  "tutorial": 9
+ },
+ "entryCount": 72,
+ "enabledEntryCount": 72,
+ "constantEntryCount": 15,
+ "storybook": {
+  "mainline": [
+   {
+    "code": "263E608C76E63A9A",
+    "title": "锚点计划总览",
+    "summary": "六枚锚点传送凭证的索引：琥珀之光、掠夺之城、亡灵古堡、幽暗谷地、维特鲁姆、半人马座；另有通关后的挑战与无尽模式。",
+    "keyNodes": [
+     "58D4E33F07310674",
+     "52E4162BA35652BB",
+     "6F0BFDE8430C5BA7",
+     "3F4367C7D605A96F",
+     "70056D1D9CBD592F",
+     "3EF5B5F6C8B76133",
+     "127D74FF0994423A"
+Q1 [ '拉普拉斯装甲', '拉普拉斯的传送凭证', '机械不死图腾' ] locked 49 vols 56
+Q2 锚点 [ '时空混乱度', '家园锚点', '冰原下的回声', '六枚锚点传送凭证', '拉普拉斯的传送凭证' ] locked 49
+Q3 includeLocked [ '时空混乱度', '家园锚点', '锚点计划', '冰原下的回声', '拉普拉斯' ]

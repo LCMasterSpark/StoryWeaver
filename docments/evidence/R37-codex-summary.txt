@@ -1,0 +1,14 @@
+{
+  "built": true,
+  "world": "新的世界",
+  "readNextOffset": 0,
+  "volumeCounts": {
+    "mainline": 8,
+    "sideline": 39,
+    "tutorial": 9
+  },
+  "totalVolumes": 56,
+  "entryCount": 72,
+  "lockedEntryCount": 49,
+  "notes": "全书 56 章已通读完（offset 54 页 done=true，已读 56/56）。本批补入最后两章：《极光之下（修订）》sideline order 380（《R33 任务线组》）与《模组生态的回声》sideline order 390（《模组感知·R34》，副标题「来自逆转未来的回声」），新增 2 条世界书条目。最终计数 mainline 8 / sideline 39 / tutorial 9，共 56 卷；条目 72（启用 72，常驻 15）。任务完成，readNextOffset=0。"
+}

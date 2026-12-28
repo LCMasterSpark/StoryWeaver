@@ -1,0 +1,69 @@
+{
+  "ok": true,
+  "player": "LCMasterSpark",
+  "questTotal": 2203,
+  "unlockedTotal": 1596,
+  "completedTotal": 17,
+  "sample": [
+    {
+      "id": 3139955666221341138,
+      "code": "2B935D0ACF9919D2",
+      "title": "冰原上的第一道足迹",
+      "chapterId": 7432538152005536101,
+      "started": false,
+      "completed": false,
+      "unlocked": true,
+      "completionCount": 0,
+      "relativeProgress": 0,
+      "tasks": [
+        {
+          "id": 2621231260153298323,
+          "code": "24607BF177963D93",
+          "title": "在北极基地内站稳脚跟",
+          "progress": 0,
+          "maxProgress": 1
+        }
+      ]
+    },
+    {
+      "id": 8648380131220615192,
+      "code": "780537E883F37018",
+      "title": "取回拉普拉斯的凭证",
+      "chapterId": 7432538152005536101,
+      "started": false,
+      "completed": false,
+      "unlocked": false,
+      "completionCount": 0,
+      "relativeProgress": 0,
+      "tasks": [
+        {
+          "id": 1690216596770993424,
+          "code": "1774DB0A24013510",
+          "title": "拿到拉普拉斯遗留的传送凭证",
+          "progress": 0,
+          "maxProgress": 1
+        }
+      ]
+    },
+    {
+      "id": 3193909222643650342,
+      "code": "2C530B841484CF26",
+      "title": "留一盏灯",
+      "chapterId": 7432538152005536101,
+      "started": false,
+      "completed": false,
+      "unlocked": false,
+      "completionCount": 0,
+      "relativeProgress": 0,
+      "tasks": [
+        {
+          "id": 2242966769687698524,
+          "code": "1F209E64AE3D9C5C",
+          "title": "火把",
+          "progress": 0,
+          "maxProgress": 4
+        }
+      ]
+    }
+  ]
+}

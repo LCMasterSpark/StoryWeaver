@@ -12,6 +12,7 @@ import { validateChapter, categoryForIssues } from './qualitygate.js';
 import { learningFileFor, loadLearningStore, injectLearnings, runLearningAction } from './learning.js';
 import { defaultMetricsFile, bumpMetric, getMetrics, resetMetrics } from './metrics.js';
 import { WORKSPACE_TITLE, ensureWorkspace, attachProjectSessions, sessionsRoot, workspaceDirFor, ensureDir } from './workspace.js';
+import { loadCodex, mergeCodex, queryCodex, codexSummary, codexPromptSummary, computeUnlockedSet } from './codex.js';
 
 /** Row id in cordis.patch.yml; also the settings namespace of this plugin's config. */
 export const name = 'storyweaver';
@@ -45,6 +46,7 @@ const DEFAULTS = {
   learningMaxEntries: 80,
   learningInjectLimit: 5,
   runDir: '',
+  codexAutoBuild: true,
 };
 
 export const Config = z.object({
@@ -66,6 +68,7 @@ export const Config = z.object({
   learningMaxEntries: z.number().default(DEFAULTS.learningMaxEntries).volatile(),
   learningInjectLimit: z.number().default(DEFAULTS.learningInjectLimit).volatile(),
   runDir: z.string().default(DEFAULTS.runDir).volatile(),
+  codexAutoBuild: z.boolean().default(DEFAULTS.codexAutoBuild).volatile(),
 });
 
 function log(...args) {
@@ -402,7 +405,7 @@ export function apply(ctx) {
     const ALLOWED_PATHS = new Set([
       'modUrl', 'token', 'wakerEnabled', 'wakeTypes', 'pollMs', 'minWakeIntervalMs', 'persona',
       'dialogueMinIntervalSeconds', 'newTaskCooldownSeconds', 'maxNewTasksPerWake', 'maxNewTasksPerHour',
-      'rewardRulePreset', 'learningEnabled', 'keepSpecialTags', 'qualityGateRetries', 'learningMaxEntries', 'learningInjectLimit', 'runDir',
+      'rewardRulePreset', 'learningEnabled', 'keepSpecialTags', 'qualityGateRetries', 'learningMaxEntries', 'learningInjectLimit', 'runDir', 'codexAutoBuild',
     ]);
     const VALIDATORS = {
       modUrl: (v) => {
@@ -472,6 +475,7 @@ export function apply(ctx) {
         if (!Number.isInteger(n) || n < 1 || n > 10) throw new Error('learningInjectLimit must be an integer 1-10');
         return n;
       },
+      codexAutoBuild: (v) => v === true,
     };
 
     const routeDefs = [
@@ -627,6 +631,70 @@ export function apply(ctx) {
       throw new Error('world unknown: start the game (or wait for a waker wake) before using storyweaver_learn');
     };
     const PLUGIN_TOOLS = [
+      {
+        name: 'codex_write',
+        description: 'R37 世界书 + 剧情书（codex，saves/<world>/storyweaver/codex.json）。先 storyweaver_ftb_book 通读全任务书，再写入：storybook = { mainline:[], sideline:[], tutorial:[] }，每卷 { code(章节 16-hex), title, summary, keyNodes:[任务 16-hex], order }；worldbook = { entries:[ { id?, name, type(character|place|faction|item|concept|rule|history|term), keys[], text(只从原文提取), sources:["chapter:<16hex>"|"quest:<16hex>"|"mod:<modid>"], spoiler:{requires:[任务 16-hex]}, constant:false, priority:0-100, enabled:true } ] }；可增量 upsert（同 code/同 id 或同 type+name 覆盖）；replace=true 从空白重建。正文与来源必须来自原文，不得编造；未解锁的剧透内容放进 spoiler.requires。',
+        parameters: {
+          type: 'object',
+          properties: {
+            replace: { type: 'boolean', description: 'true = 清空后重建（全量重写时用），默认 false 增量合并。' },
+            storybook: {
+              type: 'object',
+              properties: {
+                mainline: { type: 'array', items: { type: 'object' } },
+                sideline: { type: 'array', items: { type: 'object' } },
+                tutorial: { type: 'array', items: { type: 'object' } },
+              },
+            },
+            worldbook: {
+              type: 'object',
+              properties: { entries: { type: 'array', items: { type: 'object' } } },
+            },
+            notes: { type: 'string', maxLength: 4000, description: '整理说明 / 未决疑点（可选）' },
+            readNextOffset: { type: 'integer', minimum: 0, description: '通读进度：最近读到的 nextOffset（尚未 done=true 时填写；读到 done=true 时传 0）' },
+          },
+        },
+        run: async ({ mctx, value, args }) => {
+          const world = await resolveCurrentWorld(mctx);
+          const runDir = resolveRunDir(currentValue());
+          let knownChapters = null;
+          try {
+            const data = await modJson({ modUrl: mctx.modUrl, token: mctx.token }, 'GET', '/ftb/chapters');
+            knownChapters = new Set((data.chapters || []).map((c) => String(c.code || '').toUpperCase()));
+          } catch {
+            knownChapters = null;
+          }
+          const r = mergeCodex(runDir, world, args || {}, { knownChapters });
+          return JSON.stringify({ ok: true, world, file: r.file, ...r.report, ...codexSummary(r.codex) });
+        },
+      },
+      {
+        name: 'codex_query',
+        description: 'R37 查询世界书/剧情书：按关键词或 keys 匹配已启用的世界书条目，只返回已解锁（或常驻）的条目——带 spoiler.requires 的条目仅在所需任务 code 已解锁/完成时返回（解锁状态来自 storyweaver_ftb_get_progress）；同时返回剧情书卷列表。先通读建立 codex 后再用。',
+        parameters: {
+          type: 'object',
+          properties: {
+            query: { type: 'string', description: '关键词/问题（空格分隔），如 "拉普拉斯 锚点"' },
+            keys: { type: 'array', items: { type: 'string' }, description: '额外关键词' },
+            limit: { type: 'integer', minimum: 1, maximum: 40, description: '最多返回条目数（默认 8）' },
+            includeLocked: { type: 'boolean', description: '管理员/规划用途：连未解锁条目一起返回（默认 false）' },
+          },
+        },
+        run: async ({ mctx, value, args }) => {
+          const a = args && typeof args === 'object' ? args : {};
+          const world = await resolveCurrentWorld(mctx);
+          const runDir = resolveRunDir(currentValue());
+          let unlocked = null;
+          try {
+            const prog = await modJson({ modUrl: mctx.modUrl, token: mctx.token }, 'GET', '/ftb/progress');
+            unlocked = computeUnlockedSet(prog);
+          } catch {
+            unlocked = null;
+          }
+          const res = queryCodex(runDir, world, { query: a.query, keys: a.keys, limit: a.limit, includeLocked: a.includeLocked === true, unlocked });
+          return JSON.stringify(res);
+        },
+      },
       {
         name: 'learn',
         description: 'R29 经验库（世界级学习记忆，saves/<world>/storyweaver/learnings.json）。action: add（需 kind+text；可选 tags/evidence/confidence/status）把玩家偏好/世界事实/踩坑/有效套路沉淀为经验；list 查看（可按 status/kind 过滤）；update 修改；set_status 改状态（active/pending/disabled）；remove 删除；clear 清空（进归档）；rollback 回滚最近一次变更；compact 压缩归档。低置信或高影响条目会自动进入 pending 待审，不会注入提示词；仅 active 条目会按相关性注入每轮唤醒提示。kind: player_preference | world_fact | pitfall | pattern。',
@@ -894,6 +962,26 @@ export function apply(ctx) {
                 return text;
               } catch (e) {
                 log('learning injection failed: ' + (e && e.message ? e.message : e));
+                return '';
+              }
+            },
+            codexProvider: async (stateInfo) => {
+              const v = currentValue();
+              let world = stateInfo && typeof stateInfo.world === 'string' ? stateInfo.world : '';
+              if (!world) {
+                try { world = loadWakerState(defaultStateFile()).world || ''; } catch { world = ''; }
+              }
+              if (!world) return '';
+              try {
+                const cx = loadCodex(resolveRunDir(currentValue()), world);
+                if (!cx || !cx.built) {
+                  return v.codexAutoBuild === false
+                    ? '世界书/剧情书自动建立已关闭；如需引用可用 storyweaver_ftb_book 与 storyweaver_codex_query。'
+                    : codexPromptSummary(null);
+                }
+                return codexPromptSummary(cx);
+              } catch (e) {
+                log('codex provider failed: ' + (e && e.message ? e.message : e));
                 return '';
               }
             },

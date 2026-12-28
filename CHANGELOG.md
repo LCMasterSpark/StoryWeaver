@@ -5,6 +5,7 @@
 ## [0.2.0-beta] - 2026-12-28
 
 ### Added
+- R37（块 8 第 1 轮）：世界书 + 剧情书（`GET /ftb/book` 分页通读全任务书、`progressJson.unlocked`、`codex.json` 剧情卷/世界书条目 + 来源/剧透 requires、`storyweaver_ftb_book` / `codex_write` / `codex_query`、`codexProvider` 与首次通读/断点续读 `readNextOffset`）。
 - R36：CI 流程完善（`.github/workflows/ci.yml` 多 JDK、wrapper 校验、测试报告上传、`dist/` 产物打包；新增 `.github/workflows/release.yml` 推 tag 自动创建/更新 GitHub Release，可在 Actions 手动 Run workflow 指定已有 tag）；根 README 重写为「简介 → 效果截图与三步上手 → 系统介绍」，并声明 StoryWeaver 是 FTB Quests 的非官方附属（unofficial add-on，与 FTB 团队无关联）；修复 `.gitignore` 误忽略 `mod/config/checkstyle`/`spotbugs` 导致 CI 缺配置的问题（现 CI 全绿）；CI 失败时在 check annotations 输出 Gradle 日志尾部便于公开排障。
 - Beta 发布打包：`dist/storyweaver-0.2.0-beta.jar` + `dist/storyweaver-dsh-0.2.0-beta.tar.gz`，根目录 GitHub 主页 README、MIT LICENSE、Beta 说明与发布说明（`docments/RELEASE_v0.2.0-beta.md`）。
 - R34：`GET /ftb/entities` 模组实体目录与 `ftb_list_entities`（MOD_TOOLS 16）、样本兼容性/高频事件实测、DSH 侧栏 StoryWeaver 分组确认。

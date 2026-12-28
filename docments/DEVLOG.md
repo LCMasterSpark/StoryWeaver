@@ -4,6 +4,23 @@
 
 ---
 
+## R37 — 世界书 + 剧情书（2026-12-28）
+
+**目标**（用户 m13806/m13810/m13811/m13814/m13815，块 8 第 1 轮）：让 AI 一次性通读整合包全部任务书，生成可追溯、可按解锁状态过滤的 **世界书**（World Info/Lorebook 式条目：名称/关键词 keys/正文/来源/剧情等级/常驻或关键词触发/优先级/启用）与 **剧情书**（主线卷/支线卷/教程 自动分类 + 章节摘要/关键节点/前置链 + 实时任务进度投影）；缓存于 `runDir/saves/<world>/storyweaver/codex.json`，可重建、可人工修正；未解锁内容不注入；AI 自动通读首次进世界自动触发（可跳过、可重建）。
+
+**不做**：不改写作者任务书原文、不让 AI 编辑世界书（作者只读）、不做向量检索/新依赖、不做两侧设置 UI 与文案清扫（R42）、不做记忆神殿三层写入（R38）与唤醒全文注入策略（R39，R37 仅做查询过滤/状态提示）；历史 DEVLOG/证据不改；不公开凭据；上传平台不做。
+
+**验收标准**：样本 48/56 章任务书可由 `storyweaver_ftb_book` 分页读取并由 AI 用 `storyweaver_codex_write` 生成世界书+剧情书（主线/支线分类合理、条目带来源）；`storyweaver_codex_query` 按关键词检索并过滤未解锁条目（剧透等级）；缓存可重建（replace）与增量修正（merge）；插件测试新增并通过；实机证据 `docments/evidence/R37-*`。
+
+**改动**
+- mod：`FtbQuests` 新增 `book(offset,limit)` 分页读取全任务书（`GET /ftb/book`，默认 limit 3；章节含 code/title/subtitle/group；任务含 code/title/subtitle/description/dependencies/optional/invisible/invisibleUntilCompleted/tasks）与 `progressJson` 新增 `unlocked`（completed 或 `canStartTasks(teamData, quest) && isVisible(quest, teamData)`）；`BridgeServer` 路由 `GET /ftb/book`。
+- 插件：新增 `lib/codex.js`（`codex.json` 读写/合并/检索/提示；`storybook.{mainline,sideline,tutorial}` 卷：code/title/summary/keyNodes/order；`worldbook.entries`：name/type/keys/text/sources/spoiler.requires/constant/priority/enabled；`mergeCodex` 支持增量 upsert 与 `replace=true` 全量重建、来源集自动并集、`readNextOffset` 通读进度；`queryCodex` 关键词/keys 打分并隐藏 `spoiler.requires` 未解锁条目；`computeUnlockedSet` 与 `codexPromptSummary`）；新增原生工具 `storyweaver_ftb_book`（MOD_TOOLS 17）、`storyweaver_codex_write`、`storyweaver_codex_query`（PLUGIN_TOOLS 4，共 21 工具）；waker 新增 `codexProvider`，prompt 增【世界书与剧情书（R37）】段并规定首次通读（每次 `limit=2` 防工具输出溢出，翻到 `done=true`；传 `readNextOffset` 以便断点续读）、工具清单与剧透纪律；配置 `codexAutoBuild` 默认 true；`lib/ftbguide.js` 增 R37 段；`cordis.patch.yml` 默认值；`test/test.mjs` 增 codex 测试（含 readNextOffset 续读）→ **136 checks passed**。
+- 实机（样本 逆转未来2.3.3，`新的世界`，token 2bb3e…；R37 构建 `storyweaver-0.2.0-beta.jar` 141104B，复制到样本 mods）：进世界后 waker 首次唤醒 AI 自动用 `storyweaver_ftb_book` 分页通读（首轮 16/56 章 23 条目；第二轮至 32/56 章 43 条目）；续读：因原会话上下文溢出而尝试 `cua_run_code` 读 spill 被沙箱拒绝，改为提示 `limit=2` 并在清空 waker sessionId（保留 lastSeq/world）后新建会话 `session-a9183e6f-c0d4-4a60-b9ae-b29cc263b68f`（归入 StoryWeaver workspace）继续读到 `done=true`：最终 **56/56 章**、主线 8 卷 / 支线 39 卷 / 教程 9 卷、世界书条目 72（启用 72，常驻 15，带 spoiler 49），`readNextOffset=0`、`built=true`；AI 播报通读完成。`GET /ftb/book?offset=0&limit=2` 返回 totalChapters 56 / totalQuests 2203 / nextOffset 2 / done false；`/ftb/progress?player=LCMasterSpark` 中 unlocked 1596/2203、completed 若干；`storyweaver_codex_query`（DSH 会话 session-dc962822…）返回 `unlockedKnown:true, unlockedCount:1596` 与「拉普拉斯」条目；直接 query 探针：`query:"拉普拉斯"`（node 侧无 unlocked）→ lockedEntries 49；`includeLocked:true` 时可见 49 条隐藏条目（拉普拉斯/锚点计划…）；`codex.json` 中 `storyweaver_ftb_book` 产出的 56 卷/72 条目来源 `chapter:/quest:` 齐全。
+
+**验收证据**：`docments/evidence/R37-codex.json`（最终 codex）、`R37-codex-partial.json`（32/56 中间态）、`R37-codex-summary.txt`、`R37-book-page0.json`、`R37-progress-unlocked.json`、`R37-state.json`、`R37-waker-state.json`、`R37-workspace.json`、`R37-wake-first-read.txt`、`R37-wake-resume.txt`、`R37-codex-query.txt`、`R37-plugin-tests.txt`（136 checks passed）、`R37-junit.txt`（59 tests 0 failures）、`R37-gradle.txt`（test compileJava checkstyleMain spotbugsMain BUILD SUCCESSFUL 30s）。
+
+**偏差与遗留**：① 首轮 AI 只读 2 页（16/56 章）就结束；随原会话上下文累计（约 848KB zstd）工具结果溢出并被 cua 尝试读取失败；已加 `readNextOffset` 续读提示与 `limit≤2~3` 引导，并在验证时清空 waker sessionId 用新会话续读至 56/56。② 列表页已通过、`storyweaver_codex_query` 仅按关键词/标签（不含向量/语义检索，R39 再加入近期/预算/标签注入）；`storyweaver_ftb_book` 单页 `limit=8` 大章节可能超过工具输出上限（建议 limit 2~3，已写入 prompt/guide）。③ codex 构建是增量多页多次 `codex_write`（readNextOffset 断点记录在顶层，读懂后可 `replace=true` 重建）。④ 本世界测试章节（r27_*~r34_*）被 AI 归入 sideline/tutorial/post 卷，属测试数据；后续在干净世界或清理后重建即正常。⑤ R37 未改版本号（仍 0.2.0-beta）。
+
 ## R36 — CI 流程完善 + GitHub 主页重写（2026-12-28）
 
 **目标**（用户 m13583）：① 完善 CI 流程；② 重写 GitHub 主页——先简要阐明项目 → 引导使用与效果截图 → 最后系统性介绍项目（不要一上来就讲架构），排版好看。
@@ -1299,3 +1316,6 @@
 - 2026-12-28 R35：版本 0.2.0-beta（mod/插件/README/LICENSE MIT）；`dist/storyweaver-0.2.0-beta.jar` + `dist/storyweaver-dsh-0.2.0-beta.tar.gz`（含校验和）；tag `v0.2.0-beta` 推送；GitHub Release 页面因无 API 凭据未自动创建（记录受限说明+手动步骤）；CI 远端私有仓库无凭据 404 未验证；S1–S6 beta 范围通过、S7 backlog；等用户确认后 complete 块 7 goal。
 - 2026-12-28 用户 m13583：完善 CI 流程 + 重写 GitHub 主页（README 结构：简介 → 使用与效果截图 → 系统介绍）；不改版本与代码逻辑；ci.yml 增 wrapper 校验/多 JDK/报告上传/package 产物，新增 release.yml 推 tag 自动建 Release（可手动 dispatch）。
 - 2026-12-28 用户要求：主页声明「FTB 附属」——StoryWeaver 是 FTB Quests 的非官方附属（unofficial add-on），与 FTB 团队无关联、未获背书；FTB/FTB Quests/FTB Teams/FTB Library 商标版权归 FTB Team，本仓库仅 MIT 代码与依赖关系说明。
+- 2026-12-28 块 8（R37–R45）编排与开工（用户 m13806/m13810/m13811/m13814/m13815）：产品化：StoryWeaver · AI 导演。R37 世界书+剧情书；R38 记忆神殿；R39 世界书式检索注入；R40 四层内容模型+追加节点；R41 剧透/文风门+7角色卡+试听；R42 两侧设置重构+文案清扫；R43 管理面板+状态卡；R44 首启向导+一键善后；R45 轻度玩家验收+0.3.0-beta+收口。不强行卡五轮；默认值（m13814）：版本 0.3.0-beta、默认角色防火女、写作范围默认四层全开、追加节点默认允许小奖励可关、默认话量标准、首次通读首次进世界自动触发可跳过可重建、检索先关键词+标签。附加任务（m13815，不占轮次）：README 声明效果取决于所用 LLM（基准模型 deepseek-v4.1-flash-1214）且质量天然浮动。
+- 2026-12-28 用户 m13806/m13810：世界书=作者只读（参考酒馆 Lorebook），剧情书=主线/支线/教程分类与实时进度，记忆神殿=AI 可写（R38）；"设定书"称呼改为"世界书"。
+- 2026-12-28 用户 m13811：块 8 不强行卡 5 轮；m13814：默认值确认并附加 LLM 效果声明任务；m13815：开工。
