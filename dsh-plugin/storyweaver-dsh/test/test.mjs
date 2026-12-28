@@ -781,5 +781,29 @@ function makeClient() {
   check('buildPrompt includes role card and persona for selected role', rG.woke === true && cG.prompts[0].text.includes('【角色卡（R41）】') && cG.prompts[0].text.includes('网文系统风') && cG.prompts[0].text.includes('少用语气词') && cG.prompts[0].text.includes('剧透门'), cG.prompts[0]?.text?.slice(0, 400));
 }
 
+// R42: shared player-facing catalog + scope switches in the waker prompt
+{
+  const { CATALOG, catalogFor, catalogDefaults, catalogItem } = await import('../lib/catalog.js');
+  const { ROLES } = await import('../lib/roles.js');
+  check('R42 catalog has seven player-facing categories', CATALOG.length === 7 && CATALOG.map((c) => c.id).join(',') === 'role,voice,writing,pack,narration,memory,advanced', CATALOG.map((c) => c.id));
+  const flat = CATALOG.flatMap((c) => c.items);
+  const keys = flat.map((it) => it.key);
+  check('R42 catalog keys are unique and every item has label/desc', new Set(keys).size === keys.length && flat.every((it) => it.label && it.desc && it.surface), { n: keys.length });
+  check('R42 catalog covers all plugin defaults', Object.keys(catalogDefaults('plugin')).every((k) => keys.includes(k)) && catalogDefaults('plugin').writeAiChapters === true && catalogDefaults('plugin').appendAuthorMain === true && catalogDefaults('plugin').appendAuthorSide === true && catalogDefaults('plugin').mapViewEnabled === true && catalogDefaults('plugin').loreStrictness === 'standard', catalogDefaults('plugin'));
+  check('R42 catalog covers mod surface defaults incl. events/rewards/chat', ['settings.narration', 'settings.language', 'settings.channels', 'narration.cooldownSeconds', 'narration.maxPerMinute', 'chat.responseMode', 'chat.triggerPrefix', 'chat.ignoredPlayers', 'events.chat', 'events.player_join', 'events.block_break', 'events.sampleWindowSeconds', 'rewards.maxPerQuest', 'rewards.maxItemCount', 'rewards.maxXp', 'rewards.maxXpLevels', 'rewards.maxRandomBonus', 'rewards.autoclaimDefault', 'rewards.itemWhitelist', 'rewards.itemBlacklist', 'ftb.writePermission'].every((k) => catalogDefaults('mod')[k] !== undefined), catalogDefaults('mod'));
+  check('R42 role catalog options match the seven role cards', JSON.stringify(catalogItem('styleRole').options.map((o) => o.value)) === JSON.stringify(ROLES.map((r) => r.id)));
+  check('R42 two surfaces keep their own item lists', catalogFor('plugin').every((c) => c.items.every((it) => it.surface === 'plugin')) && catalogFor('mod').every((c) => c.items.every((it) => it.surface === 'mod')));
+  const pScope = buildPrompt([{ seq: 1, type: 'player_join', data: { player: 'Dev' } }], { language: 'zh_cn', channels: ['chat'] }, { learningEnabled: false, styleRole: 'dev', writeAiChapters: false, appendAuthorMain: false, mapViewEnabled: false, loreStrictness: 'strict', appendRewardsEnabled: false });
+  check('R42 prompt renders scope switches', pScope.includes('【写作范围与尊重整合包（R42）】') && pScope.includes('AI 自写支线章节：关闭') && pScope.includes('作者主线章节追加节点：关闭') && pScope.includes('作者支线/教程章节追加节点：开启') && pScope.includes('地图查看：关闭') && pScope.includes('考据严格度：严格') && pScope.includes('appendRewardsEnabled=false'), pScope.slice(0, 800));
+  const pScopeDefault = buildPrompt([{ seq: 1, type: 'player_join', data: { player: 'Dev' } }], { language: 'zh_cn', channels: ['chat'] }, { learningEnabled: false, styleRole: 'dev' });
+  check('R42 prompt defaults keep all writing scopes open', pScopeDefault.includes('AI 自写支线章节：开启') && pScopeDefault.includes('地图查看：开启') && pScopeDefault.includes('考据严格度：标准'), pScopeDefault.slice(0, 800));
+  const stS = { lastSeq: 0, sessionId: null, world: 'R42World', wokenQuestKeys: [], lastWakeMs: 0 };
+  mod.state.world = 'R42World'; mod.state.latestSeq = 5;
+  mod.events = [{ seq: 5, type: 'player_join', data: { player: 'R' } }]; mod.nextSeq = 6;
+  const cS = makeClient();
+  const rS = await wakeOnce({ state: stS, modUrl, token: mod.token, client: cS, wakeTypes: ['player_join'], log: false, now: 20_000_000, minWakeIntervalMs: 0, policy: { learningEnabled: false, writeAiChapters: false, mapViewEnabled: false, loreStrictness: 'strict' } });
+  check('wakeOnce passes R42 scope policy into the prompt', rS.woke === true && cS.prompts[0].text.includes('AI 自写支线章节：关闭') && cS.prompts[0].text.includes('地图查看：关闭'), cS.prompts[0]?.text?.slice(0, 400));
+}
+
 server.close();
 console.log(`\n${passed} checks passed` + (process.exitCode ? ' (with failures)' : ''));

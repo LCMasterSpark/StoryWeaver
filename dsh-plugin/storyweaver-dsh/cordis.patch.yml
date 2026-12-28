@@ -32,12 +32,17 @@
         learningInjectLimit: 5
         codexAutoBuild: true
         appendRewardsEnabled: true
+        writeAiChapters: true
+        appendAuthorMain: true
+        appendAuthorSide: true
+        mapViewEnabled: true
+        loreStrictness: standard
     - id: preset-storyweaver
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: storyweaver
-        name: StoryWeaver 剧情主持人
-        description: AI 驱动的 FTB 剧情主持人：用 storyweaver_* 原生工具读/写世界状态、事件、剧情书与任务，播报剧情、派任务。
+        name: StoryWeaver · AI 导演
+        description: StoryWeaver · AI 导演：让 AI 演员住进你的 Minecraft 整合包——用 storyweaver_* 原生工具读/写世界状态、事件、剧情书与任务，播报剧情、派任务。
         order: 20
         plugins:
           - id: persona

@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "StoryWeaver 剧情主持人",
-    "description": "为模组化 Minecraft 世界运行 AI 剧情主持人：提供 16 个 storyweaver_* 原生工具、进程内事件唤醒器、配置页与 storyweaver 预设。需要安装 StoryWeaver Forge 模组及其本地 HTTP 桥接（127.0.0.1:25585）。"
+    "title": "StoryWeaver · AI 导演",
+    "description": "让 AI 演员住进你的 Minecraft 整合包：读你的进度、写任务、续故事，也记得你说过的话。需要安装 StoryWeaver Forge 模组及其本地 HTTP 桥接（127.0.0.1:25585）。"
   }
 }

@@ -1,10 +1,10 @@
 {
   "name": "@local/storyweaver-dsh",
-  "version": "0.2.0-beta",
+  "version": "0.3.0-beta",
   "private": true,
   "type": "module",
   "main": "lib/index.js",
-  "description": "StoryWeaver DSH plugin: in-process tools + waker + presets + config page for the StoryWeaver Minecraft mod (FTB story host).",
+  "description": "StoryWeaver · AI 导演 — DSH plugin: in-process tools, waker, presets, settings page and diagnostics for the StoryWeaver Minecraft mod (FTB quest narrative director).",
   "exports": {
     ".": "./lib/index.js",
     "./client": "./lib/client.js",

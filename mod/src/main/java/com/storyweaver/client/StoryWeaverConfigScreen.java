@@ -14,12 +14,14 @@ import net.minecraft.server.MinecraftServer;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
- * StoryWeaver config page, opened with the F9 hotkey (YSM/TaCZ style; no Mods-menu entry).
- * Gothic-medieval stone + Metro tiles: dark stone-brick backdrop, gold rules, pointed-arch motif,
- * flat tiles with a gold primary action. Edits apply immediately through ForgeConfigSpec (memory + TOML).
+ * StoryWeaver · AI 导演 — in-game config page, opened with F9.
+ * Seven player-facing categories shared with the DSH plugin page (see dsh-plugin lib/catalog.js),
+ * scrollable rows, gothic-medieval stone + Metro tiles. Player-facing copy only: no engineering jargon.
  */
 public class StoryWeaverConfigScreen extends Screen {
     private static final ResourceLocation TEX = new ResourceLocation("storyweaver", "textures/gui/stone_bg.png");
@@ -35,69 +37,225 @@ public class StoryWeaverConfigScreen extends Screen {
     private static final int C_OK = 0xFF9BCB7A;
     private static final int C_ERR = 0xFFE07A5F;
 
-    private static final String[] TAB_TITLES = {"常规", "对话", "事件", "节奏", "高级", "关于"};
-    private static final String[] TAB_SUBS = {"GENERAL", "DIALOGUE", "EVENTS", "RHYTHM", "ADVANCED", "ABOUT"};
+    private static final String PRODUCT = "StoryWeaver · AI 导演";
+    private static final String[] TAB_TITLES = {"角色", "何时开口", "写作范围", "尊重整合包", "播报", "记忆神殿", "高级诊断"};
+    private static final String[] TAB_SUBS = {"ROLE", "VOICE", "WRITING", "PACK", "NARRATION", "MEMORY", "ADVANCED"};
+    private static final String[] TAB_HINTS = {
+            "选择 AI 以谁的口吻讲述、写任务；切换后下一次开口就是新口吻。",
+            "这里决定玩家聊天怎么回应；关闭后 AI 不自动回应。",
+            "作者原文永远只读；这里控制写任务书权限与奖励尺度。",
+            "让 AI 配合你的整合包，而不是把作者的任务书当草稿。",
+            "播报开关、语言、渠道与频率；超限时 AI 会安静下来等下次唤醒。",
+            "事件开关决定 AI 平时「听得到」什么。",
+            "平时不用动；连不上或想体检时再看这里（体检在 DSH 页）。"
+    };
+    private static final String[] TAB_MORE = {
+            "角色卡、附加人格、保留标记：去 DSH 插件页「角色」改。",
+            "唤醒、间隔、新任务配额：去 DSH 插件页「何时开口」改。",
+            "自写支线、追加作者章、小奖励：去 DSH 插件页「写作范围」改。",
+            "地图查看、考据严格度：去 DSH 插件页「尊重整合包」改。",
+            "提示：语言与频道会影响 AI 播报；事件开关在「记忆神殿」页。",
+            "经验库学习与注入：去 DSH 插件页「记忆神殿」改。",
+            ""
+    };
 
-    // layout (computed in init)
+    private static final int K_BOOL = 0, K_INT = 1, K_TEXT = 2, K_LIST = 3, K_SECRET = 4, K_CYCLE = 5, K_MULTI = 6;
+    private static final int ROW_H = 22;
+
+    private static final String[] EVENT_KEYS = {
+            "events.player_join", "events.player_leave", "events.player_death", "events.advancement",
+            "events.player_message", "events.quest_completed", "events.dimension_change", "events.craft",
+            "events.smelt", "events.item_pickup", "events.mob_kill", "events.sleep",
+            "events.night_start", "events.dawn_start", "events.new_day", "events.block_place",
+            "events.block_break"
+    };
+    private static final String[] EVENT_LABELS = {
+            "玩家加入", "玩家离开", "玩家倒下", "达成进度",
+            "玩家直接对 AI 说话", "完成任务", "换维度", "合成（高频，采样）",
+            "冶炼（高频，采样）", "拾取物品（高频，采样）", "击杀生物", "睡觉",
+            "入夜", "天亮", "新的一天", "放置方块（高频，采样）",
+            "破坏方块（高频，采样）"
+    };
+
+    private static final String KEY_HOST = "__host";
+    private static final String KEY_PORT = "__port";
+    private static final String KEY_TOKEN = "__token";
+
+    // layout (computed in init/applyLayout)
     private int pad, headerH, sideW, contentX, contentRight, contentY, contentBottom;
-    private int rowY0, rowH, rowBottom, btnY, saveX, closeX;
+    private int rowsTop, rowsBottom, btnY, saveX, closeX;
 
-    private final List<Integer> rowYs = new ArrayList<>(); // control-row top y (widgets are 18 high)
     private final List<String> labels = new ArrayList<>();
     private final List<int[]> editRects = new ArrayList<>(); // {x, y, w, h}
     private final List<EditBox> editBoxes = new ArrayList<>();
-    private List<String> notes = List.of();
 
+    private final Map<String, Object> values = new LinkedHashMap<>();
     private int tab = 0;
-
-    // edited state
-    private boolean narration, chatCh, titleCh;
-    private String language = "zh_cn", host = "127.0.0.1", port = "25585", token = "";
-    private String cooldown = "0", maxPerMinute = "0", triggerPrefix = "!";
-    private String responseMode = "prefix", ignoredPlayers = "ClaudeBot", ftbWrite = "ai_only";
-    private boolean evJoin = true, evLeave = true, evDeath = true, evAdv = true, evChat = true, evMsg = true, evQuest = true;
+    private int scrollRow = 0;
     private boolean tokenVisible = false;
     private String status = "";
     private int statusColor = C_MUTED;
 
     public StoryWeaverConfigScreen() {
-        super(Component.literal("StoryWeaver 配置"));
+        super(Component.literal(PRODUCT + " 配置"));
         loadFromConfig();
     }
 
-    private void loadFromConfig() {
-        narration = StoryWeaverConfig.NARRATION.get();
-        List<String> ch = new ArrayList<>(StoryWeaverConfig.CHANNELS.get());
-        chatCh = ch.contains("chat");
-        titleCh = ch.contains("title");
-        language = StoryWeaverConfig.LANGUAGE.get();
-        host = StoryWeaverConfig.BRIDGE_HOST.get();
-        port = String.valueOf(StoryWeaverConfig.BRIDGE_PORT.get());
-        token = StoryWeaverConfig.BRIDGE_TOKEN.get();
-        cooldown = String.valueOf(StoryWeaverConfig.narrationCooldownSeconds());
-        maxPerMinute = String.valueOf(StoryWeaverConfig.narrationMaxPerMinute());
-        triggerPrefix = StoryWeaverConfig.triggerPrefix();
-        responseMode = StoryWeaverConfig.chatResponseMode();
-        ignoredPlayers = String.join(", ", StoryWeaverConfig.chatIgnoredPlayers());
-        ftbWrite = StoryWeaverConfig.ftbWritePermission();
-        evJoin = StoryWeaverConfig.eventEnabled("player_join");
-        evLeave = StoryWeaverConfig.eventEnabled("player_leave");
-        evDeath = StoryWeaverConfig.eventEnabled("player_death");
-        evAdv = StoryWeaverConfig.eventEnabled("advancement");
-        evChat = StoryWeaverConfig.eventEnabled("chat");
-        evMsg = StoryWeaverConfig.eventEnabled("player_message");
-        evQuest = StoryWeaverConfig.eventEnabled("quest_completed");
+    /** A single player-facing row; key is a flat config key or one of the bridge __keys. */
+    private static final class Row {
+        String key, label;
+        int kind, min, max, maxLen;
+        String[] opts, optLabels;
+
+        Row(String key, String label, int kind) {
+            this.key = key;
+            this.label = label;
+            this.kind = kind;
+        }
     }
 
-    private int rowCount() {
-        return switch (tab) {
-            case 0 -> 4; // general
-            case 1 -> 3; // dialogue
-            case 2 -> 5; // events
-            case 3 -> 2; // rhythm
-            case 4 -> 3; // advanced
-            default -> 0; // about
+    private static Row bool(String key, String label) {
+        return new Row(key, label, K_BOOL);
+    }
+
+    private static Row integer(String key, String label, int min, int max) {
+        Row r = new Row(key, label, K_INT);
+        r.min = min;
+        r.max = max;
+        return r;
+    }
+
+    private static Row text(String key, String label, int maxLen) {
+        Row r = new Row(key, label, K_TEXT);
+        r.maxLen = maxLen;
+        return r;
+    }
+
+    private static Row list(String key, String label) {
+        Row r = new Row(key, label, K_LIST);
+        r.maxLen = 512;
+        return r;
+    }
+
+    private static Row secret(String key, String label) {
+        Row r = new Row(key, label, K_SECRET);
+        r.maxLen = 128;
+        return r;
+    }
+
+    private static Row cycle(String key, String label, String[] opts, String[] optLabels) {
+        Row r = new Row(key, label, K_CYCLE);
+        r.opts = opts;
+        r.optLabels = optLabels;
+        return r;
+    }
+
+    private static Row multi(String key, String label, String[] opts, String[] optLabels) {
+        Row r = new Row(key, label, K_MULTI);
+        r.opts = opts;
+        r.optLabels = optLabels;
+        return r;
+    }
+
+    private List<Row> rowsFor(int t) {
+        List<Row> out = new ArrayList<>();
+        switch (t) {
+            case 0 -> { /* plugin-managed role card */ }
+            case 1 -> {
+                out.add(cycle("chat.responseMode", "玩家聊天回应方式",
+                        new String[]{"all", "prefix", "off"}, new String[]{"每条都回", "只回带前缀的", "不回"}));
+                out.add(text("chat.triggerPrefix", "触发前缀", 4));
+                out.add(list("chat.ignoredPlayers", "忽略的玩家名"));
+            }
+            case 2 -> {
+                out.add(cycle("ftb.writePermission", "AI 写任务书的权限",
+                        new String[]{"off", "ai_only", "all"},
+                        new String[]{"完全禁止", "仅 AI 自己的章", "任何章（作者章仍不可改）"}));
+                out.add(integer("rewards.maxPerQuest", "单个任务最多几个奖励", 1, 32));
+                out.add(integer("rewards.maxItemCount", "物品奖励最多叠多少", 1, 9999));
+                out.add(integer("rewards.maxXp", "经验点奖励上限", 1, 100000));
+                out.add(integer("rewards.maxXpLevels", "经验等级奖励上限", 1, 10000));
+                out.add(integer("rewards.maxRandomBonus", "随机额外奖励上限", 0, 9999));
+                out.add(cycle("rewards.autoclaimDefault", "奖励默认自动领取",
+                        new String[]{"default", "disabled", "enabled", "no_toast", "invisible"},
+                        new String[]{"按 FTB 默认", "关闭", "开启", "开启（无提示）", "静默开启"}));
+                out.add(list("rewards.itemWhitelist", "物品奖励白名单"));
+                out.add(list("rewards.itemBlacklist", "物品奖励黑名单"));
+            }
+            case 3 -> { /* plugin-managed pack respect */ }
+            case 4 -> {
+                out.add(bool("settings.narration", "AI 播报总开关"));
+                out.add(cycle("settings.language", "播报语言",
+                        new String[]{"zh_cn", "en_us"}, new String[]{"中文", "English"}));
+                out.add(multi("settings.channels", "播报方式",
+                        new String[]{"chat", "title"}, new String[]{"聊天栏", "屏幕标题"}));
+                out.add(integer("narration.cooldownSeconds", "两次播报最短间隔（秒）", 0, 3600));
+                out.add(integer("narration.maxPerMinute", "每分钟最多几条播报", 0, 100000));
+                out.add(bool("events.chat", "收集玩家聊天"));
+            }
+            case 5 -> {
+                for (int i = 0; i < EVENT_KEYS.length; i++) {
+                    out.add(bool(EVENT_KEYS[i], EVENT_LABELS[i]));
+                }
+                out.add(integer("events.sampleMaxPerTypePerWindow", "同类事件采样上限（每条时间窗）", 0, 10000));
+                out.add(integer("events.sampleWindowSeconds", "采样时间窗（秒）", 5, 3600));
+            }
+            case 6 -> {
+                out.add(text(KEY_HOST, "游戏桥接地址（host）", 64));
+                out.add(integer(KEY_PORT, "桥接端口（port）", 1024, 65535));
+                out.add(secret(KEY_TOKEN, "访问令牌（token）"));
+            }
+            default -> { }
+        }
+        return out;
+    }
+
+    private int visibleRows() {
+        return Math.max(1, (rowsBottom - rowsTop) / ROW_H);
+    }
+
+    private int controlWidth(Row r) {
+        return switch (r.kind) {
+            case K_BOOL -> 64;
+            case K_CYCLE -> 118;
+            case K_INT -> 72;
+            case K_SECRET -> 100 + 36;
+            case K_MULTI -> {
+                int w = 0;
+                for (String l : r.optLabels) {
+                    w += Math.max(30, font.width(l) + 16) + 3;
+                }
+                yield w - 3;
+            }
+            default -> 156;
         };
+    }
+
+    private void loadFromConfig() {
+        values.clear();
+        Map<String, Object> snap = StoryWeaverConfig.snapshot();
+        for (Map.Entry<String, Object> e : snap.entrySet()) {
+            Object v = e.getValue();
+            if (v instanceof List<?> li) {
+                if (e.getKey().equals("settings.channels")) {
+                    values.put(e.getKey(), new ArrayList<Object>(li));
+                } else {
+                    StringBuilder sb = new StringBuilder();
+                    for (Object o : li) {
+                        if (sb.length() > 0) sb.append(", ");
+                        sb.append(String.valueOf(o));
+                    }
+                    values.put(e.getKey(), sb.toString());
+                }
+            } else if (v instanceof Number) {
+                values.put(e.getKey(), String.valueOf(v));
+            } else {
+                values.put(e.getKey(), v);
+            }
+        }
+        values.put(KEY_HOST, StoryWeaverConfig.BRIDGE_HOST.get());
+        values.put(KEY_PORT, String.valueOf(StoryWeaverConfig.BRIDGE_PORT.get()));
+        values.put(KEY_TOKEN, StoryWeaverConfig.BRIDGE_TOKEN.get());
     }
 
     @Override
@@ -114,169 +272,104 @@ public class StoryWeaverConfigScreen extends Screen {
         contentRight = width - pad;
         contentY = pad + headerH;
         contentBottom = height - pad;
-        int rc = rowCount();
-        rowY0 = contentY + 50;
-        rowBottom = contentBottom - 40;
-        int n = Math.max(1, rc);
-        rowH = Math.min(26, Math.max(17, (rowBottom - rowY0) / n));
         btnY = contentBottom - 8 - 18;
-        saveX = contentRight - 14 - 92;
+        saveX = contentRight - 12 - 92;
         closeX = saveX - 7 - 48;
-    }
-
-    private int rowControlY(int i) {
-        return rowY0 + i * rowH + Math.max(0, (rowH - 18) / 2);
+        rowsTop = contentY + 54;
+        rowsBottom = btnY - 6;
     }
 
     private void rebuild() {
         clearWidgets();
-        rowYs.clear();
         labels.clear();
         editRects.clear();
         editBoxes.clear();
 
-        // sidebar tiles
         for (int i = 0; i < TAB_TITLES.length; i++) {
             final int ti = i;
-            addRenderableWidget(new Tile(pad + 5, contentY + 8 + i * 28, sideW - 10, 24,
+            addRenderableWidget(new Tile(pad + 5, contentY + 5 + i * 26, sideW - 10, 22,
                     TAB_TITLES[i], TAB_SUBS[i], false, tab == i, true,
-                    () -> { tab = ti; status = ""; applyLayout(); rebuild(); }));
+                    () -> { tab = ti; scrollRow = 0; status = ""; rebuild(); }));
         }
 
-        int xr = contentRight - 14;
-        if (rowCount() > 0) {
-            for (int i = 0; i < rowCount(); i++) {
-                rowYs.add(rowControlY(i));
+        List<Row> rows = rowsFor(tab);
+        int visible = visibleRows();
+        int maxScroll = Math.max(0, rows.size() - visible);
+        if (scrollRow > maxScroll) scrollRow = maxScroll;
+        if (scrollRow < 0) scrollRow = 0;
+        int xr = contentRight - 12;
+
+        for (int idx = scrollRow; idx < rows.size() && idx < scrollRow + visible; idx++) {
+            Row r = rows.get(idx);
+            int y = rowsTop + (idx - scrollRow) * ROW_H;
+            int wy = y + (ROW_H - 18) / 2;
+            labels.add(r.label);
+            if (r.kind == K_BOOL) {
+                addRenderableWidget(toggle(xr - 64, wy, 64, Boolean.TRUE.equals(values.get(r.key)), () -> {
+                    values.put(r.key, !Boolean.TRUE.equals(values.get(r.key)));
+                    rebuild();
+                }));
+            } else if (r.kind == K_CYCLE) {
+                String cur = String.valueOf(values.get(r.key));
+                String curLabel = cur;
+                for (int k = 0; k < r.opts.length; k++) {
+                    if (r.opts[k].equals(cur)) curLabel = r.optLabels[k];
+                }
+                addRenderableWidget(new Tile(xr - 118, wy, 118, 18, curLabel, null, false, false, false, () -> {
+                    int at = 0;
+                    for (int k = 0; k < r.opts.length; k++) if (r.opts[k].equals(String.valueOf(values.get(r.key)))) at = k;
+                    values.put(r.key, r.opts[(at + 1) % r.opts.length]);
+                    rebuild();
+                }));
+            } else if (r.kind == K_MULTI) {
+                List<?> cur = values.get(r.key) instanceof List<?> li ? li : List.of();
+                int right = xr;
+                List<int[]> btn = new ArrayList<>();
+                for (int k = r.optLabels.length - 1; k >= 0; k--) {
+                    int w = Math.max(30, font.width(r.optLabels[k]) + 16);
+                    right -= w;
+                    btn.add(0, new int[]{right, w});
+                    right -= 3;
+                }
+                for (int k = 0; k < r.opts.length; k++) {
+                    final String opt = r.opts[k];
+                    addRenderableWidget(new Tile(btn.get(k)[0], wy, btn.get(k)[1], 18, r.optLabels[k], null, false,
+                            cur.contains(opt), false, () -> {
+                                List<Object> next = new ArrayList<>();
+                                if (values.get(r.key) instanceof List<?> li) next.addAll(li);
+                                if (next.contains(opt)) next.remove(opt); else next.add(opt);
+                                values.put(r.key, next);
+                                rebuild();
+                            }));
+                }
+            } else if (r.kind == K_INT) {
+                int w = 64;
+                EditBox box = editBox(xr - w, wy + 1, w, 6, String.valueOf(values.get(r.key)));
+                box.setFilter(s -> s.isEmpty() || s.chars().allMatch(c -> c >= '0' && c <= '9'));
+                box.setResponder(v -> values.put(r.key, v));
+                addRenderableWidget(box);
+                editRects.add(new int[]{xr - w - 4, wy, w + 8, 18});
+                editBoxes.add(box);
+            } else if (r.kind == K_SECRET) {
+                int w = 100;
+                EditBox box = editBox(xr - 36 - w, wy + 1, w, 128, String.valueOf(values.get(r.key)));
+                box.setFormatter((s, pos) -> Component.literal(tokenVisible ? s : "*".repeat(s.length())).getVisualOrderText());
+                box.setResponder(v -> values.put(r.key, v));
+                addRenderableWidget(box);
+                editRects.add(new int[]{xr - 36 - w - 4, wy, w + 8, 18});
+                editBoxes.add(box);
+                addRenderableWidget(new Tile(xr - 32, wy, 32, 18, tokenVisible ? "隐藏" : "显示", null, false, false, false,
+                        () -> { tokenVisible = !tokenVisible; rebuild(); }));
+            } else {
+                int w = 152;
+                EditBox box = editBox(xr - w, wy + 1, w, r.maxLen, String.valueOf(values.get(r.key)));
+                box.setResponder(v -> values.put(r.key, v));
+                addRenderableWidget(box);
+                editRects.add(new int[]{xr - w - 4, wy, w + 8, 18});
+                editBoxes.add(box);
             }
         }
 
-        if (tab == 0) {
-            labels.addAll(List.of("播报总开关", "聊天栏播报 · say", "标题播报 · title", "播报语言"));
-            notes = List.of("保存会写回 config/storyweaver-common.toml，并立即生效。",
-                    "频道关闭会拦截 AI 播报；事件开关在「事件」页。");
-            addRenderableWidget(toggle(xr - 64, rowYs.get(0), 64, narration, () -> narration = !narration));
-            addRenderableWidget(toggle(xr - 64, rowYs.get(1), 64, chatCh, () -> chatCh = !chatCh));
-            addRenderableWidget(toggle(xr - 64, rowYs.get(2), 64, titleCh, () -> titleCh = !titleCh));
-            int y = rowYs.get(3);
-            addRenderableWidget(new Tile(xr - 52 - 3 - 34, y, 34, 18, "中文", null, false,
-                    language.equals("zh_cn"), false, () -> { language = "zh_cn"; rebuild(); }));
-            addRenderableWidget(new Tile(xr - 52, y, 52, 18, "English", null, false,
-                    language.equals("en_us"), false, () -> { language = "en_us"; rebuild(); }));
-            addSaveClose();
-        } else if (tab == 1) {
-            labels.addAll(List.of("聊天响应模式", "聊天触发前缀 · 1–4 字符", "忽略玩家 · 逗号分隔"));
-            notes = List.of("全部：每条聊天；仅前缀：前缀开头；关闭：不响应。",
-                    "忽略名单中的玩家聊天不入事件；保存即生效。");
-            int y0 = rowYs.get(0);
-            addRenderableWidget(new Tile(xr - 3 - 44 - 3 - 44 - 3 - 34, y0, 34, 18, "全部", null, false,
-                    responseMode.equals("all"), false, () -> { responseMode = "all"; rebuild(); }));
-            addRenderableWidget(new Tile(xr - 3 - 44 - 3 - 44, y0, 44, 18, "仅前缀", null, false,
-                    responseMode.equals("prefix"), false, () -> { responseMode = "prefix"; rebuild(); }));
-            addRenderableWidget(new Tile(xr - 44, y0, 44, 18, "关闭", null, false,
-                    responseMode.equals("off"), false, () -> { responseMode = "off"; rebuild(); }));
-
-            int y1 = rowControlY(1);
-            EditBox pb = editBox(xr - 70, y1 + 1, 70, 4, triggerPrefix);
-            pb.setResponder(v -> triggerPrefix = v);
-            addRenderableWidget(pb);
-            editRects.add(new int[]{xr - 70 - 4, y1, 70 + 8, 18});
-            editBoxes.add(pb);
-
-            int y2 = rowControlY(2);
-            EditBox ib = editBox(xr - 150, y2 + 1, 150, 128, ignoredPlayers);
-            ib.setResponder(v -> ignoredPlayers = v);
-            addRenderableWidget(ib);
-            editRects.add(new int[]{xr - 150 - 4, y2, 150 + 8, 18});
-            editBoxes.add(ib);
-            addSaveClose();
-        } else if (tab == 2) {
-            notes = List.of("关闭后该类型不再记录到 /events，也不再触发唤醒。",
-                    "FTB 写入权限：覆盖已有原章节仍需 overwrite=true。");
-            int tw = 48;
-            int xl = contentX + 104;
-            int xrcol = contentX + 248;
-            addRenderableWidget(eventToggle(xl, rowYs.get(0), tw, evJoin, () -> evJoin = !evJoin));
-            addRenderableWidget(eventToggle(xrcol, rowYs.get(0), tw, evLeave, () -> evLeave = !evLeave));
-            addRenderableWidget(eventToggle(xl, rowYs.get(1), tw, evDeath, () -> evDeath = !evDeath));
-            addRenderableWidget(eventToggle(xrcol, rowYs.get(1), tw, evAdv, () -> evAdv = !evAdv));
-            addRenderableWidget(eventToggle(xl, rowYs.get(2), tw, evChat, () -> evChat = !evChat));
-            addRenderableWidget(eventToggle(xrcol, rowYs.get(2), tw, evMsg, () -> evMsg = !evMsg));
-            addRenderableWidget(eventToggle(xl, rowYs.get(3), tw, evQuest, () -> evQuest = !evQuest));
-            int y4 = rowYs.get(4);
-            addRenderableWidget(new Tile(xr - 3 - 40 - 3 - 44 - 3 - 32, y4, 32, 18, "关闭", null, false,
-                    ftbWrite.equals("off"), false, () -> { ftbWrite = "off"; rebuild(); }));
-            addRenderableWidget(new Tile(xr - 3 - 40 - 3 - 44, y4, 44, 18, "仅 AI", null, false,
-                    ftbWrite.equals("ai_only"), false, () -> { ftbWrite = "ai_only"; rebuild(); }));
-            addRenderableWidget(new Tile(xr - 40, y4, 40, 18, "全部", null, false,
-                    ftbWrite.equals("all"), false, () -> { ftbWrite = "all"; rebuild(); }));
-            addSaveClose();
-        } else if (tab == 3) {
-            labels.addAll(List.of("播报最小间隔 · 秒（0=关）", "每分钟播报上限（0=关）"));
-            notes = List.of("say / title 共享频率限制；超限返回 narration rate limited。",
-                    "聊天前缀、响应模式和事件开关在「对话」「事件」页。");
-
-            int y0 = rowControlY(0);
-            EditBox cb = editBox(xr - 70, y0 + 1, 70, 4, cooldown);
-            cb.setFilter(s -> s.isEmpty() || s.chars().allMatch(c -> c >= '0' && c <= '9'));
-            cb.setResponder(v -> cooldown = v);
-            addRenderableWidget(cb);
-            editRects.add(new int[]{xr - 70 - 4, y0, 70 + 8, 18});
-            editBoxes.add(cb);
-
-            int y1 = rowControlY(1);
-            EditBox mb = editBox(xr - 70, y1 + 1, 70, 6, maxPerMinute);
-            mb.setFilter(s -> s.isEmpty() || s.chars().allMatch(c -> c >= '0' && c <= '9'));
-            mb.setResponder(v -> maxPerMinute = v);
-            addRenderableWidget(mb);
-            editRects.add(new int[]{xr - 70 - 4, y1, 70 + 8, 18});
-            editBoxes.add(mb);
-            addSaveClose();
-        } else if (tab == 4) {
-            labels.addAll(List.of("桥接地址 · host", "桥接端口 · port", "访问令牌 · token"));
-            notes = List.of("host 仅限回环地址，端口 1024–65535。",
-                    "token 默认掩码显示，可点「显示」切换明文。");
-
-            int y0 = rowControlY(0);
-            EditBox hb = editBox(xr - 150, y0 + 1, 150, 64, host);
-            hb.setResponder(v -> host = v.trim());
-            addRenderableWidget(hb);
-            editRects.add(new int[]{xr - 150 - 4, y0, 150 + 8, 18});
-            editBoxes.add(hb);
-
-            int y1 = rowControlY(1);
-            EditBox pb = editBox(xr - 70, y1 + 1, 70, 5, port);
-            pb.setFilter(s -> s.isEmpty() || s.chars().allMatch(c -> c >= '0' && c <= '9'));
-            pb.setResponder(v -> port = v);
-            addRenderableWidget(pb);
-            editRects.add(new int[]{xr - 70 - 4, y1, 70 + 8, 18});
-            editBoxes.add(pb);
-
-            int y2 = rowControlY(2);
-            EditBox tb = editBox(xr - 32 - 4 - 130, y2 + 1, 130, 128, token);
-            tb.setFormatter((s, pos) -> Component.literal(tokenVisible ? s : "*".repeat(s.length())).getVisualOrderText());
-            tb.setResponder(v -> token = v);
-            addRenderableWidget(tb);
-            editRects.add(new int[]{xr - 32 - 4 - 130 - 4, y2, 130 + 8, 18});
-            editBoxes.add(tb);
-
-            addRenderableWidget(new Tile(xr - 32, y2, 32, 18, tokenVisible ? "隐藏" : "显示", null, false, false, false,
-                    () -> { tokenVisible = !tokenVisible; rebuild(); }));
-            addSaveClose();
-        } else {
-            notes = List.of();
-        }
-
-        if (tab == 5) {
-            addRenderableWidget(new Tile(saveX, btnY, 92, 18, "关闭", null, false, false, false, this::onClose));
-        }
-        host = host == null ? "" : host;
-    }
-
-    private Tile eventToggle(int x, int y, int w, boolean on, Runnable before) {
-        return toggle(x, y, w, on, before);
-    }
-
-    private void addSaveClose() {
         addRenderableWidget(new Tile(saveX, btnY, 92, 18, "保存并生效", null, true, false, false, this::savePressed));
         addRenderableWidget(new Tile(closeX, btnY, 48, 18, "关闭", null, false, false, false, this::onClose));
     }
@@ -292,119 +385,103 @@ public class StoryWeaverConfigScreen extends Screen {
         return box;
     }
 
-    private Tile toggle(int x, int y, int w, boolean on, Runnable before) {
+    private Tile toggle(int x, int y, int w, boolean on, Runnable after) {
         Tile t = new Tile(x, y, w, 18, on ? "开" : "关", null, on, false, false, null);
         t.action = () -> {
-            before.run();
-            rebuild();
+            after.run();
         };
         return t;
     }
 
+    private static List<String> splitList(String raw) {
+        List<String> out = new ArrayList<>();
+        for (String part : (raw == null ? "" : raw).split("[,，;；\\s]+")) {
+            String n = part.trim();
+            if (!n.isEmpty() && !out.contains(n)) out.add(n);
+        }
+        return out;
+    }
+
     private void savePressed() {
-        String h = host == null ? "" : host.trim();
-        String p = port == null ? "" : port.trim();
-        String tk = token == null ? "" : token.trim();
+        String h = String.valueOf(values.get(KEY_HOST) == null ? "" : values.get(KEY_HOST)).trim();
+        String p = String.valueOf(values.get(KEY_PORT) == null ? "" : values.get(KEY_PORT)).trim();
+        String tk = String.valueOf(values.get(KEY_TOKEN) == null ? "" : values.get(KEY_TOKEN)).trim();
         if (!(h.equals("127.0.0.1") || h.equals("localhost") || h.equals("::1"))) {
-            fail("host 需为回环地址");
+            fail("游戏桥接地址需为本机回环地址（127.0.0.1 / localhost / ::1）");
             return;
         }
         int portNum;
         try {
             portNum = Integer.parseInt(p);
         } catch (NumberFormatException e) {
-            fail("端口需为 1024-65535");
+            fail("桥接端口需为 1024-65535 的整数");
             return;
         }
         if (portNum < 1024 || portNum > 65535) {
-            fail("端口需为 1024-65535");
+            fail("桥接端口需为 1024-65535 的整数");
             return;
         }
         if (tk.isEmpty()) {
-            fail("token 不能为空");
+            fail("访问令牌不能为空");
             return;
         }
-        int cooldownNum;
-        try {
-            cooldownNum = Integer.parseInt(cooldown == null ? "" : cooldown.trim());
-        } catch (NumberFormatException e) {
-            fail("播报最小间隔需为 0-3600 的整数");
-            return;
-        }
-        if (cooldownNum < 0 || cooldownNum > 3600) {
-            fail("播报最小间隔需为 0-3600 的整数");
-            return;
-        }
-        int maxPerMinuteNum;
-        try {
-            maxPerMinuteNum = Integer.parseInt(maxPerMinute == null ? "" : maxPerMinute.trim());
-        } catch (NumberFormatException e) {
-            fail("每分钟上限需为 0-100000 的整数");
-            return;
-        }
-        if (maxPerMinuteNum < 0 || maxPerMinuteNum > 100000) {
-            fail("每分钟上限需为 0-100000 的整数");
-            return;
-        }
-        String pre = triggerPrefix == null ? "" : triggerPrefix.trim();
-        if (pre.isEmpty() || pre.length() > 4) {
-            fail("聊天前缀需为 1–4 个字符");
-            return;
-        }
-        List<String> ignored = new ArrayList<>();
-        for (String part : (ignoredPlayers == null ? "" : ignoredPlayers).split("[,，;；\\s]+")) {
-            String n = part.trim();
-            if (n.isEmpty()) {
-                continue;
+
+        // convert raw row values to typed patches
+        Map<String, Object> patch = new LinkedHashMap<>();
+        Map<String, String> labelByKey = new LinkedHashMap<>();
+        for (int t = 0; t < TAB_TITLES.length; t++) {
+            for (Row r : rowsFor(t)) {
+                labelByKey.put(r.key, r.label);
+                if (r.key.startsWith("__")) continue;
+                Object raw = values.get(r.key);
+                switch (r.kind) {
+                    case K_BOOL -> patch.put(r.key, Boolean.TRUE.equals(raw));
+                    case K_CYCLE, K_TEXT -> patch.put(r.key, String.valueOf(raw == null ? "" : raw).trim());
+                    case K_SECRET -> patch.put(r.key, String.valueOf(raw == null ? "" : raw).trim());
+                    case K_INT -> {
+                        String s = String.valueOf(raw == null ? "" : raw).trim();
+                        try {
+                            patch.put(r.key, Integer.parseInt(s));
+                        } catch (NumberFormatException e) {
+                            fail("「" + r.label + "」需填 " + r.min + "-" + r.max + " 的整数");
+                            return;
+                        }
+                    }
+                    case K_LIST -> patch.put(r.key, splitList(String.valueOf(raw == null ? "" : raw)));
+                    case K_MULTI -> {
+                        List<String> li = new ArrayList<>();
+                        if (values.get(r.key) instanceof List<?> cur) {
+                            for (Object o : cur) li.add(String.valueOf(o));
+                        }
+                        patch.put(r.key, li);
+                    }
+                    default -> { }
+                }
             }
-            if (n.length() > 16) {
-                fail("忽略玩家名字需为 1–16 个字符");
+        }
+
+        Map<String, Object> before = StoryWeaverConfig.snapshot();
+        for (Map.Entry<String, Object> e : patch.entrySet()) {
+            try {
+                StoryWeaverConfig.applySetting(e.getKey(), e.getValue());
+            } catch (IllegalArgumentException ex) {
+                // restore already-applied values in memory (nothing saved yet)
+                for (Map.Entry<String, Object> b : before.entrySet()) {
+                    try {
+                        StoryWeaverConfig.applySetting(b.getKey(), b.getValue());
+                    } catch (IllegalArgumentException ignored) {
+                    }
+                }
+                String label = labelByKey.getOrDefault(e.getKey(), e.getKey());
+                fail("「" + label + "」没有保存：" + ex.getMessage());
                 return;
             }
-            if (!ignored.contains(n)) {
-                ignored.add(n);
-            }
         }
-        if (ignored.size() > 16) {
-            fail("忽略玩家最多 16 个");
-            return;
-        }
-        if (!(responseMode.equals("all") || responseMode.equals("prefix") || responseMode.equals("off"))) {
-            fail("响应模式非法");
-            return;
-        }
-        if (!(ftbWrite.equals("off") || ftbWrite.equals("ai_only") || ftbWrite.equals("all"))) {
-            fail("FTB 写入权限非法");
-            return;
-        }
-        List<String> chs = new ArrayList<>();
-        if (chatCh) chs.add("chat");
-        if (titleCh) chs.add("title");
         StoryWeaverConfig.BRIDGE_HOST.set(h);
         StoryWeaverConfig.BRIDGE_PORT.set(portNum);
         StoryWeaverConfig.BRIDGE_TOKEN.set(tk);
-        StoryWeaverConfig.NARRATION.set(narration);
-        StoryWeaverConfig.COLLECT_CHAT.set(evChat);
-        StoryWeaverConfig.LANGUAGE.set(language);
-        StoryWeaverConfig.CHANNELS.set(chs);
-        StoryWeaverConfig.NARRATION_COOLDOWN_SECONDS.set(cooldownNum);
-        StoryWeaverConfig.NARRATION_MAX_PER_MINUTE.set(maxPerMinuteNum);
-        StoryWeaverConfig.CHAT_TRIGGER_PREFIX.set(pre);
-        StoryWeaverConfig.CHAT_RESPONSE_MODE.set(responseMode);
-        StoryWeaverConfig.CHAT_IGNORED_PLAYERS.set(ignored);
-        StoryWeaverConfig.EVENTS_PLAYER_JOIN.set(evJoin);
-        StoryWeaverConfig.EVENTS_PLAYER_LEAVE.set(evLeave);
-        StoryWeaverConfig.EVENTS_PLAYER_DEATH.set(evDeath);
-        StoryWeaverConfig.EVENTS_ADVANCEMENT.set(evAdv);
-        StoryWeaverConfig.EVENTS_PLAYER_MESSAGE.set(evMsg);
-        StoryWeaverConfig.EVENTS_QUEST_COMPLETED.set(evQuest);
-        StoryWeaverConfig.FTB_WRITE_PERMISSION.set(ftbWrite);
         StoryWeaverConfig.SPEC.save();
-        token = tk;
-        cooldown = String.valueOf(cooldownNum);
-        maxPerMinute = String.valueOf(maxPerMinuteNum);
-        triggerPrefix = pre;
-        ignoredPlayers = String.join(", ", ignored);
+        loadFromConfig();
         status = "已保存并生效";
         statusColor = C_OK;
     }
@@ -424,6 +501,22 @@ public class StoryWeaverConfigScreen extends Screen {
     }
 
     @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+        List<Row> rows = rowsFor(tab);
+        int maxScroll = Math.max(0, rows.size() - visibleRows());
+        if (maxScroll > 0 && delta != 0) {
+            int step = (int) Math.max(1, Math.min(3, Math.abs(delta)));
+            int next = Math.max(0, Math.min(maxScroll, scrollRow + (delta < 0 ? step : -step)));
+            if (next != scrollRow) {
+                scrollRow = next;
+                rebuild();
+                return true;
+            }
+        }
+        return super.mouseScrolled(mouseX, mouseY, delta);
+    }
+
+    @Override
     public boolean isPauseScreen() {
         return false;
     }
@@ -434,10 +527,26 @@ public class StoryWeaverConfigScreen extends Screen {
         super.render(g, mouseX, mouseY, partialTick);
     }
 
+    private List<String> hintLines() {
+        List<String> lines = new ArrayList<>();
+        lines.add(TAB_HINTS[tab]);
+        String more = TAB_MORE[tab];
+        if (tab == 6) {
+            boolean up = StoryWeaverMod.bridge() != null;
+            MinecraftServer srv = Minecraft.getInstance().getSingleplayerServer();
+            String ws = srv != null ? srv.getWorldData().getLevelName() : "—";
+            String ps = srv != null ? String.valueOf(srv.getPlayerCount()) : "—";
+            lines.add("桥接：" + (up ? StoryWeaverConfig.BRIDGE_HOST.get() + ":" + StoryWeaverConfig.BRIDGE_PORT.get()
+                    : "未启动") + " · 世界：" + ws + " · 玩家：" + ps);
+        } else if (!more.isEmpty()) {
+            lines.add(more);
+        }
+        return lines;
+    }
+
     private void drawBackground(GuiGraphics g) {
         drawStoneTiles(g);
         g.fill(0, 0, width, height, 0x4D100D0B);
-        // vignette: edges darker
         for (int i = 0; i < 4; i++) {
             int w = width / 12 * (4 - i);
             int a = 0x12 + i * 0x10;
@@ -449,12 +558,10 @@ public class StoryWeaverConfigScreen extends Screen {
 
         drawHeader(g);
 
-        // sidebar panel
         g.fill(pad, contentY, pad + sideW, contentBottom, 0xB014110F);
         frame(g, pad, contentY, pad + sideW, contentBottom, C_GOLD_DIM);
         g.fill(pad + 1, contentY + 1, pad + sideW - 1, contentY + 2, 0x33E8C877);
 
-        // content panel
         g.fill(contentX, contentY, contentRight, contentBottom, 0xBC14110F);
         frame(g, contentX, contentY, contentRight, contentBottom, C_GOLD_DIM);
         g.fill(contentX + 1, contentY + 1, contentRight - 1, contentY + 2, 0x33E8C877);
@@ -463,64 +570,72 @@ public class StoryWeaverConfigScreen extends Screen {
         diamond(g, contentX, contentBottom - 1, C_GOLD);
         diamond(g, contentRight - 1, contentBottom - 1, C_GOLD);
 
-        // section title + rule
         String title = TAB_TITLES[tab] + "  ·  " + TAB_SUBS[tab];
         g.drawString(font, title, contentX + 16, contentY + 9, C_GOLD, false);
         g.fill(contentX + 16, contentY + 23, contentRight - 16, contentY + 24, 0xFF8A6A2E);
         g.fill(contentX + 16, contentY + 24, contentRight - 16, contentY + 25, 0x383A2E1F);
         diamond(g, contentRight - 16, contentY + 23, C_GOLD);
 
-        if (tab != 5) {
-            if (!status.isEmpty()) {
-                int sw = font.width(status);
-                g.drawString(font, status, contentRight - 18 - sw, contentY + 9, statusColor, true);
-            }
-            for (int i = 0; i < notes.size(); i++) {
-                g.drawString(font, notes.get(i), contentX + 16, contentY + 30 + i * 10, C_MUTED, false);
-            }
-            // row labels + ticks
-            if (tab == 2) {
-                drawEventLabels(g);
-            } else {
-                for (int i = 0; i < rowYs.size(); i++) {
-                    int cy = rowYs.get(i) + 5;
-                    diamond(g, contentX + 12, cy + 4, 0xFF8A6A2E);
-                    g.drawString(font, labels.get(i), contentX + 20, cy, C_TEXT, false);
+        if (!status.isEmpty()) {
+            int sw = font.width(status);
+            g.drawString(font, status, contentRight - 18 - sw, contentY + 9, statusColor, false);
+        }
+        List<String> hints = hintLines();
+        for (int i = 0; i < hints.size() && i < 2; i++) {
+            g.drawString(font, ellipsize(hints.get(i), contentRight - contentX - 32), contentX + 16, contentY + 30 + i * 10, C_MUTED, false);
+        }
+
+        List<Row> rows = rowsFor(tab);
+        int visible = visibleRows();
+        int xr = contentRight - 12;
+
+        // rows area (clipped)
+        g.enableScissor(contentX + 2, rowsTop, contentRight - 2, rowsBottom);
+        int editAt = 0;
+        for (int idx = scrollRow; idx < rows.size() && idx < scrollRow + visible; idx++) {
+            Row r = rows.get(idx);
+            int y = rowsTop + (idx - scrollRow) * ROW_H;
+            int cy = y + 6;
+            diamond(g, contentX + 12, cy + 4, 0xFF8A6A2E);
+            int ctrlLeft = xr - controlWidth(r);
+            int maxLabel = Math.max(20, ctrlLeft - 8 - (contentX + 20));
+            g.drawString(font, ellipsize(r.label, maxLabel), contentX + 20, cy, C_TEXT, false);
+            if (r.kind == K_INT || r.kind == K_TEXT || r.kind == K_LIST || r.kind == K_SECRET) {
+                if (editAt < editRects.size()) {
+                    int[] rr = editRects.get(editAt);
+                    boolean focused = editAt < editBoxes.size() && editBoxes.get(editAt).isFocused();
+                    g.fill(rr[0], rr[1], rr[0] + rr[2], rr[1] + rr[3], 0xD00F0C0A);
+                    frame(g, rr[0], rr[1], rr[0] + rr[2], rr[1] + rr[3], focused ? C_GOLD : C_GOLD_DIM);
+                    g.fill(rr[0] + 1, rr[1] + rr[3] - 2, rr[0] + rr[2] - 1, rr[1] + rr[3] - 1, focused ? C_GOLD_HI : 0xFF4A3A26);
                 }
+                editAt++;
             }
-            // edit-field frames (below EditBox text, which renders without border)
-            for (int i = 0; i < editRects.size(); i++) {
-                int[] r = editRects.get(i);
-                boolean focused = i < editBoxes.size() && editBoxes.get(i).isFocused();
-                g.fill(r[0], r[1], r[0] + r[2], r[1] + r[3], 0xD00F0C0A);
-                frame(g, r[0], r[1], r[0] + r[2], r[1] + r[3], focused ? C_GOLD : C_GOLD_DIM);
-                g.fill(r[0] + 1, r[1] + r[3] - 2, r[0] + r[2] - 1, r[1] + r[3] - 1, focused ? C_GOLD_HI : 0xFF4A3A26);
-            }
-        } else {
-            drawAbout(g);
+        }
+        g.disableScissor();
+
+        // scrollbar
+        if (rows.size() > visible) {
+            int trackX = contentRight - 8;
+            int trackTop = rowsTop + 2;
+            int trackH = Math.max(10, rowsBottom - rowsTop - 4);
+            g.fill(trackX, trackTop, trackX + 3, trackTop + trackH, 0x55E8C877);
+            int thumbH = Math.max(12, trackH * visible / rows.size());
+            int maxScroll = Math.max(1, rows.size() - visible);
+            int thumbY = trackTop + (trackH - thumbH) * scrollRow / maxScroll;
+            g.fill(trackX, thumbY, trackX + 3, thumbY + thumbH, C_GOLD);
+            String more = "滚轮查看更多";
+            g.drawString(font, more, contentX + 16, btnY + 5, C_MUTED, false);
         }
     }
 
-    private void drawEventLabels(GuiGraphics g) {
-        String[] leftLabels = {"玩家加入", "玩家死亡", "聊天记录", "任务完成"};
-        String[] rightLabels = {"玩家离开", "成就达成", "玩家对话", null};
-        for (int r = 0; r < 4; r++) {
-            int cy = rowYs.get(r) + 5;
-            diamond(g, contentX + 12, cy + 4, 0xFF8A6A2E);
-            g.drawString(font, leftLabels[r], contentX + 20, cy, C_TEXT, false);
-            if (rightLabels[r] != null) {
-                diamond(g, contentX + 156, cy + 4, 0xFF8A6A2E);
-                g.drawString(font, rightLabels[r], contentX + 164, cy, C_TEXT, false);
-            }
-        }
-        int cy = rowYs.get(4) + 5;
-        diamond(g, contentX + 12, cy + 4, 0xFF8A6A2E);
-        g.drawString(font, "FTB 写入权限", contentX + 20, cy, C_TEXT, false);
+    private String ellipsize(String s, int maxW) {
+        if (font.width(s) <= maxW) return s;
+        String cut = font.plainSubstrByWidth(s, Math.max(0, maxW - font.width("…")));
+        return cut + "…";
     }
 
     private void drawHeader(GuiGraphics g) {
         g.fill(0, 0, width, headerH, 0xDA120F0D);
-        // pointed-arch motif (subtle) behind the header
         int ax = width / 2, archH = headerH - 14;
         for (int d = 0; d < archH; d++) {
             int half = (archH - d) * 3 / 2;
@@ -530,50 +645,15 @@ public class StoryWeaverConfigScreen extends Screen {
                 g.fill(ax + half, yy, ax + half + 1, yy + 1, 0x2AE8C877);
             }
         }
-        // gold rule with dark underside (gothic double line)
         g.fill(0, headerH - 3, width, headerH - 2, 0xFF7A5C28);
         g.fill(0, headerH - 2, width, headerH - 1, 0xFFB58B45);
         g.fill(0, headerH - 1, width, headerH, 0xFF0E0C0A);
-        // ornaments
         diamond(g, pad + 8, headerH / 2 - 1, C_GOLD);
         diamond(g, pad + 8, headerH / 2 - 1, C_BLOOD);
         drawScaled(g, "STORYWEAVER", pad + 18, 9, 2f, 0xFFF0D48A);
-        drawScaled(g, "炉火协议 · FTB 剧情主持人配置", pad + 19, 29, 1.0f, C_MUTED);
+        drawScaled(g, PRODUCT + " · 配置", pad + 19, 29, 1.0f, C_MUTED);
         String hint = "F9 / ESC 关闭";
         drawScaled(g, hint, width - pad - 10 - font.width(hint) * 0.75f, 11, 0.75f, C_MUTED);
-    }
-
-    private void drawAbout(GuiGraphics g) {
-        int x = contentX + 18, y = contentY + 27, step = 12;
-        y = (drawLine(g, x, y, step, "STORYWEAVER " + StoryWeaverMod.VERSION + " · 炉火协议", C_GOLD));
-        y = (drawLine(g, x, y, step, "AI 驱动的 FTB 剧情主持人：事件 → 唤醒 DSH → 剧情与任务。", C_TEXT));
-        g.fill(x, y + 5, contentRight - 18, y + 6, C_RULE);
-        y += step;
-        boolean up = StoryWeaverMod.bridge() != null;
-        y = drawLine(g, x, y, step, "桥接服务：" + (up ? "运行中  " + host + ":" + port : "未启动（进入世界后启动）"), up ? C_OK : C_ERR);
-        MinecraftServer srv = Minecraft.getInstance().getSingleplayerServer();
-        String ws = srv != null ? srv.getWorldData().getLevelName() : "—";
-        String ps = srv != null ? String.valueOf(srv.getPlayerCount()) : "—";
-        y = drawLine(g, x, y, step, "世界：" + ws + "   玩家在线：" + ps, C_TEXT);
-        List<String> chs = new ArrayList<>();
-        if (chatCh) chs.add("chat");
-        if (titleCh) chs.add("title");
-        y = drawLine(g, x, y, step, "当前设置：播报 " + (narration ? "开" : "关") + " · 语言 " + language
-                + " · 频道 " + (chs.isEmpty() ? "（全部关闭）" : String.join(" / ", chs)), C_TEXT);
-        String modeText = responseMode.equals("all") ? "全部" : (responseMode.equals("off") ? "关闭" : "仅前缀");
-        String writeText = ftbWrite.equals("off") ? "关" : (ftbWrite.equals("all") ? "全部" : "仅 AI");
-        int ignoredCount = StoryWeaverConfig.chatIgnoredPlayers().size();
-        y = drawLine(g, x, y, step, "节奏 " + cooldown + "s/" + maxPerMinute + " · 前缀 " + triggerPrefix
-                + " · 对话 " + modeText + " · 忽略 " + ignoredCount + " 人", C_TEXT);
-        y = drawLine(g, x, y, step, "FTB 写 " + writeText
-                + " · 事件开 " + (evJoin || evLeave || evDeath || evAdv || evChat || evMsg || evQuest ? "有" : "无"), C_TEXT);
-        y = drawLine(g, x, y, step, "waker 监听 /events 唤醒剧情会话；提示词由 DSH 预设维护。", C_MUTED);
-        y = drawLine(g, x, y, step, "保存会写回 config/storyweaver-common.toml 并立即生效。", C_MUTED);
-    }
-
-    private int drawLine(GuiGraphics g, int x, int y, int step, String text, int color) {
-        g.drawString(font, text, x, y, color, false);
-        return y + step;
     }
 
     private void drawStoneTiles(GuiGraphics g) {
@@ -607,7 +687,7 @@ public class StoryWeaverConfigScreen extends Screen {
 
     /** Flat tile / toggle / tab widget. */
     private final class Tile extends AbstractWidget {
-        private Component label;
+        private final Component label;
         private final String sub;
         private boolean primary;
         private final boolean selected;
@@ -638,8 +718,8 @@ public class StoryWeaverConfigScreen extends Screen {
                 }
                 int b = selected ? C_GOLD_HI : (hot ? C_GOLD : 0xFF5C472D);
                 frame(g, x1, y1, x2, y2, b);
-                g.drawString(font, label, x1 + 11, y1 + 5, selected ? C_DARK : C_TEXT, false);
-                StoryWeaverConfigScreen.this.drawScaled(g, sub, x1 + 11, y1 + 15, 0.62f, selected ? 0xCC2A1F12 : C_MUTED);
+                g.drawString(font, label, x1 + 11, y1 + 4, selected ? C_DARK : C_TEXT, false);
+                StoryWeaverConfigScreen.this.drawScaled(g, sub, x1 + 11, y1 + 13, 0.62f, selected ? 0xCC2A1F12 : C_MUTED);
             } else {
                 if (gold) {
                     g.fill(x1, y1, x2, y2, hot ? 0xFFFFD98C : 0xFFB98F45);
@@ -649,8 +729,12 @@ public class StoryWeaverConfigScreen extends Screen {
                 int b = gold ? C_GOLD_HI : (hot ? C_GOLD : C_GOLD_DIM);
                 frame(g, x1, y1, x2, y2, b);
                 int tc = gold ? C_DARK : C_TEXT;
-                int tw = font.width(label);
-                g.drawString(font, label, x1 + (width - tw) / 2, y1 + (height - 8) / 2, tc, false);
+                String text = label.getString();
+                if (font.width(text) > width - 6) {
+                    text = font.plainSubstrByWidth(text, width - 10) + "…";
+                }
+                int tw = font.width(text);
+                g.drawString(font, text, x1 + (width - tw) / 2, y1 + (height - 8) / 2, tc, false);
             }
         }
 
@@ -665,5 +749,4 @@ public class StoryWeaverConfigScreen extends Screen {
         protected void updateWidgetNarration(NarrationElementOutput output) {
         }
     }
-
 }

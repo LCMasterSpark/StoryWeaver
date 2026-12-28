@@ -1,6 +1,6 @@
 # 拼好整合包
 
-AI 驱动 FTB 的故事主持人：你正常玩 Minecraft 整合包，本机 DSH 里的 agent 边看边发展世界观、派任务、播报剧情、和你聊天。远期支持「AI ADD MODS」：和玩家协商后由 agent 找 mod、装 mod，玩家只确认和重启。
+StoryWeaver · AI 导演：AI 驱动的 FTB 剧情与任务导演。你正常玩 Minecraft 整合包，本机 DSH 里的 agent 边看边发展世界观、派任务、播报剧情、和你聊天。远期支持「AI ADD MODS」：和玩家协商后由 agent 找 mod、装 mod，玩家只确认和重启。
 
 面向个人玩家与小规模联机（局域网/好友房），不做专用服务器。
 
@@ -8,12 +8,12 @@ AI 驱动 FTB 的故事主持人：你正常玩 Minecraft 整合包，本机 DSH
 
 ```
 MC mod (Forge 1.20.1 → 1.21.1 NeoForge)  ←HTTP 127.0.0.1:25585 + token→  DSH 桌面版 + storyweaver-dsh 插件
-采集/执行/FTB/播报/设置/游戏内配置页                                 16 个 storyweaver_* 原生工具 + 进程内 waker + 配置页 + 预设
+采集/执行/FTB/播报/设置/游戏内配置页                                 26 个 storyweaver_* 原生工具 + 进程内 waker + 配置页 + 角色卡与预设
 ```
 
 - `mod/`：Forge/NeoForge 模组（游戏内核）。采集事件与玩家进度；本地 HTTP API（`127.0.0.1:25585` + Bearer token）；经白名单工具读/改 FTB Quests、剧情书、播报、聊天；播报/交流行为做进模组设置；游戏内自绘全屏配置页（默认 F9 快捷键，不挂 Mods 菜单；哥特中世纪 × Metro 风格）。
 - `core/`：纯 Java 内核（无 MC 依赖，便于 1.21.1 移植）。
-- `dsh-plugin/storyweaver-dsh/`：**产品插件**（DSH host/client bundle，row `storyweaver`）：16 个 `storyweaver_*` 原生工具、进程内事件唤醒器（每 tick 轮询 `/events`，经 DSH `sessionController` 唤醒 `storyweaver` 会话）、配置页（`/api/storyweaver/{describe,mutate,test}` + `./client` 的 settings/row/bundle 三槽）、`Config` schema 与 `storyweaver` agent preset。
+- `dsh-plugin/storyweaver-dsh/`：**产品插件**（DSH host/client bundle，row `storyweaver`）：26 个 `storyweaver_*` 原生工具、进程内事件唤醒器（每 tick 轮询 `/events`，经 DSH `sessionController` 唤醒 `storyweaver` 会话）、玩家向 7 分类配置页（`/api/storyweaver/{describe,mutate,test,catalog,modconfig,presets,diagnose}` + `./client` 的 settings/row/bundle 三槽）、`Config` schema 与 `storyweaver` agent preset。
 - `dsh-plugin/mcbot-dsh/`：**脚手架测试插件**（mineflayer MCP，给我下场玩 MC、验收用；不并入产品插件）。
 - 只走 DSH，不做 API 模式。
 - **安装**：游戏侧放入 mod jar（开发环境 `mod/run/mods/`）；DSH 侧 Plugins → Add plugin 选 `dsh-plugin/storyweaver-dsh` 目录（或 `plugin_manager install_bundle` 指向该绝对目录）。只此两件；没有独立 Node 进程、没有 :25586、没有手工启停脚本。mod 的 loopback HTTP 是两边唯一契约。详见 [TROUBLESHOOTING.md](TROUBLESHOOTING.md)。

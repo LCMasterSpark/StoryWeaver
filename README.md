@@ -2,12 +2,12 @@
 
 # StoryWeaver · 炉火协议
 
-**给你的 Minecraft 整合包，接上一位住在火边的 AI 剧情主持人。**
+**给你的 Minecraft 整合包，接上一位住在火边的 AI 导演。**
 
 [![version](https://img.shields.io/badge/version-0.2.0--beta-orange)](CHANGELOG.md)
 [![Minecraft](https://img.shields.io/badge/Minecraft-1.20.1%20Forge%2047.x-brightgreen)](#兼容性)
 [![DSH](https://img.shields.io/badge/DeepSeek%20Harness-0.3.x-blue)](#系统介绍)
-[![tests](https://img.shields.io/badge/tests-JUnit%2059%20%7C%20plugin%20120%20checks-success)](.github/workflows/ci.yml)
+[![tests](https://img.shields.io/badge/tests-JUnit%2064%20%7C%20plugin%20215%20checks-success)](.github/workflows/ci.yml)
 [![CI](https://github.com/LCMasterSpark/StoryWeaver/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/LCMasterSpark/StoryWeaver/actions/workflows/ci.yml)
 [![FTB addon](https://img.shields.io/badge/FTB%20Quests-unofficial%20add--on-orange)](#ftb-附属声明)
 [![license](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
@@ -64,7 +64,7 @@
 flowchart LR
     P["玩家 / 整合包"] -->|"Forge 事件"| M["StoryWeaver mod<br/>1.20.1 Forge"]
     M -->|"回环 HTTP 127.0.0.1:25585<br/>/state /events /ftb/* /story/*"| D["DSH 插件<br/>storyweaver-dsh"]
-    D -->|"waker 事件唤醒"| A["AI 剧情主持人<br/>storyweaver agent"]
+    D -->|"waker 事件唤醒"| A["AI 导演<br/>storyweaver agent"]
     A -->|"storyweaver_* 工具"| D
     D -->|"质量门 · 写保护 · 自动快照"| M
     M -->|"writeChapter / reload"| Q["FTB Quests 任务书"]
@@ -72,7 +72,7 @@ flowchart LR
 ```
 
 - **mod 侧**（1.20.1 Forge）：监听游戏事件、维护 `/state` 与 `/events`、提供只绑回环的 HTTP 桥、读写 FTB 任务书与剧情书、承载 F9 配置页与播报。
-- **DSH 插件侧**：进程内 waker 轮询事件并唤醒会话、提供 26 个 `storyweaver_*` 原生工具、质量门、经验库、指标、DSH 设置页与 8 个一键预设；会话自动归入 DSH 侧栏的 `StoryWeaver` 工作区。
+- **DSH 插件侧**：进程内 waker 轮询事件并唤醒会话、提供 26 个 `storyweaver_*` 原生工具、质量门、经验库、指标、DSH 设置页与 7 张角色卡 / 一键预设；会话自动归入 DSH 侧栏的 `StoryWeaver` 工作区。
 - 没有独立 Node 进程、没有额外端口对外暴露；所有写入经 mod 校验，默认带 AI 章节清单（`storyweaver-manifest.json`）、自动快照、diff 与审计日志（`storyweaver-audit.jsonl`）。
 
 ### 一次真实的夜晚（来自样本实测）

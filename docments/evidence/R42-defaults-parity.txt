@@ -1,0 +1,11 @@
+product=StoryWeaver · AI 导演 version=0.3.0-beta categories=7
+category role: plugin=3 mod=0
+category voice: plugin=6 mod=3
+category writing: plugin=5 mod=9
+category pack: plugin=3 mod=0
+category narration: plugin=0 mod=6
+category memory: plugin=3 mod=19
+category advanced: plugin=6 mod=0
+mismatches=0 (runDir is per-install, excluded)
+diagnose checks: 游戏连接=ok; 运行目录=ok; 角色与口吻=ok; 唤醒与播报=ok; 世界书=ok; 记忆与经验=ok
+diagnose tools=26 summary=游戏连接正常 · 世界书已建立 · 唤醒开启

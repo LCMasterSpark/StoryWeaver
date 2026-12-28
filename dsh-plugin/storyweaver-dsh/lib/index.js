@@ -17,6 +17,7 @@ import { memoryFileFor, emptyMemory, loadMemory, saveMemory, mergeShortEvents, m
 import { recall, RECALL_DEFAULT_BUDGET } from './recall.js';
 import { roleSummaries, findRole, DEFAULT_ROLE } from './roles.js';
 import { validateStyleText, validateChapterStyle, chapterText, validateSpoilers } from './stylegate.js';
+import { CATALOG } from './catalog.js';
 
 /** Row id in cordis.patch.yml; also the settings namespace of this plugin's config. */
 export const name = 'storyweaver';
@@ -53,6 +54,11 @@ const DEFAULTS = {
   codexAutoBuild: true,
   appendRewardsEnabled: true,
   styleRole: DEFAULT_ROLE,
+  writeAiChapters: true,
+  appendAuthorMain: true,
+  appendAuthorSide: true,
+  mapViewEnabled: true,
+  loreStrictness: 'standard',
 };
 
 export const Config = z.object({
@@ -77,6 +83,11 @@ export const Config = z.object({
   codexAutoBuild: z.boolean().default(DEFAULTS.codexAutoBuild).volatile(),
   appendRewardsEnabled: z.boolean().default(DEFAULTS.appendRewardsEnabled).volatile(),
   styleRole: z.string().default(DEFAULTS.styleRole).volatile(),
+  writeAiChapters: z.boolean().default(DEFAULTS.writeAiChapters).volatile(),
+  appendAuthorMain: z.boolean().default(DEFAULTS.appendAuthorMain).volatile(),
+  appendAuthorSide: z.boolean().default(DEFAULTS.appendAuthorSide).volatile(),
+  mapViewEnabled: z.boolean().default(DEFAULTS.mapViewEnabled).volatile(),
+  loreStrictness: z.string().default(DEFAULTS.loreStrictness).volatile(),
 });
 
 function log(...args) {
@@ -418,6 +429,7 @@ export function apply(ctx) {
       'dialogueMinIntervalSeconds', 'newTaskCooldownSeconds', 'maxNewTasksPerWake', 'maxNewTasksPerHour',
       'rewardRulePreset', 'learningEnabled', 'keepSpecialTags', 'qualityGateRetries', 'learningMaxEntries', 'learningInjectLimit', 'runDir', 'codexAutoBuild', 'appendRewardsEnabled',
       'styleRole',
+      'writeAiChapters', 'appendAuthorMain', 'appendAuthorSide', 'mapViewEnabled', 'loreStrictness',
     ]);
     const VALIDATORS = {
       modUrl: (v) => {
@@ -496,6 +508,14 @@ export function apply(ctx) {
         const id = String(v ?? '').trim();
         if (!findRole(id)) throw new Error('styleRole must be one of: ' + roleSummaries().map((r) => r.id).join(', '));
         return id;
+      },
+      writeAiChapters: (v) => v === true,
+      appendAuthorMain: (v) => v === true,
+      appendAuthorSide: (v) => v === true,
+      mapViewEnabled: (v) => v === true,
+      loreStrictness: (v) => {
+        if (!['strict', 'standard', 'loose'].includes(v)) throw new Error('loreStrictness must be strict, standard or loose');
+        return v;
       },
     };
 
@@ -638,6 +658,109 @@ export function apply(ctx) {
           }
         },
       },
+      {
+        kind: 'exact',
+        path: `${BRIDGE_PREFIX}/catalog`,
+        handler: async (req, res) => {
+          if (!guard(req, res)) return;
+          writeJson(res, 200, { ok: true, product: 'StoryWeaver · AI 导演', version: '0.3.0-beta', categories: CATALOG });
+        },
+      },
+      {
+        kind: 'exact',
+        path: `${BRIDGE_PREFIX}/modconfig`,
+        handler: async (req, res) => {
+          if (!guard(req, res)) return;
+          const body = await readJsonBody(req);
+          try {
+            const value = currentValue();
+            if (body && body.patch && typeof body.patch === 'object' && !Array.isArray(body.patch) && Object.keys(body.patch).length) {
+              const data = await modJson(value, 'POST', '/config', { patch: body.patch });
+              writeJson(res, 200, { ok: true, config: data && data.config ? data.config : {} });
+            } else {
+              const data = await modJson(value, 'GET', '/config');
+              writeJson(res, 200, { ok: true, config: data && data.config ? data.config : {} });
+            }
+          } catch (error) {
+            writeJson(res, 200, { ok: false, error: error && error.message ? error.message : String(error) });
+          }
+        },
+      },
+      {
+        kind: 'exact',
+        path: `${BRIDGE_PREFIX}/diagnose`,
+        handler: async (req, res) => {
+          if (!guard(req, res)) return;
+          const value = currentValue();
+          const runDir = resolveRunDir(value);
+          let mod = { ok: false, error: '' };
+          try {
+            const st = await modGetState(value);
+            mod = {
+              ok: true,
+              world: st.world,
+              difficulty: st.difficulty,
+              dayTime: st.dayTime,
+              playerCount: st.playerCount,
+              latestSeq: st.latestSeq,
+              narration: st.narration,
+              language: st.language,
+              channels: st.channels,
+              players: Array.isArray(st.players) ? st.players.map((p) => (p && typeof p === 'object' ? p.name : p)) : [],
+            };
+          } catch (error) {
+            mod = { ok: false, error: error && error.message ? error.message : String(error) };
+          }
+          let wakerState = {};
+          try {
+            const ws = loadWakerState(defaultStateFile());
+            wakerState = { lastSeq: ws.lastSeq, world: ws.world, lastWakeMs: ws.lastWakeMs || 0, sessionId: ws.sessionId || null };
+          } catch { wakerState = {}; }
+          const world = mod.world || wakerState.world || '';
+          let codex = null;
+          let memorySaved = false;
+          let learnEntries = null;
+          let metrics = null;
+          try { metrics = getMetrics(); } catch { metrics = null; }
+          if (world) {
+            try {
+              const c = loadCodex(runDir, world);
+              if (c && c.built) {
+                const entries = c.worldbook && Array.isArray(c.worldbook.entries) ? c.worldbook.entries.length : 0;
+                const sb = c.storybook || {};
+                const volumes = ['mainline', 'sideline', 'tutorial'].reduce((n, k) => n + (Array.isArray(sb[k]) ? sb[k].length : 0), 0);
+                codex = { entries, volumes };
+              }
+            } catch { codex = null; }
+            try { memorySaved = fs.existsSync(memoryFileFor(runDir, world)); } catch { memorySaved = false; }
+            try {
+              const store = loadLearningStore(learningFileFor(runDir, world));
+              learnEntries = Array.isArray(store.entries) ? store.entries.filter((e) => e.status === 'active').length : 0;
+            } catch { learnEntries = null; }
+          }
+          const checks = [
+            { name: '游戏连接', ok: mod.ok === true, detail: mod.ok ? `${mod.world} · ${mod.playerCount} 人在线` : (mod.error || '连不上') },
+            { name: '运行目录', ok: fs.existsSync(path.join(runDir, 'config', 'storyweaver-common.toml')), detail: runDir || '未设置' },
+            { name: '角色与口吻', ok: true, detail: (findRole(value.styleRole) || findRole(DEFAULT_ROLE)).name },
+            { name: '唤醒与播报', ok: value.wakerEnabled === true, detail: value.wakerEnabled ? '已开启' : '已关闭' },
+            { name: '世界书', ok: codex !== null, detail: codex ? `${codex.entries} 条设定 / ${codex.volumes} 卷剧情` : '尚未建立（首次通读后自动生成）' },
+            { name: '记忆与经验', ok: true, detail: `记忆神殿${memorySaved ? '已保存' : '尚未写入'} · 经验库 ${learnEntries == null ? '未读' : learnEntries + ' 条活跃'}` },
+          ];
+          writeJson(res, 200, {
+            ok: true,
+            product: 'StoryWeaver · AI 导演',
+            version: '0.3.0-beta',
+            summary: `${mod.ok ? '游戏连接正常' : '连不上游戏'} · 世界书${codex ? '已建立' : '未建立'} · 唤醒${value.wakerEnabled ? '开启' : '关闭'}`,
+            checks,
+            mod,
+            waker: wakerState,
+            codex,
+            metrics,
+            tools: ALL_TOOLS.length,
+            paths: { runDir, stateFile: defaultStateFile() },
+          });
+        },
+      },
     ];
 
     const resolveCurrentWorld = async (mctx) => {
@@ -656,6 +779,7 @@ export function apply(ctx) {
       const roleId = currentValue().styleRole || DEFAULT_ROLE;
       let codex = null;
       let unlocked = null;
+      let chapters = null;
       try {
         const world = await resolveCurrentWorld(mctx);
         const runDir = resolveRunDir(currentValue());
@@ -668,8 +792,12 @@ export function apply(ctx) {
           const prog = await modJson(value, 'GET', '/ftb/progress' + qs);
           unlocked = computeUnlockedSet(prog);
         } catch { unlocked = null; }
+        try {
+          const ch = await modJson(value, 'GET', '/ftb/chapters');
+          if (ch && Array.isArray(ch.chapters)) chapters = ch.chapters;
+        } catch { chapters = null; }
       } catch { codex = null; unlocked = null; }
-      return { roleId, codex, unlocked };
+      return { roleId, codex, unlocked, chapters };
     };
     const PLUGIN_TOOLS = [
       {
@@ -884,6 +1012,10 @@ export function apply(ctx) {
         if ((def.name === 'say' || def.name === 'title') && !value.keepSpecialTags) {
           a = sanitizeNarrationArgs(def.name, a);
         }
+        if ((def.name === 'ftb_book' || def.name === 'ftb_list_chapters' || def.name === 'ftb_list_quests') && value.mapViewEnabled === false) {
+          safeBump('mapViewBlocked', 1, 'settings');
+          throw new Error('map view disabled: quest map viewing is turned off by settings (mapViewEnabled=false); rely on storyweaver_codex_query and storyweaver_memory, or ask the player');
+        }
         if (def.name === 'say' || def.name === 'title') {
           let language = null;
           try {
@@ -949,6 +1081,56 @@ export function apply(ctx) {
               if (gateCtx && gateCtx.codex && gateCtx.unlocked) {
                 const sp = validateSpoilers(chapterText(a), { codex: gateCtx.codex, unlocked: gateCtx.unlocked, roleId });
                 for (const it of sp.issues || []) styleIssues.push({ path: 'spoilers', rule: 'spoiler', reason: it.reason });
+              }
+              // R42: writing scope switches (four-layer model) — only AI-owned chapters and author chapters per switches.
+              const norm = (s) => String(s || '').toUpperCase();
+              const appendTo = typeof a.appendTo === 'string' ? a.appendTo.trim() : '';
+              if (!appendTo) {
+                if (value.writeAiChapters === false) {
+                  styleIssues.push({ path: 'scope', rule: 'writing scope', reason: 'AI-written side chapters are turned off (writeAiChapters=false); enable it in Writing scope settings or only append to author chapters' });
+                }
+              } else if (gateCtx && Array.isArray(gateCtx.chapters)) {
+                const target = gateCtx.chapters.find((c) => c && (norm(c.filename) === norm(appendTo) || norm(c.code) === norm(appendTo)));
+                if (target) {
+                  const layer = String(target.layer || target.origin || '');
+                  // Owner is origin (author chapters keep origin "author" even after AI nodes are appended).
+                  const owner = target.origin ? String(target.origin) : (layer === 'ai_side' ? 'ai' : 'author');
+                  if (owner === 'ai') {
+                    if (value.writeAiChapters === false) {
+                      styleIssues.push({ path: 'scope', rule: 'writing scope', reason: `AI-written chapters are turned off (writeAiChapters=false); cannot append to AI-owned chapter ${appendTo}` });
+                    }
+                  } else {
+                    const code = norm(target.code);
+                    const sb = gateCtx.codex && gateCtx.codex.storybook ? gateCtx.codex.storybook : null;
+                    const hasVol = (arr) => Array.isArray(arr) && arr.some((v) => norm(v && v.code) === code);
+                    const isMain = sb ? (hasVol(sb.mainline) || (!hasVol(sb.sideline) && !hasVol(sb.tutorial))) : true;
+                    if (isMain && value.appendAuthorMain === false) {
+                      styleIssues.push({ path: 'scope', rule: 'writing scope', reason: 'appending to author main-line chapters is turned off (appendAuthorMain=false)' });
+                    } else if (!isMain && value.appendAuthorSide === false) {
+                      styleIssues.push({ path: 'scope', rule: 'writing scope', reason: 'appending to author side-line chapters is turned off (appendAuthorSide=false)' });
+                    }
+                  }
+                }
+              }
+              // R42: strict lore — task/reward item ids must belong to namespaces loaded in this modpack.
+              if (value.loreStrictness === 'strict' && modState && Array.isArray(modState.mods)) {
+                const loaded = new Set(modState.mods.map((m) => String((m && m.id) || '').toLowerCase()).filter(Boolean));
+                loaded.add('minecraft');
+                for (const q of Array.isArray(a.quests) ? a.quests : []) {
+                  if (!q || typeof q !== 'object') continue;
+                  const ids = [];
+                  for (const t of Array.isArray(q.tasks) ? q.tasks : []) if (t && typeof t.item === 'string') ids.push(t.item);
+                  for (const r of Array.isArray(q.rewards) ? q.rewards : []) {
+                    if (r && typeof r.item === 'string') ids.push(r.item);
+                    for (const it of Array.isArray(r && r.items) ? r.items : []) if (it && typeof it.item === 'string') ids.push(it.item);
+                  }
+                  for (const id of ids) {
+                    const ns = String(id).includes(':') ? String(id).split(':')[0].toLowerCase() : 'minecraft';
+                    if (!loaded.has(ns)) {
+                      styleIssues.push({ path: 'lore', rule: 'lore strictness', reason: `strict lore: item "${id}" is not from a loaded modpack namespace (${ns})` });
+                    }
+                  }
+                }
               }
             } catch (e) {
               log('style/spoiler gate failed: ' + (e && e.message ? e.message : e));
@@ -1122,6 +1304,12 @@ export function apply(ctx) {
                 keepSpecialTags: v.keepSpecialTags,
                 styleRole: v.styleRole,
                 persona: v.persona,
+                writeAiChapters: v.writeAiChapters,
+                appendAuthorMain: v.appendAuthorMain,
+                appendAuthorSide: v.appendAuthorSide,
+                mapViewEnabled: v.mapViewEnabled,
+                loreStrictness: v.loreStrictness,
+                appendRewardsEnabled: v.appendRewardsEnabled,
                 rewardRulePreset: v.rewardRulePreset,
                 maxNewTasksPerWake: v.maxNewTasksPerWake,
                 newTaskCooldownSeconds: v.newTaskCooldownSeconds,

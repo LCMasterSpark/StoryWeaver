@@ -132,6 +132,32 @@ export function buildPrompt(events, state = {}, policy = {}, learnings = '', cod
     );
   }
   roleLines.push('剧透门：不得在播报或任务文本中提及未解锁的世界书条目（名称/关键词）或前置未解锁的剧情书卷标题；违规播报会被拒并要求重写，违规章节会被质量门拒绝。');
+  // R42: player-facing scope switches.
+  const policyScope = policy || {};
+  const scopeLines = [
+    '【写作范围与尊重整合包（R42）】',
+    policyScope.writeAiChapters === false
+      ? 'AI 自写支线章节：关闭（不得新建 AI 章节；只能向作者章节追加可选节点，或保持沉默）。'
+      : 'AI 自写支线章节：开启。',
+    policyScope.appendAuthorMain === false
+      ? '作者主线章节追加节点：关闭（不得向作者主线章节 appendTo）。'
+      : '作者主线章节追加节点：开启（只能 appendTo 追加可选子节点，不能改原文）。',
+    policyScope.appendAuthorSide === false
+      ? '作者支线/教程章节追加节点：关闭（不得向作者支线/教程章节 appendTo）。'
+      : '作者支线/教程章节追加节点：开启。',
+  ];
+  if (policyScope.appendRewardsEnabled === false) scopeLines.push('追加节点不允许带 rewards（appendRewardsEnabled=false）。');
+  if (policyScope.mapViewEnabled === false) {
+    scopeLines.push('地图查看：关闭（mapViewEnabled=false）。不得调用 storyweaver_ftb_book / storyweaver_ftb_list_chapters / storyweaver_ftb_list_quests 翻任务地图；只用 storyweaver_codex_query、storyweaver_memory、storyweaver_get_state/ftb_get_progress 了解进度，必要时直接问玩家。');
+  } else {
+    scopeLines.push('地图查看：开启（可按需查看任务书地图）。');
+  }
+  scopeLines.push({
+    strict: '考据严格度：严格——只使用整合包中已加载模组与已解锁的世界书/原文资料；不得编造未加载模组的机制、物品或设定，物品/实体只能引用 get_state.mod / ftb_list_items / ftb_list_entities 能查到的内容。',
+    standard: '考据严格度：标准——以整合包世界书与已加载模组为准，允许少量不冲突的氛围补充。',
+    loose: '考据严格度：宽松——可做氛围发挥，但不得与已解锁剧情/设定矛盾，不得剧透未解锁内容。',
+  }[policyScope.loreStrictness] || '考据严格度：标准。');
+  scopeLines.push('');
   return [
     '【StoryWeaver 事件】',
     ...events.map((e) => '- [seq ' + e.seq + '] ' + e.type + ': ' + JSON.stringify(e.data)),
@@ -143,6 +169,7 @@ export function buildPrompt(events, state = {}, policy = {}, learnings = '', cod
     ...(memory ? [memory, ''] : []),
     ...(recall ? [recall, ''] : []),
     ...roleLines,
+    ...scopeLines,
     '',
     '检索注入（R39）：上方【检索注入（R39）】是世界书/剧情书与 AI 记忆按关键词+常驻+预算检索的结果（只含已解锁世界书条目与 active 记忆）；如需更多上下文可调用 storyweaver_recall（参数 query、limit、budget）。',
     '语言设置：' + language + '。严格语言校验：所有输出（storyweaver_say / storyweaver_title / 剧情书 / 任务文本）必须只用该语言书写；设为中文（zh_cn）时不得整段英文，设为英文（en_us）时不得出现中文字符（专有名词、玩家名、ID 可保留原文）；say/title 不符合语言设定会被拒绝并提示重写。' + channelText,
