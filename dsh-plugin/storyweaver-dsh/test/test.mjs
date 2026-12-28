@@ -14,6 +14,7 @@ import {
 import { projectKey, ensureWorkspace, attachProjectSessions, sessionsRoot, WORKSPACE_TITLE, workspaceDirFor, ensureDir } from '../lib/workspace.js';
 import { mergeCodex, queryCodex, loadCodex, codexSummary, computeUnlockedSet, codexFileFor, codexPromptSummary } from '../lib/codex.js';
 import { memoryFileFor, loadMemory, saveMemory, mergeShortEvents, memoryPromptSummary, runMemoryAction } from '../lib/memory.js';
+import { recall, recallText, contextTokens } from '../lib/recall.js';
 
 let passed = 0;
 function check(name, cond, detail) {
@@ -98,6 +99,7 @@ const modUrl = 'http://127.0.0.1:' + server.address().port;
     check('ftb_guide covers R32 reward magnitude and item catalog', guide.includes('奖励幅度建议') && guide.includes('storyweaver_ftb_list_items') && guide.includes('rewardItems') && guide.includes('standard（标准）') && guide.includes('generous（慷慨）'), guide.length);
     check('ftb_guide covers R33 chapter groups', guide.includes('chapter group') && guide.includes('groupTitle') && guide.includes('大章'), guide.includes('groupTitle'));
     check('ftb_guide covers R34 entity catalog', guide.includes('storyweaver_ftb_list_entities') && guide.includes('实体') && guide.includes('R34'), guide.slice(0, 80));
+    check('ftb_guide covers R39 recall injection', guide.includes('storyweaver_recall') && guide.includes('检索注入') && guide.includes('lockedWorldbook'), guide.includes('检索注入'));
     const litems = await callModTool(mctx, 'ftb_list_items', { namespace: 'modpack', q: 'shard', limit: 5 });
     const litemsJson = JSON.parse(litems);
     const litemsCall = mod.calls.filter((c) => c.path === '/ftb/items').pop();
@@ -636,6 +638,62 @@ function makeClient() {
   const cM = makeClient();
   const rM = await wakeOnce({ state: stM, modUrl, token: mod.token, client: cM, wakeTypes: ['player_join'], log: false, now: 8_000_000, minWakeIntervalMs: 0, policy: { learningEnabled: true }, memoryProvider: () => 'MEMORY-PROVIDER-TEXT' });
   check('wakeOnce passes memoryProvider text into prompt', rM.woke === true && cM.prompts[0].text.includes('MEMORY-PROVIDER-TEXT'), cM.prompts[0]?.text?.slice(0, 300));
+}
+
+// R39 worldbook-style retrieval (lib/recall.js)
+{
+  const codex = {
+    built: true, world: 'RW',
+    worldbook: { entries: [
+      { id: 'e1', name: '拉普拉斯', type: 'character', keys: ['拉普拉斯'], text: '锚点计划的主持者', sources: ['chapter:AAA'], constant: false, enabled: true, priority: 0, spoiler: { requires: ['Q1'] } },
+      { id: 'e2', name: '北极基地', type: 'place', keys: ['北极', '基地'], text: '雪原上的前哨站', sources: ['chapter:BBB'], constant: true, enabled: true, priority: 1, spoiler: { requires: [] } },
+      { id: 'e3', name: '地底实验室', type: 'place', keys: ['拉普拉斯', '实验室'], text: '隐藏区域', sources: ['chapter:CCC'], constant: false, enabled: true, priority: 0, spoiler: { requires: ['Q2'] } },
+      { id: 'e4', name: '废弃草稿', type: 'concept', keys: ['拉普拉斯'], text: 'disabled entry', enabled: false, constant: true, spoiler: { requires: [] } },
+    ] },
+    storybook: { mainline: [{}], sideline: [{}, {}], tutorial: [{}] },
+  };
+  const memory = {
+    world: 'RW',
+    longTerm: { entries: [
+      { id: 'g1', kind: 'character', name: '拉普拉斯', text: 'AI 记忆中的拉普拉斯', keys: ['拉普拉斯'], status: 'active', importance: 0.9, confidence: 0.9, sources: ['e1'] },
+      { id: 'g2', kind: 'fact', name: '', text: '拉普拉斯的隐藏事实', keys: ['拉普拉斯'], status: 'pending', importance: 0.9, confidence: 0.9, sources: ['x'] },
+      { id: 'g3', kind: 'fact', name: '', text: '无关键词但重要', keys: [], status: 'active', importance: 0.8, confidence: 0.8, sources: ['y'] },
+    ] },
+    mediumTerm: { entries: [{ id: 'm1', kind: 'chapter', title: '第一夜', summary: '玩家与拉普拉斯交谈', refs: ['chapter:AAA'], importance: 0.8, source: 'ai' }] },
+    shortTerm: { entries: [{ id: 's1', type: 'dialogue', text: 'Dev：拉普拉斯是谁', source: 'waker' }] },
+  };
+  const unlocked = new Set(['Q1']);
+  const r = recall({ codex, memory, query: '拉普拉斯', unlocked, world: 'RW', limit: 10 });
+  const wbNames = r.worldbook.map((w) => w.name);
+  check('recall unlocks visible worldbook and drops locked/disabled', wbNames.includes('拉普拉斯') && wbNames.includes('北极基地') && !wbNames.includes('地底实验室') && !wbNames.includes('废弃草稿'), wbNames);
+  check('recall counts locked entries', r.counts.entriesTotal === 4 && r.counts.lockedWorldbook === 1 && r.counts.constantEntries === 1, r.counts);
+  check('recall labels origin and spoiler state', r.worldbook.some((w) => w.label.includes('作者世界书') && w.label.includes('已解锁')) && r.worldbook.some((w) => w.label.includes('常驻/无前置')), r.worldbook.map((w) => w.label));
+  const memIds = r.memories.map((m) => m.id);
+  check('recall injects active AI memories and excludes pending', memIds.includes('g1') && memIds.includes('m1') && memIds.includes('s1') && !memIds.includes('g2') && !memIds.includes('g3'), memIds);
+  check('recall labels AI memory origin and layer', r.memories.some((m) => m.label.includes('AI 记忆') && m.label.includes('长期/character')) && r.memories.some((m) => m.label.includes('中期/chapter')) && r.memories.some((m) => m.label.includes('短期/dialogue')), r.memories.map((m) => m.label));
+  check('recall text has header, overview and read-only/AI sections', r.text.includes('【检索注入（R39）】') && r.text.includes('1 主线 / 2 支线 / 1 教程') && r.text.includes('【作者世界书 / 剧情书 · 只读】') && r.text.includes('【AI 记忆 · 仅 active/近期】') && r.text.includes('已解锁 1 题'), r.text.slice(0, 300));
+  check('recall text includes unlocked entry and omits locked text', r.text.includes('锚点计划的主持者') && r.text.includes('AI 记忆中的拉普拉斯') && !r.text.includes('隐藏区域') && !r.text.includes('拉普拉斯的隐藏事实'), r.text);
+  const rNoQ = recall({ codex, memory, query: '', unlocked, world: 'RW' });
+  check('recall without query keeps constants and high-importance memories', rNoQ.worldbook.some((w) => w.name === '北极基地') && !rNoQ.worldbook.some((w) => w.name === '拉普拉斯') && rNoQ.memories.some((m) => m.id === 'g3') && rNoQ.memories.some((m) => m.id === 'g1') && !rNoQ.memories.some((m) => m.id === 'g2'), { wb: rNoQ.worldbook.map((w) => w.name), mem: rNoQ.memories.map((m) => m.id) });
+  const rLocked = recall({ codex, memory, query: '拉普拉斯', unlocked: new Set(), world: 'RW' });
+  check('recall with nothing unlocked reclaims locked worldbook', !rLocked.worldbook.some((w) => w.name === '拉普拉斯') && rLocked.counts.lockedWorldbook === 2 && rLocked.unlockedCount === 0 && rLocked.text.includes('已解锁 0 题'), { wb: rLocked.worldbook.map((w) => w.name), c: rLocked.counts });
+  const big = { built: true, world: 'RW', worldbook: { entries: Array.from({ length: 10 }, (_, i) => ({ id: 'b' + i, name: '长条目' + i, type: 'concept', keys: ['大'], text: '很长的文本'.repeat(120), sources: ['s'], constant: true, enabled: true, spoiler: { requires: [] } })) }, storybook: { mainline: [], sideline: [], tutorial: [] } };
+  const rSmall = recall({ codex: big, memory: null, query: '大', unlocked: new Set(), world: 'RW', budget: 300 });
+  check('recall trims entries by character budget', rSmall.counts.truncatedWorldbook > 0 && rSmall.worldbook.length < 10 && rSmall.budget === 300, { c: rSmall.counts, n: rSmall.worldbook.length });
+  const rNoWb = recall({ codex, memory, query: '拉普拉斯', unlocked, world: 'RW', includeWorldbook: false, includeMemory: false });
+  check('recall can exclude worldbook or memory sections', rNoWb.worldbook.length === 0 && rNoWb.memories.length === 0 && rNoWb.counts.worldbookCandidates === 0, { w: rNoWb.worldbook.length, m: rNoWb.memories.length });
+  const rLimit = recall({ codex, memory, query: '拉普拉斯', unlocked, world: 'RW', limit: 1 });
+  check('recall respects result limit', rLimit.worldbook.length <= 1 && rLimit.memories.length <= 1, { w: rLimit.worldbook.length, m: rLimit.memories.length });
+  check('recall returns tokens for CJK queries', contextTokens('拉普拉斯').tokens.includes('拉普拉斯') && contextTokens('拉普拉斯').tokens.includes('拉普'), contextTokens('拉普拉斯').tokens);
+  check('recallText returns rendered text', recallText({ codex, memory, query: '拉普拉斯', unlocked, world: 'RW' }).includes('【检索注入（R39）】'));
+  const pRec = buildPrompt([], {}, {}, '', 'codex block', 'memory block here', 'recall block here');
+  check('buildPrompt renders recall section', pRec.includes('recall block here') && pRec.includes('【检索注入'), pRec.includes('recall block here'));
+  const stR = { lastSeq: 0, sessionId: null, world: 'RecWorld', wokenQuestKeys: [], lastWakeMs: 0 };
+  mod.state.world = 'RecWorld'; mod.state.latestSeq = 2;
+  mod.events = [{ seq: 2, type: 'player_join', data: { player: 'R' } }]; mod.nextSeq = 3;
+  const cR = makeClient();
+  const rR = await wakeOnce({ state: stR, modUrl, token: mod.token, client: cR, wakeTypes: ['player_join'], log: false, now: 9_000_000, minWakeIntervalMs: 0, policy: { learningEnabled: true }, recallProvider: () => 'RECALL-PROVIDER-TEXT' });
+  check('wakeOnce passes recallProvider text into prompt', rR.woke === true && cR.prompts[0].text.includes('RECALL-PROVIDER-TEXT'), cR.prompts[0]?.text?.slice(0, 300));
 }
 
 server.close();

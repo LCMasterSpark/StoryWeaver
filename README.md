@@ -72,7 +72,7 @@ flowchart LR
 ```
 
 - **mod 侧**（1.20.1 Forge）：监听游戏事件、维护 `/state` 与 `/events`、提供只绑回环的 HTTP 桥、读写 FTB 任务书与剧情书、承载 F9 配置页与播报。
-- **DSH 插件侧**：进程内 waker 轮询事件并唤醒会话、提供 25 个 `storyweaver_*` 原生工具、质量门、经验库、指标、DSH 设置页与 8 个一键预设；会话自动归入 DSH 侧栏的 `StoryWeaver` 工作区。
+- **DSH 插件侧**：进程内 waker 轮询事件并唤醒会话、提供 26 个 `storyweaver_*` 原生工具、质量门、经验库、指标、DSH 设置页与 8 个一键预设；会话自动归入 DSH 侧栏的 `StoryWeaver` 工作区。
 - 没有独立 Node 进程、没有额外端口对外暴露；所有写入经 mod 校验，默认带 AI 章节清单（`storyweaver-manifest.json`）、自动快照、diff 与审计日志（`storyweaver-audit.jsonl`）。
 
 ### 一次真实的夜晚（来自样本实测）
@@ -97,9 +97,9 @@ flowchart LR
 - **样本实测**：在「逆转未来 2.3.3」（1.20.1 Forge，257 mods，48 章既有任务书）上完成端到端复验：真实 `player_join` 唤醒写章、模组物品奖励领取、模组实体/维度引用、大章创建、聊天唤醒、快照回滚，约 40 分钟运行无崩溃。
 
 <details>
-<summary><b>查看 25 个原生工具与 HTTP 端点</b></summary>
+<summary><b>查看 26 个原生工具与 HTTP 端点</b></summary>
 
-**插件工具（`storyweaver_*`）**：`get_state`、`get_events`、`say`、`title`、`ftb_list_chapters`、`ftb_list_quests`、`ftb_get_progress`、`ftb_list_items`、`ftb_list_entities`、`ftb_guide`、`ftb_write_chapter`、`ftb_reload`、`story_get`、`story_set_worldview`、`story_open_chapter`、`story_add_summary`、`ftb_book`、`codex_write`、`codex_query`、`memory`、`snapshot_create`、`snapshot_list`、`snapshot_restore`、`learn`、`metrics`。
+**插件工具（`storyweaver_*`）**：`get_state`、`get_events`、`say`、`title`、`ftb_list_chapters`、`ftb_list_quests`、`ftb_get_progress`、`ftb_list_items`、`ftb_list_entities`、`ftb_guide`、`ftb_write_chapter`、`ftb_reload`、`story_get`、`story_set_worldview`、`story_open_chapter`、`story_add_summary`、`ftb_book`、`codex_write`、`codex_query`、`recall`、`memory`、`snapshot_create`、`snapshot_list`、`snapshot_restore`、`learn`、`metrics`。
 
 **mod HTTP（loopback + Bearer token）**：`GET /state /events /config /story /ftb/chapters /ftb/quests /ftb/progress /ftb/items /ftb/entities`；`POST /config /ftb/chapters /ftb/reload /story/reload /story/worldview /story/chapter /story/summary /tool/say /tool/title`。字段详见 [TROUBLESHOOTING.md](docments/TROUBLESHOOTING.md) 与 [DEVLOG.md](docments/DEVLOG.md)。
 

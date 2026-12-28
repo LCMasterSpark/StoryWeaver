@@ -1,0 +1,41 @@
+{
+  "events": [
+    {
+      "seq": 20,
+      "timeMs": 1798457876259,
+      "type": "new_day",
+      "data": {
+        "previousDay": 27,
+        "day": 28
+      }
+    },
+    {
+      "seq": 21,
+      "timeMs": 1798459339241,
+      "type": "player_message",
+      "data": {
+        "player": "LCMasterSpark",
+        "message": "R39 拉普拉斯是谁？"
+      }
+    },
+    {
+      "seq": 22,
+      "timeMs": 1798459339241,
+      "type": "chat",
+      "data": {
+        "player": "LCMasterSpark",
+        "message": "!R39 拉普拉斯是谁？"
+      }
+    },
+    {
+      "seq": 23,
+      "timeMs": 1798459469928,
+      "type": "night_start",
+      "data": {
+        "timeOfDay": 13000,
+        "day": 28
+      }
+    }
+  ],
+  "latestSeq": 23
+}

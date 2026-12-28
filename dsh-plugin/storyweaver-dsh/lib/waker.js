@@ -84,7 +84,7 @@ async function fetchState(modUrl, token) {
   }
 }
 
-export function buildPrompt(events, state = {}, policy = {}, learnings = '', codex = '', memory = '') {
+export function buildPrompt(events, state = {}, policy = {}, learnings = '', codex = '', memory = '', recall = '') {
   const language = state.language || 'zh_cn';
   const channels = Array.isArray(state.channels) ? state.channels : ['chat', 'title'];
   const channelText = channels.length
@@ -118,6 +118,8 @@ export function buildPrompt(events, state = {}, policy = {}, learnings = '', cod
       : (policy && policy.learningEnabled !== false ? ['【经验库】暂无活跃经验条目。', ''] : [])),
     ...(codex ? ['【世界书与剧情书（R37）】', codex, ''] : []),
     ...(memory ? [memory, ''] : []),
+    ...(recall ? [recall, ''] : []),
+    '检索注入（R39）：上方【检索注入（R39）】是世界书/剧情书与 AI 记忆按关键词+常驻+预算检索的结果（只含已解锁世界书条目与 active 记忆）；如需更多上下文可调用 storyweaver_recall（参数 query、limit、budget）。',
     '语言设置：' + language + '。严格语言校验：所有输出（storyweaver_say / storyweaver_title / 剧情书 / 任务文本）必须只用该语言书写；设为中文（zh_cn）时不得整段英文，设为英文（en_us）时不得出现中文字符（专有名词、玩家名、ID 可保留原文）；say/title 不符合语言设定会被拒绝并提示重写。' + channelText,
     '你是 StoryWeaver 剧情主持人。先用 storyweaver_get_state（含 mods 已加载模组列表、dimensions、eventSwitches 与 rewardRules）和 storyweaver_get_events 看看当前世界和玩家（必要时 storyweaver_ftb_list_chapters / storyweaver_ftb_list_quests / storyweaver_ftb_get_progress 看任务书），再用 storyweaver_story_get 读当前剧情书并按预设维护 story.json（storyweaver_story_set_worldview / storyweaver_story_open_chapter / storyweaver_story_add_summary），然后为上面的事件续写剧情或派发任务；需要写任务章节时先看 storyweaver_ftb_guide（可写显式 rewards 与章节级时机字段；写前自动快照；只能写新建或 AI 归属章节，覆盖原章会被拒绝），写奖励时用 storyweaver_ftb_list_items 查现有奖励物品与模组物品（namespaces / rewardItems / q），引用模组实体/怪物用 storyweaver_ftb_list_entities（namespace / q / limit），再 storyweaver_ftb_write_chapter + storyweaver_ftb_reload；想归入任务线大章（chapter group，大章）时先看 storyweaver_ftb_list_chapters 的 groups，写章时传 group（已有大章 code）或 groupTitle（新建大章，仅追加不动原组）；需要时用 storyweaver_say / storyweaver_title 播报给玩家。记忆神殿（R38，记忆）用 storyweaver_memory 查看/写入/整理（短期事件缓冲可用 consolidate 整理成中期；长期记 character/place/faction/item/concept/rule/history/term/relation/fact/player_preference/pitfall/pattern）。只回一句简短总结，不要长文。',
     '事件列表可能包含新事件（dimension_change/craft/smelt/item_pickup/mob_kill/sleep/night_start/dawn_start/new_day/block_place/block_break 及高频事件汇总 event_summary）；只有上面实际出现的事件才需要回应。',
@@ -229,6 +231,15 @@ export async function wakeOnce(opts) {
       memoryText = '';
     }
   }
+  let recallText = '';
+  if (typeof opts.recallProvider === 'function') {
+    try {
+      recallText = (await opts.recallProvider(stateInfo, hits)) || '';
+    } catch (e) {
+      sayLog('recall provider failed: ' + (e?.message ?? e));
+      recallText = '';
+    }
+  }
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       if (!state.sessionId) {
@@ -236,7 +247,7 @@ export async function wakeOnce(opts) {
         if (!state.sessionId) throw new Error('client.createSession returned no session id');
         await client.selectModel(state.sessionId);
       }
-      await client.promptSession(state.sessionId, buildPrompt(hits, stateInfo, opts.policy || {}, learningsText, codexText, memoryText));
+      await client.promptSession(state.sessionId, buildPrompt(hits, stateInfo, opts.policy || {}, learningsText, codexText, memoryText, recallText));
       break;
     } catch (e) {
       state.sessionId = null;
@@ -300,6 +311,7 @@ export function startWakerLoop(opts) {
           learningProvider: opts.learningProvider,
           codexProvider: opts.codexProvider,
           memoryProvider: opts.memoryProvider,
+          recallProvider: opts.recallProvider,
           log: emit,
         });
         saveState(stateFile, state);

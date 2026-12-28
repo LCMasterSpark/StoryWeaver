@@ -14,6 +14,7 @@ import { defaultMetricsFile, bumpMetric, getMetrics, resetMetrics } from './metr
 import { WORKSPACE_TITLE, ensureWorkspace, attachProjectSessions, sessionsRoot, workspaceDirFor, ensureDir } from './workspace.js';
 import { loadCodex, mergeCodex, queryCodex, codexSummary, codexPromptSummary, computeUnlockedSet } from './codex.js';
 import { memoryFileFor, emptyMemory, loadMemory, saveMemory, mergeShortEvents, memoryPromptSummary, runMemoryAction } from './memory.js';
+import { recall, RECALL_DEFAULT_BUDGET } from './recall.js';
 
 /** Row id in cordis.patch.yml; also the settings namespace of this plugin's config. */
 export const name = 'storyweaver';
@@ -697,6 +698,48 @@ export function apply(ctx) {
         },
       },
       {
+        name: 'recall',
+        description: 'R39 世界书式检索：按关键词从作者世界书/剧情书（仅已解锁条目，带来源/归属/剧透标签）+ AI 记忆（仅 active 长期、关键词命中的中期/近期短期）取回带标签文本，按字符预算裁剪。每次唤醒已自动注入【检索注入（R39）】；需要更多再调用本工具。',
+        parameters: {
+          type: 'object',
+          properties: {
+            query: { type: 'string', description: '关键词或问题（中文可用，按关键词+二字词匹配）' },
+            limit: { type: 'integer', description: '每区最多条数 1-30（默认 8）' },
+            budget: { type: 'integer', description: '总字符预算 300-8000（默认 4000）' },
+            includeWorldbook: { type: 'boolean', description: '是否检索作者世界书/剧情书（默认 true）' },
+            includeMemory: { type: 'boolean', description: '是否检索 AI 记忆（默认 true）' },
+          },
+        },
+        run: async ({ mctx, value, args }) => {
+          const a = args && typeof args === 'object' ? args : {};
+          const world = await resolveCurrentWorld(mctx);
+          const runDir = resolveRunDir(currentValue());
+          let cx = null;
+          try { const c = loadCodex(runDir, world); if (c && c.built) cx = c; } catch { cx = null; }
+          const memFile = memoryFileFor(runDir, world);
+          let store;
+          try { store = fs.existsSync(memFile) ? loadMemory(memFile) : emptyMemory(world); } catch { store = emptyMemory(world); }
+          let player = null;
+          try {
+            const st = await modGetState(value);
+            if (st && Array.isArray(st.players) && st.players[0]) {
+              const p = st.players[0];
+              player = typeof p === 'string' ? p : (p && (p.name || p.player || p.username)) || null;
+            }
+          } catch { player = null; }
+          let unlocked = null;
+          if (player) {
+            try {
+              const prog = await modJson(value, 'GET', '/ftb/progress?player=' + encodeURIComponent(player));
+              unlocked = computeUnlockedSet(prog);
+            } catch { unlocked = null; }
+          }
+          const res = recall({ codex: cx, memory: store, query: a.query || '', unlocked, world, limit: a.limit, budget: a.budget, includeMemory: a.includeMemory, includeWorldbook: a.includeWorldbook });
+          safeBump('recallCalls', 1);
+          return JSON.stringify({ ...res, file: { memory: memFile } });
+        },
+      },
+      {
         name: 'memory',
         description: 'R38 记忆神殿（AI 可写记忆，saves/<world>/storyweaver/memory.json；作者世界书/剧情书在 codex.json 中只读，二者互不覆盖）。action: stats | add_short(text,type?,source?) | list_short | add_medium(kind,title,summary,refs?,importance?) | list_medium | consolidate(title,summary,kind?,refs?) 把短期缓冲整理成中期摘要 | add_long(kind,name?,text,keys?,sources?,related?,confidence?,importance?,status?) | list_long(kind?,status?,query?) | update(id, ...) | set_status(id,status) | remove(id) | clear(layer short|medium|long|all) | rollback(steps) | compact | migrate(导入旧 learnings.json 与 story.json 摘要，幂等)。短期层 = 本轮事件自动缓冲（waker 每轮追加）；中期层 = 章节/剧情摘要时间线；长期层 = 实体卡/关系/事实/偏好/踩坑/套路（kind: character|place|faction|item|concept|rule|history|term|relation|fact|player_preference|pitfall|pattern）。低置信(<0.6)默认进入 pending；仅 active 参与注入；每条带来源与时间。',
         parameters: {
@@ -1039,6 +1082,51 @@ export function apply(ctx) {
                 return memoryPromptSummary(store);
               } catch (e) {
                 log('memory provider failed: ' + (e && e.message ? e.message : e));
+                return '';
+              }
+            },
+            recallProvider: async (stateInfo, events) => {
+              let world = stateInfo && typeof stateInfo.world === 'string' ? stateInfo.world : '';
+              if (!world) {
+                try { world = loadWakerState(defaultStateFile()).world || ''; } catch { world = ''; }
+              }
+              if (!world) return '';
+              try {
+                const v = currentValue();
+                const runDir = resolveRunDir(v);
+                let cx = null;
+                try { const c = loadCodex(runDir, world); if (c && c.built) cx = c; } catch { cx = null; }
+                const memFile = memoryFileFor(runDir, world);
+                let store;
+                try { store = fs.existsSync(memFile) ? loadMemory(memFile) : emptyMemory(world); } catch { store = emptyMemory(world); }
+                const ctxText = (events || []).map((e) => {
+                  const d = (e && e.data) || {};
+                  return [e && e.type, d.player || '', Array.isArray(d.players) ? d.players.join(' ') : '', d.message || '', d.title || '', d.name || '', d.entity || '', d.code || ''].filter(Boolean).join(' ');
+                }).join(' ');
+                let player = null;
+                if (stateInfo && Array.isArray(stateInfo.players) && stateInfo.players[0]) {
+                  const p = stateInfo.players[0];
+                  player = typeof p === 'string' ? p : (p && (p.name || p.player || p.username)) || null;
+                }
+                if (!player) {
+                  for (const e of events || []) {
+                    const d = (e && e.data) || {};
+                    if (d.player) { player = d.player; break; }
+                    if (Array.isArray(d.players) && d.players[0]) { player = d.players[0]; break; }
+                  }
+                }
+                let unlocked = null;
+                if (player) {
+                  try {
+                    const prog = await modJson(v, 'GET', '/ftb/progress?player=' + encodeURIComponent(player));
+                    unlocked = computeUnlockedSet(prog);
+                  } catch { unlocked = null; }
+                }
+                const res = recall({ codex: cx, memory: store, query: ctxText, unlocked, world, budget: RECALL_DEFAULT_BUDGET });
+                if (res.worldbook.length + res.memories.length > 0) safeBump('recallInjected', 1);
+                return res.text;
+              } catch (e) {
+                log('recall provider failed: ' + (e && e.message ? e.message : e));
                 return '';
               }
             },

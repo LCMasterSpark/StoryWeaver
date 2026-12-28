@@ -125,4 +125,9 @@ quests: [ 任务… ]（1–100 个）。
 - 世界书（作者只读，AI 只做原文提取、不得编造）：worldbook.entries = [{ name, type: character|place|faction|item|concept|rule|history|term, keys: [关键词...], text(≤4000，只转述原文), sources: ["chapter:<16hex>"|"quest:<16hex>"|"mod:<modid>"], spoiler:{requires:[任务 16-hex...]}, constant: 是否常驻注入, priority: 0-100, enabled }]。
 - 用 storyweaver_codex_write 增量保存（同 code/同 id 或同 type+name 覆盖；replace=true 全量重建；可分批写入）。之后需要设定或剧情摘要时，用 storyweaver_codex_query（query 关键词 / keys / limit）——它只返回已启用的条目；带 spoiler.requires 的条目仅当所需任务已解锁或完成时返回（解锁状态取自 storyweaver_ftb_get_progress）。未解锁内容可用于规划但不得向玩家或任务文本剧透。
 - 文件位置：<runDir>/saves/<world>/storyweaver/codex.json。
+
+【R39 检索注入】
+- 每轮唤醒 prompt 含【检索注入（R39）】：只注入已解锁（无前置/前置已解锁）的世界书条目与 active 的 AI 记忆，按关键词+常驻+预算(默认 4000)裁剪；解锁进度未知时不注入依赖前置的条目。
+- 需要更多上下文时可调用 storyweaver_recall（query、limit、budget、includeWorldbook、includeMemory）；返回带标签的 worldbook/memories 及 counts（lockedWorldbook 即被剧透/未解锁过滤掉的条目数）。
+- 作者世界书/剧情书只读；AI 记忆由 storyweaver_memory 写入，仅 active 长期与近期短期会进入检索。
 `;

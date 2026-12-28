@@ -1,0 +1,8 @@
+=== R39 live verification ===
+recall tool: worldbook=8 memories=5 unlockedKnown=True unlockedCount=1596 lockedWorldbook=21 entriesTotal=72 constantEntries=15 budget=2500 limit=8
+first worldbook label: [作者世界书 | character | 来源 chapter:373BB3CEC1E561AE,chapter:798A6989FEAEA410 | 已解锁]
+wake prompt: len=8248 hasRecallSection=True worldbookLines=8 memoryLines=8
+waker state: lastSeq=23 sessionId=session-a9183e6f-c0d4-4a60-b9ae-b29cc263b68f lastWakeMs=1798459341406
+metrics: recallCalls=1 recallInjected=1 wakeSucceeded=33 wakeFailed=4035 memoryWrites=7
+events latestSeq=23 seq21=player_message seq22=chat
+

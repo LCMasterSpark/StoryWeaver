@@ -5,6 +5,7 @@
 ## [0.2.0-beta] - 2026-12-28
 
 ### Added
+- R39（块 8 第 3 轮）：世界书式检索注入（`lib/recall.js`：关键词 + 常驻 + 近期 + 预算，解锁过滤、仅 active 记忆、来源/归属/剧透标签；`storyweaver_recall` 工具；waker `recallProvider` 与【检索注入（R39）】提示段；插件测试 177 checks）
 - R38（块 8 第 2 轮）：记忆神殿——插件 `lib/memory.js`（`runDir/saves/<world>/storyweaver/memory.json`；短期事件/对话缓冲、中期剧情摘要时间线、长期实体卡/事实/偏好/踩坑，archive/history 回滚）、`storyweaver_memory` 工具（15 个 action，含幂等 migrate 导入旧 learnings/story 摘要）、waker 事件缓冲与【记忆神殿（R38）】prompt 注入、cordis persona；作者 codex.json 保持只读分离；插件测试 160 checks。
 - R37（块 8 第 1 轮）：世界书 + 剧情书（`GET /ftb/book` 分页通读全任务书、`progressJson.unlocked`、`codex.json` 剧情卷/世界书条目 + 来源/剧透 requires、`storyweaver_ftb_book` / `codex_write` / `codex_query`、`codexProvider` 与首次通读/断点续读 `readNextOffset`）。
 - R36：CI 流程完善（`.github/workflows/ci.yml` 多 JDK、wrapper 校验、测试报告上传、`dist/` 产物打包；新增 `.github/workflows/release.yml` 推 tag 自动创建/更新 GitHub Release，可在 Actions 手动 Run workflow 指定已有 tag）；根 README 重写为「简介 → 效果截图与三步上手 → 系统介绍」，并声明 StoryWeaver 是 FTB Quests 的非官方附属（unofficial add-on，与 FTB 团队无关联）；修复 `.gitignore` 误忽略 `mod/config/checkstyle`/`spotbugs` 导致 CI 缺配置的问题（现 CI 全绿）；CI 失败时在 check annotations 输出 Gradle 日志尾部便于公开排障。

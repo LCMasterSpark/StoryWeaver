@@ -4,6 +4,28 @@
 
 ---
 
+## R39 — 世界书式检索注入（2026-12-28）
+
+**目标**：每次 waker 唤醒时按「世界书（Lorebook）」方式检索注入——常驻（世界总览/常驻条目）+ 关键词命中的已解锁世界书条目 + 近期/相关的 active AI 记忆，按条数/字符预算（默认 4000）裁剪；每条带「来源 + 作者世界书/AI 记忆 + 剧透等级」标签；新增 `storyweaver_recall` 工具；waker 接入；实机验证玩家消息命中关键词时相关条目进入提示。
+
+**不做**：不引入向量检索、新依赖或外部服务；不注入未解锁世界书条目或非 active 记忆；不修改作者 `codex.json`；不修改 mod。
+
+**验收标准**：`storyweaver_recall` 返回世界书/记忆与统计（含 `lockedWorldbook`），标签含来源/作者或 AI/解锁状态；预算、条数、解锁过滤、active-only 生效；waker 提示词出现【检索注入（R39）】段；插件测试全过；样本实机 recall 会话 + 真实聊天唤醒证据。
+
+**改动**：
+- 新增 `lib/recall.js`：`contextTokens`（整句 + 分段 + CJK 二元词）、`scoreFields`（keys 精确/包含/重叠 + 全文 + token 打分）、`recall`（limit 默认 8/最大 30，budget 默认 4000/范围 300–8000；世界书 60% / 记忆 40%；世界书只取 enabled 且 `entryVisible(e, unlocked)`，被过滤计入 `lockedWorldbook`，无 query 时仅常驻条目；长期记忆仅 active，有 query 需命中、无 query 取 importance≥0.6；中期命中或最近 2 条；短期最近 3 条倒序；输出【检索注入（R39）】+ 世界概览 + 【作者世界书 / 剧情书 · 只读】+ 【AI 记忆 · 仅 active/近期】，行标签 `[作者世界书 | type | 来源 ... | 已解锁/常驻或无前置]` / `[AI 记忆 | long/kind | 重要度 x 置信 y | 来源]`）、`recallText`。
+- `lib/waker.js`：`buildPrompt(…, codex, memory, recall)` 增 `【检索注入（R39）】` 段与工具引导；`wakeOnce` 增 `recallProvider(stateInfo, hits)`；`startWakerLoop` 透传。
+- `lib/index.js`：新增 `storyweaver_recall` 工具（query/limit/budget/includeWorldbook/includeMemory；用 `modGetState` 玩家名 → `/ftb/progress` → `computeUnlockedSet` 解锁集 → `recall`；`safeBump('recallCalls')`）；waker `recallProvider`（事件文本拼 query、解锁集、`recall(..., budget: 4000)`，有命中计数 `recallInjected`）。
+- `lib/ftbguide.js` 增【R39 检索注入】；`cordis.patch.yml` 增【检索注入（R39）】persona 行；`test/test.mjs` +17 条 recall/guide 测试。
+
+**验收证据**：
+- `node test/test.mjs` → **177 checks passed**（`evidence/R39-plugin-tests.txt`）。
+- `storyweaver_recall {query:"拉普拉斯", limit:8, budget:2500}`（`evidence/R39-recall-session.txt` / `R39-recall.json`）→ `worldbook 8`（首条 `[作者世界书 | character | 来源 chapter:373BB3CEC1E561AE,chapter:798A6989FEAEA410 | 已解锁] 拉普拉斯…`）、`unlockedKnown true`、`unlockedCount 1596`、`lockedWorldbook 21`、`entriesTotal 72`、`constantEntries 15`、`memories` 若干。
+- 真实聊天 `!R39 拉普拉斯是谁？` → `/events` seq21 `player_message`、seq22 `chat` → waker 唤醒（`lastSeq 22`, `lastWakeMs 1798459341406`, 会话 `session-a9183e6f-c0d4-4a60-b9ae-b29cc263b68f`；metrics `recallInjected 1`, `recallCalls 1`, `wakeSucceeded 33`，`R39-metrics.json`/`R39-waker-state.json`/`R39-events.json`）。
+- 原始唤醒 user message 8248 字符，含 `【检索注入（R39）】查询：player_message LCMasterSpark R39 拉普拉斯是谁？ · 已解锁 1596 题…`、`世界概览：世界书 72 条（常驻 15） · 剧情书 8 主线 / 39 支线 / 9 教程`，命中条目（拉普拉斯、跨时空悬赏、模组生态的回声等已解锁世界书）与 AI 记忆摘要（`evidence/R39-wake-prompt.txt`，worldbookLines/memoryLines 计数）；AI 结合世界书中文回复 `[DS] 拉普拉斯是一台能预演未来的 AI…`（`R39-log-ds.txt`）；`R39-wake-session.txt`。
+
+**偏差与遗留**：样本失焦暂停导致首次聊天未进事件，点击「回到游戏」恢复后重测通过；检索为关键词+常驻+近期+预算（无向量/语义检索，可后续升级）；mod 未改，本次未重跑 mod JUnit（R38 回归 59 tests 通过）。
+
 ## R38 — 记忆神殿（短期 / 中期 / 长期 + 迁移旧经验库/剧情书）（2026-12-28）
 
 **目标**：把 AI 记忆做成「记忆神殿」三层——短期（本轮事件/对话缓冲）、中期（剧情摘要时间线）、长期（实体卡/关系/事实/偏好/踩坑/套路）；作者世界书/剧情书（codex.json）保持只读，AI 记忆独立存储且可查看/编辑/停用/删除/清空/回滚；迁移旧 `learnings.json` 与 `story.json` 摘要。
@@ -1347,3 +1369,4 @@
 - 2026-12-28 用户 m13806/m13810：世界书=作者只读（参考酒馆 Lorebook），剧情书=主线/支线/教程分类与实时进度，记忆神殿=AI 可写（R38）；"设定书"称呼改为"世界书"。
 - 2026-12-28 用户 m13811：块 8 不强行卡 5 轮；m13814：默认值确认并附加 LLM 效果声明任务；m13815：开工。
 - 2026-12-28 R38：记忆神殿落盘 `runDir/saves/<world>/storyweaver/memory.json`（AI 可写、三层 + 历史回滚），作者 codex.json 保持只读；旧 learnings/story 摘要以幂等 migrate 复制导入，旧经验库文件不删；R39 检索注入将从 memory+codex 统一取。
+- 2026-12-28 R39：检索注入采用关键词 + 常驻 + 近期 + 预算（世界书 60%/记忆 40%，默认 4000 字符，不引向量/新依赖）；世界书条目按 `entryVisible` 只注入已解锁（无前置或前置均解锁，过滤计入 lockedWorldbook）；记忆仅 long active、中期命中/最近、短期最近 3 条；新增 storyweaver_recall 与 waker recallProvider，作者 codex.json 保持只读。
