@@ -4,6 +4,28 @@
 
 ---
 
+## R33 — FTB 大章 / 任务线组（chapter groups）（2026-12-28）
+
+**目标**（用户 m11957 功能新增）：让 AI 能读写 FTB 的大章/任务线组——`chapters` 读列表带 `groups`（code/title/chapterCount，排除默认组）；`writeChapter` 支持 `group`（归入已有 16-hex 组）与 `groupTitle`（新建大章并追加到 `chapter_groups.snbt`，保留原组内容）；写保护/快照/审计/diff 覆盖 group；`storyweaver_ftb_guide`、质量门、schema、waker prompt 同步。验收：样本整合包实机 AI 新建大章并把 AI 章节归入、任务书侧栏可见；原 48 章组不变；非 AI 原章不可改组/覆盖；非法 group/groupTitle 被拒；快照回滚含 chapter_groups；单测+插件检查+证据 `docments/evidence/R33-*`。
+
+**不做**：不改既有 mod 端点语义（只扩展字段/响应）；不重排/重命名/删除已有大章；不迁移旧浏览器会话；不碰 S7/NeoForge；不破坏原任务书。
+
+**验收标准**：`/ftb/chapters` 输出 groups（排除默认组）；`POST /ftb/chapters` 接受 `group`/`groupTitle`（互斥、group 必须存在、groupTitle 非空白且不重名），写 `group: "<HEX>"`，新组追加到 `chapter_groups.snbt` 且原文本/原组不变；默认组（000…0）视为不分组；更新 AI 章节省略 group 保留原组；非 AI 原章覆盖/改组在 `ai_only` 下被拒且文件不变；reload 后分组生效；自动快照捕获写前 chapter_groups、snapshot_restore 回滚章节与大章；AI 实机流程 + 任务书截图；插件 118 checks、JUnit 58 tests、Checkstyle/SpotBugs 0。
+
+**改动**：
+- mod：新增 `ftb/ChapterGroups.java`（纯逻辑：`Group{id,title}`、`parse` 复用 `chapter_groups.snbt` 块、`findByCode`/`findByTitle`、`appendGroup` 在最后 `]` 前插入 `\t\t{ id: "HEX", title: "..." }` 并保留其余文本、文件缺失时用模板、`escape`/`unescape`；`CODE_PATTERN` 16hex）与 `ChapterGroupsTest`（4 tests）；`FtbQuests`：`chapters()` 增 `groups`（`groupsJson` 跳过默认组 `isUngroupedCode` 全 0/空）；`writeChapter` 解析 `group`（trim 大写 16hex）/`groupTitle`（`req.has` 判提供、空白报 `groupTitle must not be blank`、与 group 互斥、重名报 `chapter group title already exists: T (use its code as group: HEX)`、新 code `nextId` 追加到 `<quests>/chapter_groups.snbt`）；`beforeGroup` 忽略全 0；SNBT 头 `group: "<groupCode>"`；`diff.group {before, after, created, title}` 与 `chapter.group {code, title, created}` 进响应/审计；更新 AI 章省略 group 时保留原组。
+- 插件：`lib/modtools.js` 增 `group`/`groupTitle` schema 与描述（`ftb_list_chapters` 描述带 groups）；`lib/ftbguide.js` 增 groups/group/groupTitle 章节与写保护说明；`lib/qualitygate.js` 校验 group 16hex、groupTitle 1–200、互斥；`lib/waker.js` prompt 提读 groups/group/groupTitle；`cordis.patch.yml` persona【派任务】同步；`test/test.mjs` 增至 **118 checks**（guide/schema/gate group 项）。
+- 构建：`storyweaver-0.1.0.jar`（138936 B，sha256 `7ee70f23…`）复制到样本 `mods/`；样本 config 每次清理时注意 FTB 关服 saveNow 会把内存章节写回（强杀进程后再清理）。
+
+**验收证据**（`docments/evidence/`）：
+- 单测/静态：`R33-junit.txt`（58 tests 0 failures，含 `ChapterGroupsTest` 4）、`R33-gradle.txt`（`test compileJava checkstyleMain spotbugsMain --no-configuration-cache --no-daemon` BUILD SUCCESSFUL 35s）、`R33-plugin-tests.txt`（118 checks passed）。
+- 实机 HTTP：`R33-http-test.txt` **31 PASS / 0 FAIL**——拒绝项（bad shape / unknown group `AAAAAAAAAAAAAAAA` / group+groupTitle 同时 / 重名标题 / 空白 groupTitle）均 400 且不写盘、`chapter_groups.snbt` 不变；`r33_aurora`「极光之下」`groupTitle:"R33 任务线组"` 新建成功（group created true、16hex code、append 保留原 9 组且总数 +1、章节 `group: "<HEX>"`）；`r33_guide`「指引的回声」归入已有组 `47CBC273F99ABF08`（《新手指引》）且 chapter_groups 不变；原章（manifest 未拥有）`overwrite+confirmOverwriteOriginal` 仍被 `non-AI` 拒且文件不变；reload 后 56→（+2）结构与新组 chapterCount 正确、原有章节 group 全部不变；更新 AI 章省略 group 保留 `R33 任务线组`。
+- AI 实机：`R33-ai-flow.txt`（session-5ada34b8…）：`get_state` → `ftb_list_chapters` → `ftb_guide` → `ftb_write_chapter` 新建 `r33_ai_echo`「极光中的回声」`groupTitle:"极光任务线"` → group code `4A6B3907E2E748B7` created true，chapter code `23119C414D856347`，auto snapshot `auto-r33_ai_echo-20261228-144902`，`ftb_reload` 56 章 2202 题；快照内 `chapter_groups.snbt` 与写前一致、无 `r33_ai_echo.snbt`；`R33-manifest.json` 记录 `r33_ai_echo` origin ai，`R33-audit.jsonl` 带 `diff.group.after`。
+- 任务书：`R33-questbook.png`（打开「极光中的回声」章节视图，任务「听见极光」节点）；`R33-groups.png`（侧栏底部可见大类「R33 任务线组」下 `极光之下（修订）`、「极光任务线」下 `极光中的回声`）。
+- 快照回滚：`R33-restore-session.txt`（`snapshot_restore auto-r33_ai_echo-20261228-144902` → restored story/ftb/config；`r33_ai_echo` 与「极光任务线」消失、章节 56→55、大章 11→10、`r33_aurora` 与「R33 任务线组」保留；`R33-chapter-groups.snbt` 与 `R33-groups-before-ai.snbt` 逐字节一致；章节文件 `r33_ai_echo.snbt` 已删）。其它证据：`R33-r33_aurora.snbt`、`R33-r33_guide.snbt`、`R33-manifest.json`、`R33-audit.jsonl`。
+
+**偏差与遗留**：默认组（code `0000000000000000`/标题「整合包」）不出现在 groups 列表、请求中全 0 group 视作不分组；新建大章一律追加到 `chapter_groups.snbt` 末尾，无重排/重命名/删除 API；每次覆盖写 AI 章节会重生成 chapter/quest 16hex code（R27 已知）；样本世界保留 `r33_aurora`/`r33_guide` 与「R33 任务线组」测试内容；R33 测试期间一次误覆盖 `arctic_echo` 已从 R30 证据恢复（chapter code 6725AE11E9D40965 回到默认组，manifest 同步恢复；`storyweaver-audit.jsonl` 为追加式仍含历史条目）；快照/回滚范围不含 `saves/<world>/ftbquests/storyweaver-manifest.json` 与审计文件（R17 范围），回滚后 manifest 仍记录 `r33_ai_echo` 为 AI 所有（属预期，见 R27 设计）；未在 dev 客户端复测（以样本为准）。
+
 ## R32 — 奖励幅度增强 + 模组物品奖励学习 + 会话分组（2026-12-28）
 
 **目标**（用户 m11957、m12232/m12247、m12379/m12393）：1）插件创建的 AI/waker 会话在 DSH 侧栏归入自己的分组（「StoryWeaver」工作区，不再落「未分组」），工作区目录放 MC 版本目录内 `<runDir>/storyweaver`（仿 tacz/光影包）；2）增强基础奖励幅度（mod 上限默认 + 插件提示/预设/手册具体数值 tier），AI 可查询已加载模组的物品与常见奖励物品，用模组物品写任务奖励并实机领取。
@@ -1189,3 +1211,4 @@
 - 2026-12-28 用户 m12232/m12247：把 StoryWeaver 插件创建的会话在 DSH 侧栏归入自己的分组（不是「未分组」，仿图二工作区分组）——设计：插件注入 workspaceRegistry，自动为仓库目录确保 Workspace（标题 StoryWeaver），waker 建会话改传 workspaceId 自动 attach，并把 sessions 目录下同 cwd 的既有会话一次性 attach；旧错误 cwd 会话无法按仓库路径挂靠，记遗留。用户 m12379/m12386 指定工作区目录放在 MC 版本文件夹内、与 tacz/shaderpacks 并列的 mod 自有文件夹：`<runDir>/storyweaver`（样本为 `D:\PCL\.minecraft\versions\逆转未来2.3.3\storyweaver`，dev 为 `mod/run/storyweaver`）；waker 新会话 cwd 取该目录并带 workspaceId。既有 cwd=仓库目录的 25 个旧会话无法挂到新路径（DSH 校验 header cwd=workspace path），按 m12393「拿不准的先搁置」暂不建旧会话分组。
 - 2026-12-28 用户 m12379/m12386/m12393：分组工作区目录放在 MC 版本文件夹内 `<runDir>/storyweaver`（仿 tacz/光影包文件夹）；旧会话迁移拿不准先搁置。
 - 2026-12-28 用户 m12247：插件会话分组=DSH 侧栏有自己的分组（工作区），不是「未分组」。
+- 2026-12-28 R33：FTB 大章支持——groups 读写（排除默认组全 0）、writeChapter `group`/`groupTitle`（互斥、新组追加到 chapter_groups.snbt 保留原文、重名/空白/未知拒绝）、SNBT `group: "<HEX>"`、diff/out 含 group、质量门/schema/guide 同步；编辑期发现 FTB 关服 saveNow 会把内存章节写回磁盘，清理样本测试数据必须先强杀进程。

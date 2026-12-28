@@ -75,7 +75,36 @@ public final class FtbQuests {
         JsonObject out = new JsonObject();
         out.addProperty("ok", true);
         out.add("chapters", arr);
+        out.add("groups", groupsJson(file));
         return out;
+    }
+
+    /** R33: chapter groups (大章 / 任务线组) currently defined in chapter_groups.snbt. */
+    private static JsonArray groupsJson(Object file) {
+        JsonArray out = new JsonArray();
+        Object groups = safeInvoke(file, "getChapterGroups");
+        if (groups instanceof Iterable<?> it) {
+            for (Object g : it) {
+                String code = normCode(String.valueOf(safeInvoke(g, "getCodeString")));
+                if (isUngroupedCode(code)) {
+                    continue;
+                }
+                JsonObject o = new JsonObject();
+                o.addProperty("id", String.valueOf(safeInvoke(g, "getId")));
+                o.addProperty("code", code);
+                Object t = safeInvoke(g, "getRawTitle");
+                o.addProperty("title", t == null ? "" : String.valueOf(t));
+                Object cs = safeInvoke(g, "getChapters");
+                o.addProperty("chapterCount", cs instanceof Collection<?> c ? c.size() : 0);
+                out.add(o);
+            }
+        }
+        return out;
+    }
+
+    /** The zero code is FTB's implicit default group ("未分组"), which chapter_groups.snbt never lists. */
+    private static boolean isUngroupedCode(String code) {
+        return code == null || code.isEmpty() || code.matches("0+");
     }
 
     /** R32: registered item catalog plus item ids already used as rewards in the loaded book. */
@@ -593,6 +622,22 @@ public final class FtbQuests {
         Boolean chHideComplete = boolOrNull(req, "hideQuestUntilDepsComplete");
         Boolean chRepeatable = boolOrNull(req, "defaultRepeatableQuest");
         Boolean chRequireSeq = boolOrNull(req, "requireSequentialTasks");
+        String groupCode = optional(req, "group", 16).trim().toUpperCase(Locale.ROOT);
+        if (isUngroupedCode(groupCode)) {
+            groupCode = "";
+        }
+        if (!groupCode.isEmpty() && !groupCode.matches(ChapterGroups.CODE_PATTERN)) {
+            throw new BadQuery("group must be a 16-hex chapter group code");
+        }
+        boolean groupTitleProvided = req.has("groupTitle") && !req.get("groupTitle").isJsonNull();
+        String groupTitleRaw = optional(req, "groupTitle", 200);
+        String groupTitle = groupTitleRaw.trim();
+        if (groupTitleProvided && groupTitle.isEmpty()) {
+            throw new BadQuery("groupTitle must not be blank");
+        }
+        if (!groupCode.isEmpty() && !groupTitle.isEmpty()) {
+            throw new BadQuery("pass either group (an existing group code) or groupTitle (create a new group), not both");
+        }
         RewardRules.Limits rewardLimits = new RewardRules.Limits(
                 StoryWeaverConfig.rewardsMaxPerQuest(),
                 StoryWeaverConfig.rewardsMaxItemCount(),
@@ -668,8 +713,63 @@ public final class FtbQuests {
                     JsonArray ds = new JsonArray();
                     for (String dc : dependencyCodes(q)) ds.add(dc);
                     info.add("dependencies", ds);
-                    beforeQuests.put(code, info);
+                beforeQuests.put(code, info);
                 }
+            }
+        }
+
+        // ---- R33: chapter group (大章 / 任务线组) resolution ----
+        String beforeGroup = "";
+        if (beforeChapter != null) {
+            Object bg = safeInvoke(beforeChapter, "getGroup");
+            if (bg != null) {
+                String bc = normCode(String.valueOf(safeInvoke(bg, "getCodeString")));
+                if (!isUngroupedCode(bc)) {
+                    beforeGroup = bc;
+                }
+            }
+        }
+        Path questsRootDir = questFolder.toAbsolutePath().normalize();
+        Path groupsFile = questsRootDir.resolve("chapter_groups.snbt");
+        String groupsText = "";
+        if (Files.exists(groupsFile)) {
+            try {
+                groupsText = Files.readString(groupsFile, StandardCharsets.UTF_8);
+            } catch (IOException e) {
+                throw new Unavailable("failed to read chapter_groups.snbt: " + e.getMessage());
+            }
+        }
+        List<ChapterGroups.Group> groups = ChapterGroups.parse(groupsText);
+        boolean groupCreated = false;
+        String groupTitleFinal = "";
+        if (!groupCode.isEmpty()) {
+            ChapterGroups.Group g = ChapterGroups.findByCode(groups, groupCode);
+            if (g == null) {
+                throw new BadQuery("unknown chapter group: " + groupCode
+                        + " (use ftb_list_chapters to see the groups, or pass groupTitle to create a new one)");
+            }
+            groupTitleFinal = g.title;
+        } else if (!groupTitle.isEmpty()) {
+            ChapterGroups.Group existing = ChapterGroups.findByTitle(groups, groupTitle);
+            if (existing != null) {
+                throw new BadQuery("chapter group title already exists: " + groupTitle
+                        + " (use its code as group: " + existing.id + ")");
+            }
+            String candidate;
+            do {
+                candidate = hex(nextId(file));
+            } while (ChapterGroups.findByCode(groups, candidate) != null || candidate.equals(beforeGroup));
+            groupCode = candidate;
+            groupTitleFinal = groupTitle;
+            groupCreated = true;
+        } else if (!beforeGroup.isEmpty()) {
+            // keep an existing AI chapter in its group when group/groupTitle are omitted
+            ChapterGroups.Group g = ChapterGroups.findByCode(groups, beforeGroup);
+            if (g != null) {
+                groupCode = g.id;
+                groupTitleFinal = g.title;
+            } else {
+                groupCode = beforeGroup;
             }
         }
 
@@ -711,7 +811,8 @@ public final class FtbQuests {
 
         long chapterId = nextId(file);
         StringBuilder sb = new StringBuilder();
-        sb.append("{ id: \"").append(hex(chapterId)).append("\", group: \"\", order_index: 0, filename: \"")
+        sb.append("{ id: \"").append(hex(chapterId)).append("\", group: \"").append(groupCode)
+                .append("\", order_index: 0, filename: \"")
                 .append(filename).append("\", title: \"").append(esc(title)).append("\"");
         if (!subtitle.isEmpty()) {
             sb.append(", subtitle: [\"").append(esc(subtitle)).append("\"]");
@@ -853,6 +954,12 @@ public final class FtbQuests {
         sb.append("\n}\n");
 
         JsonObject diff = buildDiff(beforeChapter != null, beforeTitle, beforeSubtitle, title, subtitle, beforeQuests, afterQuests);
+        JsonObject gd = new JsonObject();
+        gd.addProperty("before", beforeGroup);
+        gd.addProperty("after", groupCode);
+        gd.addProperty("created", groupCreated);
+        gd.addProperty("title", groupTitleFinal);
+        diff.add("group", gd);
 
         try {
             Files.createDirectories(chaptersDir);
@@ -870,6 +977,22 @@ public final class FtbQuests {
         } catch (IOException e) {
             throw new IllegalStateException("failed to write " + target + ": " + e.getMessage(), e);
         }
+        if (groupCreated) {
+            String updated;
+            try {
+                updated = ChapterGroups.appendGroup(groupsText, groupCode, groupTitleFinal);
+            } catch (IllegalArgumentException e) {
+                throw new BadQuery("could not update chapter_groups.snbt: " + e.getMessage());
+            }
+            try {
+                Files.createDirectories(questsRootDir);
+                Path gtmp = questsRootDir.resolve("chapter_groups.snbt.tmp");
+                Files.writeString(gtmp, updated, StandardCharsets.UTF_8);
+                Files.move(gtmp, groupsFile, StandardCopyOption.REPLACE_EXISTING);
+            } catch (IOException e) {
+                throw new IllegalStateException("failed to write chapter_groups.snbt: " + e.getMessage(), e);
+            }
+        }
         String operation = !exists ? "create" : (!owned ? "overwrite-original" : "update");
         long nowMs = System.currentTimeMillis();
         store.record(filename, title, hex(chapterId), operation, permission, snapshot, nowMs, diff);
@@ -881,6 +1004,13 @@ public final class FtbQuests {
         JsonObject chapter = new JsonObject();
         chapter.addProperty("id", chapterId);
         chapter.addProperty("code", hex(chapterId));
+        if (!groupCode.isEmpty()) {
+            JsonObject ginfo = new JsonObject();
+            ginfo.addProperty("code", groupCode);
+            ginfo.addProperty("title", groupTitleFinal);
+            ginfo.addProperty("created", groupCreated);
+            chapter.add("group", ginfo);
+        }
         out.add("chapter", chapter);
         out.add("quests", writtenQuests);
         out.addProperty("reloaded", false);

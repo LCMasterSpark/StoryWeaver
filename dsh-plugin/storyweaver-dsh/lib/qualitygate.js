@@ -160,6 +160,17 @@ export function validateChapter(chapter, rulesInput = {}) {
   if (chapter.defaultQuestShape !== undefined && (!nonEmptyString(chapter.defaultQuestShape) || chapter.defaultQuestShape.length > 32)) {
     issues.push({ path: 'defaultQuestShape', reason: 'defaultQuestShape must be a non-empty string <= 32 chars' });
   }
+  const hasGroup = chapter.group !== undefined && chapter.group !== null && String(chapter.group).trim() !== '';
+  const hasGroupTitle = chapter.groupTitle !== undefined && chapter.groupTitle !== null && String(chapter.groupTitle).trim() !== '';
+  if (hasGroup && (typeof chapter.group !== 'string' || !/^[0-9A-Fa-f]{16}$/.test(chapter.group.trim()))) {
+    issues.push({ path: 'group', reason: 'group must be a 16-hex chapter group code' });
+  }
+  if (hasGroupTitle && (typeof chapter.groupTitle !== 'string' || chapter.groupTitle.trim().length < 1 || chapter.groupTitle.trim().length > 200)) {
+    issues.push({ path: 'groupTitle', reason: 'groupTitle must be 1-200 chars' });
+  }
+  if (hasGroup && hasGroupTitle) {
+    issues.push({ path: 'group', reason: 'group and groupTitle are mutually exclusive' });
+  }
 
   if (!Array.isArray(chapter.quests) || chapter.quests.length < 1) {
     issues.push({ path: 'quests', reason: 'quests must contain at least 1 quest' });

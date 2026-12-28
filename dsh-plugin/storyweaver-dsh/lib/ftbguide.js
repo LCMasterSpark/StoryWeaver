@@ -1,22 +1,25 @@
 // FTB Quests 1.20.1 (Forge, FTB Quests 2001.4.22) vocabulary guide returned by storyweaver_ftb_guide.
 // Every field listed here is actually supported and validated by the mod's writeChapter (R27/R28).
-export const FTB_GUIDE = `StoryWeaver FTB Quests 任务语汇手册（Minecraft 1.20.1 / FTB Quests 2001.4.22，R27/R28）
+export const FTB_GUIDE = `StoryWeaver FTB Quests 任务语汇手册（Minecraft 1.20.1 / FTB Quests 2001.4.22，R27/R28/R33）
 
 【写入流程】
 1. 先读任务图：storyweaver_ftb_list_chapters → storyweaver_ftb_list_quests（chapter 用 16 位 hex code，不要用长数字 id）。需要按模组/维度/物品构思剧情时，先看 storyweaver_get_state 里的 mods 与 dimensions。
    找模组物品或常见奖励物品用 storyweaver_ftb_list_items（可带 namespace / q / limit）：返回已注册物品总数、namespaces（各命名空间物品数）、rewardItems（现有任务书/奖励表里已用作奖励的物品及使用次数）、以及筛选出的物品 id。挑一个确认存在且未被黑名单拒绝的物品作奖励；用过后可用 storyweaver_learn 记一条经验（例如某模组物品适合当哪类任务的奖励）。
 2. 记下要依赖的原有任务 code（16 位大写 hex，如 "0F3A…"），或给本章新任务起 key（[A-Za-z0-9_-]{1,32}）来互相引用。
 3. 调用 storyweaver_ftb_write_chapter 写新章节（filename 只含字母、数字、_、-，≤64；插件会在写入前自动创建快照，并在失败时报错中止）。
-4. 再调用 storyweaver_ftb_reload，让任务书加载新章。若未 reload，玩家看不到新任务。
+4. 想把新章放进某个任务线大章（FTB 任务书的 chapter group / 大章 / 任务线组）：先看 storyweaver_ftb_list_chapters 返回的 groups（id/code/title/chapterCount），在 write_chapter 里传 group（已有组 code）或 groupTitle（新组标题，创建新大章）。
+5. 再调用 storyweaver_ftb_reload，让任务书加载新章。若未 reload，玩家看不到新任务。
 
 【写保护】
 - 默认（ftb.writePermission=ai_only）：只能新建章节，或改写 StoryWeaver 自己写过的章节（记录在 <world>/ftbquests/storyweaver-manifest.json）。
 - 改 AI 归属章节必须 overwrite=true；更新会返回 diff（新增/移除/改动的任务与依赖）并记入审计日志 storyweaver-audit.jsonl。
 - 覆盖整合包原有非 AI 章节：默认被拒绝并报「refusing to overwrite non-AI chapter …」。只有 ftb.writePermission=all 且请求带 confirmOverwriteOriginal=true、overwrite=true 才允许（慎用，尽量不覆盖原章，而是在新章里用 dependencies 嵌合原路线）。
 - 每次写入前插件会自动快照（.snapshots/<world>/auto-<filename>-<时间>/）；写坏了可让玩家用 storyweaver_snapshot_restore 回滚。
+- chapter groups（大章/任务线组）：原整合包的 groups 不会被修改或删除；只有传 groupTitle 新建大章时，才会向 chapter_groups.snbt 追加一条新组（保留所有原组条目）。覆盖原章（all 模式）时传 group 可把该章挪到另一组；更新 AI 章节省略 group/groupTitle 时保持原组不变。
 
 【章节字段】
 filename、title、subtitle、overwrite、confirmOverwriteOriginal、snapshot（由插件注入，一般不用手填）、
+group（已有大章 code，16 位 hex，来自 ftb_list_chapters 的 groups）、groupTitle（新建大章标题，1–200 字符；与 group 互斥）——都能在写章时一次性指定；
 questLinks: [{ quest: "已有 task 的 code 或本章任务 key", x: 数字, y: 数字 }] — 章节画布上的连线/链接图标。
 章节级时机（可选，作为本章任务默认值）：
 - alwaysInvisible：true = 整章在完成前隐藏。

@@ -5,6 +5,8 @@
 ## [Unreleased]
 
 ### Added
+- R33：FTB 大章/任务线组（`groups` 读、`group`/`groupTitle` 写、`chapter_groups.snbt` 追加、质量门/guide/schema 同步、快照回滚含分组）。
+- R32：奖励幅度增强（默认上限上调 + tier 提示）、`GET /ftb/items` 模组物品目录与奖励用量排序、`ftb_list_items`、插件会话归入 DSH 工作区 StoryWeaver、`quest_completed` NPE 修复。
 - R31：Checkstyle + SpotBugs 静态检查（`mod/config/{checkstyle,spotbugs}`）、`scripts/check.sh` 一键门禁、GitHub Actions CI（`.github/workflows/ci.yml`）、`docments/QUALITY.md` 开源项目调研笔记、补强单元测试（BridgeServer 参数辅助 / FtbQuests 纯辅助 / StoryBook 行为）、`.editorconfig`。
 - R26–R30：游戏内 6 页签设置页 + 8 一键预设 + 严格语言校验；FTB 写安全（AI 章节清单/审计/自动快照/非 AI 原章保护）；任务条件语汇 + `storyweaver_ftb_guide`；奖励与时机字段 + 模组/事件感知 + 事件采样汇总；生成质量门 + 经验库学习闭环 + 指标；样本整合包全链路复验。
 - R21–R25：`@local/storyweaver-dsh` 原生插件化（16→19 个 `storyweaver_*` 工具 + 进程内 waker）、FTB Teams 双人联机复验。

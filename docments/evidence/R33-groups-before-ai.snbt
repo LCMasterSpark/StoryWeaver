@@ -1,0 +1,14 @@
+{
+	chapter_groups: [
+		{ id: "47CBC273F99ABF08", title: "&6&l《新手指引》" }
+		{ id: "62C63F0B317DEE9D", title: "&l&4《主线任务》" }
+		{ id: "1A1F41EED61D45FE", title: "&7&l《亚种锚点》" }
+		{ id: "5E302BA7FF37D075", title: "&e&l《异域情缘》" }
+		{ id: "3C0E1595B276EBC6", title: "&d&l《探索过去》" }
+		{ id: "5F913E54C02C591B", title: "&9&l《成长路线》" }
+		{ id: "083553DC5155E254", title: "&a&l《装备强化》" }
+		{ id: "23AE02D0BAEB24A4", title: "&6&l《超级图鉴》" }
+		{ id: "46F282A3711632E8", title: "&3&l《休养生息》" }
+		{ id: "6066E60436418678", title: "R33 任务线组" }
+	]
+}

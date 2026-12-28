@@ -89,6 +89,7 @@ const modUrl = 'http://127.0.0.1:' + server.address().port;
     const guide = await callModTool(mctx, 'ftb_guide', {});
     check('ftb_guide returns vocabulary manual', guide.includes('dependencyRequirement') && guide.includes('questLinks') && guide.includes('confirmOverwriteOriginal') && guide.includes('hideUntilDepsComplete') && guide.includes('rewards') && guide.includes('autoclaim'), guide.slice(0, 60));
     check('ftb_guide covers R32 reward magnitude and item catalog', guide.includes('奖励幅度建议') && guide.includes('storyweaver_ftb_list_items') && guide.includes('rewardItems') && guide.includes('standard（标准）') && guide.includes('generous（慷慨）'), guide.length);
+    check('ftb_guide covers R33 chapter groups', guide.includes('chapter group') && guide.includes('groupTitle') && guide.includes('大章'), guide.includes('groupTitle'));
     const litems = await callModTool(mctx, 'ftb_list_items', { namespace: 'modpack', q: 'shard', limit: 5 });
     const litemsJson = JSON.parse(litems);
     const litemsCall = mod.calls.filter((c) => c.path === '/ftb/items').pop();
@@ -97,6 +98,7 @@ const modUrl = 'http://127.0.0.1:' + server.address().port;
     const qprops = wspec.parameters.properties.quests.items.properties;
     check('ftb_write_chapter schema exposes R27 fields', ['key', 'dependencies', 'dependencyRequirement', 'minRequiredDependencies', 'maxCompletableDeps', 'invisibleUntilTasks', 'optional', 'canRepeat', 'repeatCooldown', 'requireSequentialTasks', 'progressionMode', 'hideUntilDepsComplete', 'hideUntilDepsVisible', 'hideDetailsUntilStartable', 'questLinks'].every((k) => k in qprops || k === 'questLinks') && 'questLinks' in wspec.parameters.properties && 'confirmOverwriteOriginal' in wspec.parameters.properties, Object.keys(qprops));
     check('ftb_write_chapter schema exposes R28 fields', 'rewards' in qprops && 'alwaysInvisible' in wspec.parameters.properties && 'chapterProgressionMode' in wspec.parameters.properties && 'defaultQuestSize' in wspec.parameters.properties && 'hideQuestUntilDepsComplete' in wspec.parameters.properties, Object.keys(wspec.parameters.properties).slice(-12));
+    check('ftb_write_chapter schema exposes R33 group fields', wspec.parameters.properties.group.pattern === '^[0-9A-Fa-f]{16}$' && wspec.parameters.properties.groupTitle.maxLength === 200, wspec.parameters.properties.group);
   }
 
   const st = await callModTool(mctx, 'get_state', {});
@@ -406,6 +408,12 @@ function makeClient() {
   check('quality gate rejects unknown dependency + duplicate title', bad5.ok === false && bad5.issues.some((i) => /neither a 16-hex/.test(i.reason)) && bad5.issues.some((i) => /duplicate quest title/.test(i.reason)), bad5.issues);
   const bad6 = validateChapter({ filename: 'x', title: 'X', quests: [{ key: 'a', title: 'A', tasks: [{ type: 'checkmark' }], dependencies: ['a'] }] }, DEFAULT_RULES);
   check('quality gate rejects self dependency', bad6.ok === false && /depend on itself/.test(bad6.issues[0].reason), bad6.issues);
+  const badGroup = validateChapter({ filename: 'x', title: 'X', group: 'NOTHEX', quests: [{ title: 'A', tasks: [{ type: 'checkmark' }] }] }, DEFAULT_RULES);
+  check('quality gate rejects malformed group code', badGroup.ok === false && badGroup.issues.some((i) => i.path === 'group'), badGroup.issues);
+  const badGroup2 = validateChapter({ filename: 'x', title: 'X', group: '47CBC273F99ABF08', groupTitle: '新大章', quests: [{ title: 'A', tasks: [{ type: 'checkmark' }] }] }, DEFAULT_RULES);
+  check('quality gate rejects group + groupTitle together', badGroup2.ok === false && badGroup2.issues.some((i) => /mutually exclusive/.test(i.reason)), badGroup2.issues);
+  const okGroup = validateChapter({ filename: 'x', title: 'X', groupTitle: '新大章', quests: [{ title: 'A', tasks: [{ type: 'checkmark' }] }] }, DEFAULT_RULES);
+  check('quality gate accepts groupTitle', okGroup.ok === true, okGroup.issues);
 
   const loTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sw-dsh-learn-'));
   const lf = learningFileFor(loTmp, 'LearnWorld');

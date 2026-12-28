@@ -1,0 +1,5 @@
+{ id: "40BABCC869B670A4", group: "6066E60436418678", order_index: 0, filename: "r33_aurora", title: "极光之下（修订）", quests: [
+    { id: "10FF23BB0C6A1F3F", title: "抬头看极光", x: 0.0d, y: 0.0d, tasks: [{ id: "06C3A5A409880685", type: "checkmark", title: "抬头看极光" }] },
+    { id: "157C6D6C738F8C13", title: "听冰下的歌", x: 2.0d, y: 0.0d, dependencies: ["10FF23BB0C6A1F3F"], tasks: [{ id: "0408368B3363B1B0", type: "checkmark", title: "听冰下的歌" }] }
+  ]
+}

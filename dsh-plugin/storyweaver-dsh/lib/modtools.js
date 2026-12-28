@@ -94,7 +94,7 @@ export const MOD_TOOLS = [
   },
   {
     name: 'ftb_list_chapters',
-    description: 'List the chapters of the FTB Quests book loaded in the world (id, code, filename, title, subtitle, group, questCount). Read-only.',
+    description: 'List the chapters of the FTB Quests book loaded in the world (id, code, filename, title, subtitle, group, questCount) and the chapter groups (大章/任务线组: id, code, title, chapterCount). Read-only.',
     parameters: EMPTY,
     call: async (mctx) => await modCall(mctx, 'GET', '/ftb/chapters'),
   },
@@ -161,7 +161,7 @@ export const MOD_TOOLS = [
   },
   {
     name: 'ftb_write_chapter',
-    description: 'Write a NEW FTB Quests chapter file to disk under the FTB Quests quests folder (chapters/<filename>.snbt). This never edits the running quest book by itself: call storyweaver_ftb_reload afterwards so FTB Quests loads it. The plugin auto-creates a snapshot before each write. By default only new chapters and StoryWeaver-owned (AI) chapters can be written; an AI chapter needs overwrite=true to update; overwriting a non-AI original chapter is refused unless ftb.writePermission=all AND confirmOverwriteOriginal=true. Dependencies accept existing 16-hex quest codes or same-batch keys; quests accept explicit rewards (validated by mod config limits/whitelist/blacklist/registry) and chapter-level timing defaults; read storyweaver_ftb_guide first. Task types: item {type:"item", item:"minecraft:oak_log", count:4} or checkmark {type:"checkmark"}.',
+    description: 'Write a NEW FTB Quests chapter file to disk under the FTB Quests quests folder (chapters/<filename>.snbt). This never edits the running quest book by itself: call storyweaver_ftb_reload afterwards so FTB Quests loads it. The plugin auto-creates a snapshot before each write. By default only new chapters and StoryWeaver-owned (AI) chapters can be written; an AI chapter needs overwrite=true to update; overwriting a non-AI original chapter is refused unless ftb.writePermission=all AND confirmOverwriteOriginal=true. Pass group (an existing 16-hex group code from storyweaver_ftb_list_chapters groups) to file the chapter under a chapter group (大章/任务线组), or groupTitle (1-200 chars) to create a new group (it is appended to chapter_groups.snbt; existing groups are never modified); omit both to keep the current group when updating an AI chapter. Dependencies accept existing 16-hex quest codes or same-batch keys; quests accept explicit rewards (validated by mod config limits/whitelist/blacklist/registry) and chapter-level timing defaults; read storyweaver_ftb_guide first. Task types: item {type:"item", item:"minecraft:oak_log", count:4} or checkmark {type:"checkmark"}.',
     parameters: {
       type: 'object',
       properties: {
@@ -181,6 +181,8 @@ export const MOD_TOOLS = [
         hideQuestUntilDepsComplete: { type: 'boolean' },
         defaultRepeatableQuest: { type: 'boolean' },
         requireSequentialTasks: { type: 'boolean', description: 'Chapter-level default for sequential tasks.' },
+        group: { type: 'string', pattern: '^[0-9A-Fa-f]{16}$', description: 'Existing chapter group code (16-hex, see groups in storyweaver_ftb_list_chapters). Mutually exclusive with groupTitle.' },
+        groupTitle: { type: 'string', maxLength: 200, description: 'Title for a NEW chapter group (1-200 chars); existing group titles are rejected. Mutually exclusive with group.' },
         questLinks: {
           type: 'array',
           maxItems: 50,

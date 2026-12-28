@@ -1,0 +1,34 @@
+PASS /ftb/chapters ok
+PASS groups list present with titles
+groups: [('47CBC273F99ABF08', '&6&l《新手指引》', 8), ('62C63F0B317DEE9D', '&l&4《主线任务》', 8), ('1A1F41EED61D45FE', '&7&l《亚种锚点》', 3), ('5E302BA7FF37D075', '&e&l《异域情缘》', 5), ('3C0E1595B276EBC6', '&d&l《探索过去》', 5), ('5F913E54C02C591B', '&9&l《成长路线》', 8), ('083553DC5155E254', '&a&l《装备强化》', 2), ('23AE02D0BAEB24A4', '&6&l《超级图鉴》', 6), ('46F282A3711632E8', '&3&l《休养生息》', 3)]
+PASS reject r33_neg_shape
+PASS rejected write leaves no file r33_neg_shape
+PASS reject r33_neg_unknown
+PASS rejected write leaves no file r33_neg_unknown
+PASS reject r33_neg_both
+PASS rejected write leaves no file r33_neg_both
+PASS reject r33_neg_dupe
+PASS rejected write leaves no file r33_neg_dupe
+PASS reject r33_neg_blank
+PASS rejected write leaves no file r33_neg_blank
+PASS chapter_groups unchanged after rejections
+PASS create chapter with new groupTitle
+PASS new group code is 16 hex
+PASS diff reports group created
+PASS chapter_groups keeps old entries and appends new one
+PASS chapter snbt has group code
+PASS create chapter in existing group
+PASS chapter_groups unchanged after using existing group
+PASS cannot overwrite/move non-AI original chapter
+PASS original chapter file unchanged
+PASS ftb_reload ok
+PASS /ftb/chapters after reload grows by 2
+PASS new group visible after reload
+PASS r33_aurora in new group after reload
+PASS r33_guide in existing group after reload
+PASS all pre-existing chapters keep their group
+PASS existing group titles unchanged
+PASS update AI chapter keeps group
+PASS second reload ok
+
+RESULT 31 PASS / 0 FAIL

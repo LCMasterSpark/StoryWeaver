@@ -1,0 +1,4 @@
+{ id: "7C95303A343BBF79", group: "47CBC273F99ABF08", order_index: 0, filename: "r33_guide", title: "指引的回声", quests: [
+    { id: "22A5CFF9ACA12AF6", title: "再读一页手记", x: 0.0d, y: 0.0d, tasks: [{ id: "23390C64CE12C527", type: "checkmark", title: "再读一页手记" }] }
+  ]
+}
