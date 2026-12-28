@@ -1,0 +1,3 @@
+R36 workflow YAML validation (js-yaml) - 2026-12-28 17:03:10
+OK .github/workflows/ci.yml | name=CI | jobs=wrapper,mod,plugin,package | steps=20
+OK .github/workflows/release.yml | name=Release | jobs=release | steps=14

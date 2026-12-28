@@ -95,8 +95,10 @@ R34 已完成（逆转未来样本兼容性 + 模组内容感知）：新增 `GE
 
 R35 已完成（GitHub 主页 + beta release + 收口）：根 `README.md`（简介/特性/截图/安装/配置/兼容性/已知问题/路线图/许可证/致谢/Beta 说明）、`LICENSE`（MIT）、`docments/RELEASE_v0.2.0-beta.md` 发布说明；版本号统一 0.2.0-beta（mod build.gradle/gradle.properties/StoryWeaverMod.VERSION/插件 package.json；`StoryWeaverMod.VERSION` 与 build.gradle 原先硬编码 0.1.0 已修）；产物 `dist/storyweaver-0.2.0-beta.jar`（139337 B sha256 `b41e61b8…`）+ `dist/storyweaver-dsh-0.2.0-beta.tar.gz`（66404 B sha256 `cd4b772c…`）；门禁 JUnit 59 tests 0 failures、插件 120 checks、Checkstyle/SpotBugs 0；样本 mods 装入 beta jar 后 latest.log `StoryWeaver 0.2.0-beta loaded`、hook + 桥接就绪、`/state` 正常；tag `v0.2.0-beta` 已推送。GitHub Release 页因本机无 GitHub API 凭据（gh CLI/GH_TOKEN 无，私有仓库 REST 404）未自动创建——已在发布说明写明手动步骤（选 tag、上传 dist 产物）。证据 `docments/evidence/R35-*`。
 
+R36 已完成（用户 m13583 追加：CI 流程完善 + GitHub 主页重写）：`.github/workflows/ci.yml` 重写（wrapper 校验 / JDK 8·17·25 / 报告上传 / package 产物打包 `dist/` + `SHA256SUMS.txt`）；新增 `.github/workflows/release.yml`（推 tag `v*` 自动构建并创建/更新 GitHub Release，可 Actions 手动 Run workflow 指定已有 tag）；根 `README.md` 重写为「简介 → 效果截图与三步上手 → 系统介绍」；发布说明同步自动 Release 说明；YAML 校验通过；证据 `docments/evidence/R36-*`。
+
 块 7（R31–R35，用户 m11957 开工）方向：R31 代码质量与工程规范保障专题（静态检查/check.sh/测试补强/CI + 上网学习大型开源项目，结论写 `docments/QUALITY.md`）；R32 奖励增强 + 模组物品奖励学习；R33 FTB 大章/任务线组（chapter groups）；R34 逆转未来样本兼容性（不崩溃）+ LLM 模组内容感知；R35 GitHub 主页修缮 + beta release + 收口汇报。
 
-下一步：**块 7 进行中：R31 ✅，R32 ✅，R33 ✅，R34 ✅，R35 ✅（块 7 全部轮次完成，等用户确认后 complete 块 7 goal）**；beta 后 backlog：S7 1.21.1 NeoForge（触发条件触发再立项）、AI ADD MODS 块 8+ 待用户确认。S7 1.21.1 NeoForge 按 m11996 列为 beta 后 backlog（不占轮次）；AI ADD MODS 块 9+ 不排期。块 6 已完成（goal complete）。
+下一步：**块 7 已完成（R31–R35）；R36（CI + 主页）已完成**；GitHub Actions 远端待验证（Actions 页面查看）；beta 后待命；beta 后 backlog：S7 1.21.1 NeoForge（触发条件触发再立项）、AI ADD MODS 块 8+ 待用户确认。S7 1.21.1 NeoForge 按 m11996 列为 beta 后 backlog（不占轮次）；AI ADD MODS 块 9+ 不排期。块 6 已完成（goal complete）。
 
 中远期规划（见 [PLAN.md](PLAN.md)）：块 7 之后，S7（1.21.1 NeoForge 迁移）按 m11996 列为 beta 后 backlog（不占轮次，触发条件：1.21.1 NeoForge 出现 FTB Quests 实际需求）；AI ADD MODS 块 9+ 不排期。

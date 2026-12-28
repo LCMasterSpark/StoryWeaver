@@ -1,0 +1,20 @@
+R36 CI / Release notes (2026-12-28)
+
+ci.yml (on push main, PR, workflow_dispatch)
+- wrapper: gradle/actions/wrapper-validation@v4
+- mod: JDK 8/17/25 (setup-java) + gradle/actions/setup-gradle@v4; `gradlew test compileJava checkstyleMain spotbugsMain --console=plain --no-daemon`; upload-artifact mod-reports (checkstyle/spotbugs/test reports, test-results, 7 days)
+- plugin: Node 24; `node test/test.mjs` (120 checks)
+- package (needs wrapper+mod+plugin): `gradlew jar renameJar`; dist/storyweaver-<version>.jar + dist/storyweaver-dsh-<version>.tar.gz + SHA256SUMS.txt; upload-artifact storyweaver-dist
+
+release.yml (on push tags 'v*' ; manual workflow_dispatch with input tag, default v0.2.0-beta)
+- resolve tag + prerelease flag (tag contains beta/alpha/rc)
+- checkout tag; run mod gate (test/compileJava/checkstyleMain/spotbugsMain) + plugin self-test
+- build jar + renameJar; stage dist (jar + plugin tar.gz + SHA256SUMS.txt)
+- compose release notes from docments/RELEASE_<tag>.md (fallback template), append auto-built artifacts sha list
+- softprops/action-gh-release@v2: tag_name/name/body_path/prerelease/files dist/*
+- permissions: contents: write
+
+Manual trigger for existing tag v0.2.0-beta (tag predates workflow push):
+GitHub -> repo -> Actions -> Release -> Run workflow -> tag = v0.2.0-beta -> Run.
+Note: remote execution not verifiable locally (no gh CLI, no GH_TOKEN; private repo REST -> 404).
+Local validation: YAML parsed OK with js-yaml - see R36-yaml-valid.txt.

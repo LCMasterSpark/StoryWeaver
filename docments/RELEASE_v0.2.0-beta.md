@@ -4,7 +4,7 @@
 **适用**：Minecraft 1.20.1 · Forge 47.x · FTB Quests 2001.4.22（+ Library 2001.2.13 / Teams 2001.3.2 / Architectury 9.1.12） · DeepSeek Harness 0.3.x（0.3.0-rc.5 实测）
 **状态**：Beta 首版（面向试用与验证）
 
-> GitHub Release 页说明：本版 git tag `v0.2.0-beta` 已创建并推送。当前环境没有 GitHub API 凭据（私有仓库无凭据时 REST 返回 404），因此 Release 页面尚未由自动化创建——请维护者在 GitHub 的 Releases 页面选择 tag `v0.2.0-beta`，标题填 `v0.2.0-beta — StoryWeaver Beta`，正文粘贴本文件，并上传下方两个产物作为 assets。
+> GitHub Release 页说明：本版 git tag `v0.2.0-beta` 已创建并推送。仓库已配置 `.github/workflows/release.yml`：在 GitHub Actions 页面打开 **Release** 工作流 → **Run workflow**，tag 填 `v0.2.0-beta`，即可自动构建产物并创建/更新 Release 页面（需要仓库 Actions 已启用、GITHUB_TOKEN 具备默认 contents: write 权限）；之后推新的 `v*` tag 会自动触发。若希望手动创建：选择 tag `v0.2.0-beta`，标题填 `v0.2.0-beta — StoryWeaver Beta`，正文粘贴本文件，并上传下方两个产物作为 assets。
 
 ## 下载产物
 
@@ -37,6 +37,7 @@
 ## 校验
 
 - 本机门禁：`bash scripts/check.sh` / gradle `test compileJava checkstyleMain spotbugsMain --no-configuration-cache --no-daemon` → BUILD SUCCESSFUL（JUnit **59 tests, 0 failures**；Checkstyle 0；SpotBugs 0），插件 `node test/test.mjs` → **120 checks passed**。
+- CI（`.github/workflows/ci.yml`）：wrapper 校验 + mod（JDK 8/17/25、`test compileJava checkstyleMain spotbugsMain`、报告上传）+ plugin（Node 24 `node test/test.mjs`）+ package（`jar renameJar`、`dist/` 产物与 `SHA256SUMS.txt` 上传）；tag 自动发布见 `release.yml`（首次可用 Actions 手动触发）。
 - 样本实机：样本 `mods/` 装入 `storyweaver-0.2.0-beta.jar` 后启动，日志出现 `StoryWeaver 0.2.0-beta loaded` 与 `StoryWeaver hooked FTB Quests quest_completed events`，桥接 `127.0.0.1:25585` 就绪（证据 `docments/evidence/R35-jar-loaded.txt`）。
 - 详细每轮验收证据：`docments/evidence/R1-*` … `R35-*`；开发日记 `docments/DEVLOG.md`；排查手册 `docments/TROUBLESHOOTING.md`。
 
@@ -48,8 +49,8 @@
 - 世界存档不做在线快照（只拍 story + FTB quests + mod 配置）。
 - 严格语言校验覆盖 say/title 播报；章节/任务正文未做硬性语言拒绝。
 - 0.2.0-beta 前创建的旧会话仍属 DSH「未分组」（新会话进 StoryWeaver 工作区）。
-- GitHub Actions CI 工作流已配置，但私有仓库 API 无凭据，远端运行结果待验证。
-- Release 页面需维护者从 tag 手动创建（见文首）。
+- GitHub Actions 工作流（`ci.yml` / `release.yml`）已配置并通过 YAML 语法校验（`evidence/R36-yaml-valid.txt`），但本机无 GitHub API 凭据，远端运行结果待验证（见文首）。
+- Release 页面由 `release.yml` 在 Actions 页面手动 Run workflow（指定 `v0.2.0-beta`）或后续推 tag 自动创建；也可按文首手动创建。
 
 ## 升级说明（从 0.1.0 开发基线）
 

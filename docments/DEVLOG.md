@@ -4,6 +4,26 @@
 
 ---
 
+## R36 — CI 流程完善 + GitHub 主页重写（2026-12-28）
+
+**目标**（用户 m13583）：① 完善 CI 流程；② 重写 GitHub 主页——先简要阐明项目 → 引导使用与效果截图 → 最后系统性介绍项目（不要一上来就讲架构），排版好看。
+
+**不做**：不改 mod/插件代码逻辑与版本号（仍 0.2.0-beta）；不做 S7 / AI ADD MODS；不公开凭据；本机不实际触发 GitHub Actions。
+
+**验收标准**：CI 覆盖 wrapper 校验、多 JDK 门禁、报告上传、产物打包；新增 tag 触发的 Release 自动发布工作流且 YAML 合法；README 重写且图片/文档链接齐全；证据 `R36-*`；DEVLOG/PLAN/CHANGELOG/发布说明同步；commit `R36:` 并 push。
+
+**改动**
+- `.github/workflows/ci.yml`（重写）：jobs = wrapper（`gradle/actions/wrapper-validation@v4`）、mod（JDK 8/17/25 + Gradle setup；`test compileJava checkstyleMain spotbugsMain --no-daemon`；始终上传 checkstyle/spotbugs/测试报告 7 天）、plugin（Node 24 `node test/test.mjs`）、package（needs 全部；`jar renameJar`；打包 `dist/` jar + 插件 tar.gz + `SHA256SUMS.txt`；上传 `storyweaver-dist`）；`permissions: contents: read`；concurrency cancel；`timeout-minutes`。
+- `.github/workflows/release.yml`（新增）：on push tag `v*` 或 workflow_dispatch 指定 tag（默认 `v0.2.0-beta`）；checkout tag；跑 mod 门禁 + 插件自测；`jar renameJar` + dist 打包 + SHA256；生成 release notes（取 `docments/RELEASE_<tag>.md`，追加产物校验和）；`softprops/action-gh-release@v2` 创建/更新 Release（tag 含 beta/alpha/rc 自动 prerelease）；`permissions: contents: write`。
+- `README.md`（重写）：顶部居中标题/副标题/静态徽章 + 两段 blockquote + Beta 状态行 → 「它玩起来是什么样」6 张实机截图表格 → 「三步开始玩」→ 「系统介绍」（mermaid 流程图、真实夜晚示例、能力清单、21 工具与 HTTP 端点折叠列表、配置一览、兼容性、已知问题、路线图、开发文档、许可证/致谢/Beta 说明）。
+- `docments/RELEASE_v0.2.0-beta.md` 更新 GitHub Release 说明（release.yml 自动创建/更新；已有 tag 可在 Actions 页面手动 Run workflow）；`CHANGELOG.md`、`docments/README.md`、`docments/PLAN.md` 进度行补 R36。
+
+**验收证据**：`docments/evidence/R36-yaml-valid.txt`（js-yaml 解析输出）、`R36-readme-links.txt`（README 链接/图片存在性检查）、`R36-ci.yml.txt` / `R36-release.yml.txt`（工作流副本）、`R36-ci-notes.txt`（CI 要点与手动触发说明）。
+
+**偏差与遗留**：本机无 GitHub API 凭据（无 `gh` CLI、无 `GH_TOKEN`，私有仓库 REST 返回 404）→ CI/Release 工作流远端尚未实际运行验证，需用户在 GitHub Actions 页面确认/启用；`v0.2.0-beta` tag 早于工作流推送，首次发布需在 Actions → Release → Run workflow 指定 `v0.2.0-beta`；后续推 tag 自动触发。
+
+---
+
 ## R35 — GitHub 主页 + beta release + 块 7 收口（2026-12-28）
 
 **目标**（用户 m11957 ② / m10506 留言）：GitHub 主页修缮（README/主页：简介/特性/安装/截图/配置/兼容性/已知问题/许可证/致谢/路线/Beta 说明）、CHANGELOG、版本号与打包产物、GitHub tag/Release（凭据不足则记录受限说明）、打包产物校验（jar 可加载）、S1–S7 核对更新、块 7 汇报。
@@ -1275,3 +1295,4 @@
 - 2026-12-28 R33：FTB 大章支持——groups 读写（排除默认组全 0）、writeChapter `group`/`groupTitle`（互斥、新组追加到 chapter_groups.snbt 保留原文、重名/空白/未知拒绝）、SNBT `group: "<HEX>"`、diff/out 含 group、质量门/schema/guide 同步；编辑期发现 FTB 关服 saveNow 会把内存章节写回磁盘，清理样本测试数据必须先强杀进程。
 - 2026-12-28 R34：逆转未来样本约 40 分钟运行无崩溃、无 StoryWeaver 日志异常（crash-reports 空）；LLM 模组内容感知实测通过（`r34_mod_echo` 引用 `cataclysm:abyss_blast`、`apotheosis:gem`、`bf_dimension:arctic_base`）；新增 `GET /ftb/entities` + `ftb_list_entities`；DSH 侧栏 StoryWeaver 分组确认为真实界面可见（此前为滚动位置+折叠组；旧 25 会话按 m12393 暂不迁移）。
 - 2026-12-28 R35：版本 0.2.0-beta（mod/插件/README/LICENSE MIT）；`dist/storyweaver-0.2.0-beta.jar` + `dist/storyweaver-dsh-0.2.0-beta.tar.gz`（含校验和）；tag `v0.2.0-beta` 推送；GitHub Release 页面因无 API 凭据未自动创建（记录受限说明+手动步骤）；CI 远端私有仓库无凭据 404 未验证；S1–S6 beta 范围通过、S7 backlog；等用户确认后 complete 块 7 goal。
+- 2026-12-28 用户 m13583：完善 CI 流程 + 重写 GitHub 主页（README 结构：简介 → 使用与效果截图 → 系统介绍）；不改版本与代码逻辑；ci.yml 增 wrapper 校验/多 JDK/报告上传/package 产物，新增 release.yml 推 tag 自动建 Release（可手动 dispatch）。
