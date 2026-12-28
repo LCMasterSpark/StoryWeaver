@@ -1,0 +1,595 @@
+{
+  "world": "新的世界",
+  "updatedAtMs": 1798457605245,
+  "nextId": 36,
+  "shortTerm": [
+    {
+      "id": "s33",
+      "type": "dialogue",
+      "text": "LCMasterSpark：R38 记忆神殿：刚才的对话你记得吗？",
+      "timeMs": 1798457565387,
+      "source": "waker",
+      "seq": 17
+    },
+    {
+      "id": "s35",
+      "type": "note",
+      "text": "R37 任务书 56 章已通读完毕并经 codex_write 归档为剧情书 56 卷 / 世界书 72 条；对话刚结束时 LCMasterSpark 询问是否记得刚才的对话。",
+      "timeMs": 1798457605245,
+      "source": "R37 通读"
+    }
+  ],
+  "mediumTerm": [
+    {
+      "id": "m15",
+      "kind": "summary",
+      "title": "风雪中的北极基地迎来了旅人 LCMasterSpark。序章任务「前往北极基地内部」已被点亮，基地走廊的灯一盏盏亮起，像",
+      "summary": "风雪中的北极基地迎来了旅人 LCMasterSpark。序章任务「前往北极基地内部」已被点亮，基地走廊的灯一盏盏亮起，像是在回应归来的人。下一步，拉普拉斯遗留的传送凭证仍静静躺在某处。",
+      "refs": [],
+      "importance": 0.3,
+      "source": "legacy:story.json",
+      "timeMs": 1798402956733,
+      "createdAtMs": 1798457480684,
+      "updatedAtMs": 1798457480684
+    },
+    {
+      "id": "m16",
+      "kind": "summary",
+      "title": "第二夜，LCMasterSpark 在冰原上问起是否还有别的回声。风里传来两种声音：一种是拉普拉斯留下的传送凭证在低鸣，",
+      "summary": "第二夜，LCMasterSpark 在冰原上问起是否还有别的回声。风里传来两种声音：一种是拉普拉斯留下的传送凭证在低鸣，指引通往主世界；另一种更沉、更远，像是另一座锚点在冰层之下缓缓应答。",
+      "refs": [],
+      "importance": 0.3,
+      "source": "legacy:story.json",
+      "timeMs": 1798403416252,
+      "createdAtMs": 1798457480684,
+      "updatedAtMs": 1798457480684
+    },
+    {
+      "id": "m17",
+      "kind": "summary",
+      "title": "第三夜的黑暗里，低频回声依旧。应 LCMasterSpark 的请求，任务书新添一章「冰原下的回声」：先循声而下听清应答",
+      "summary": "第三夜的黑暗里，低频回声依旧。应 LCMasterSpark 的请求，任务书新添一章「冰原下的回声」：先循声而下听清应答，再用八支火把的光给沉睡的锚点一个回答。",
+      "refs": [],
+      "importance": 0.3,
+      "source": "legacy:story.json",
+      "timeMs": 1798403635975,
+      "createdAtMs": 1798457480684,
+      "updatedAtMs": 1798457480684
+    },
+    {
+      "id": "m18",
+      "kind": "summary",
+      "title": "风雪暂歇之后，LCMasterSpark 又一次推开了北极基地的门。冰层下的低频回声没有消失，像是从未停过；任务书里的「",
+      "summary": "风雪暂歇之后，LCMasterSpark 又一次推开了北极基地的门。冰层下的低频回声没有消失，像是从未停过；任务书里的「冰原的余温」与「冰原下的回声」仍在等他翻开。",
+      "refs": [],
+      "importance": 0.3,
+      "source": "legacy:story.json",
+      "timeMs": 1798435372320,
+      "createdAtMs": 1798457480684,
+      "updatedAtMs": 1798457480684
+    },
+    {
+      "id": "m19",
+      "kind": "summary",
+      "title": "北极基地的灯再次亮起——LCMasterSpark 重新推门而入，风雪与冰层下的回声一如先前。任务书中的「冰原的余温」与",
+      "summary": "北极基地的灯再次亮起——LCMasterSpark 重新推门而入，风雪与冰层下的回声一如先前。任务书中的「冰原的余温」与「冰原下的回声」仍待他翻开。",
+      "refs": [],
+      "importance": 0.3,
+      "source": "legacy:story.json",
+      "timeMs": 1798436850343,
+      "createdAtMs": 1798457480684,
+      "updatedAtMs": 1798457480684
+    },
+    {
+      "id": "m20",
+      "kind": "summary",
+      "title": "北极基地里亮起一缕新的回响：LCMasterSpark 得到了神化体系里的第一枚宝石，进度「不是钻石」被点亮。风暴中的旧",
+      "summary": "北极基地里亮起一缕新的回响：LCMasterSpark 得到了神化体系里的第一枚宝石，进度「不是钻石」被点亮。风暴中的旧设施似乎也在回应——冰层下传来的低频声里，多了一丝金属般的清澈。",
+      "refs": [],
+      "importance": 0.3,
+      "source": "legacy:story.json",
+      "timeMs": 1798437073088,
+      "createdAtMs": 1798457480684,
+      "updatedAtMs": 1798457480684
+    },
+    {
+      "id": "m21",
+      "kind": "summary",
+      "title": "基地的灯又亮了一回。LCMasterSpark 带着那枚神化宝石再度归来，冰原依旧，走廊深处似乎有新的门在等他推开。",
+      "summary": "基地的灯又亮了一回。LCMasterSpark 带着那枚神化宝石再度归来，冰原依旧，走廊深处似乎有新的门在等他推开。",
+      "refs": [],
+      "importance": 0.3,
+      "source": "legacy:story.json",
+      "timeMs": 1798437472676,
+      "createdAtMs": 1798457480684,
+      "updatedAtMs": 1798457480684
+    },
+    {
+      "id": "m22",
+      "kind": "summary",
+      "title": "冰冷的基地里第一次飘起烘烤的香气：LCMasterSpark 烤成了「二次探针面包」。铁与雪之间多了一丝烟火气，连冰层下",
+      "summary": "冰冷的基地里第一次飘起烘烤的香气：LCMasterSpark 烤成了「二次探针面包」。铁与雪之间多了一丝烟火气，连冰层下的回声都像是停顿了一下，仿佛在嗅这股暖意。",
+      "refs": [],
+      "importance": 0.3,
+      "source": "legacy:story.json",
+      "timeMs": 1798438141719,
+      "createdAtMs": 1798457480684,
+      "updatedAtMs": 1798457480684
+    },
+    {
+      "id": "m23",
+      "kind": "summary",
+      "title": "炉火边又添了新味道：LCMasterSpark 以营火、熏烟与烤炉三种手法做出了熟猪排，还捏出了第一份生肉丸。从面包到肉",
+      "summary": "炉火边又添了新味道：LCMasterSpark 以营火、熏烟与烤炉三种手法做出了熟猪排，还捏出了第一份生肉丸。从面包到肉香，北极基地的厨房渐渐成了这座冰原上最像家的地方。",
+      "refs": [],
+      "importance": 0.3,
+      "source": "legacy:story.json",
+      "timeMs": 1798442095208,
+      "createdAtMs": 1798457480684,
+      "updatedAtMs": 1798457480684
+    },
+    {
+      "id": "m24",
+      "kind": "summary",
+      "title": "LCMasterSpark 在北极基地深处停下脚步，循着那道低频回声一直向下，终于听清了它的应答——任务「循声而下」完成",
+      "summary": "LCMasterSpark 在北极基地深处停下脚步，循着那道低频回声一直向下，终于听清了它的应答——任务「循声而下」完成。沉睡在冰层之下的旧设施第一次被真正听见；接下来，只需用八支火把的光，给这道回声一个回答。",
+      "refs": [],
+      "importance": 0.3,
+      "source": "legacy:story.json",
+      "timeMs": 1798442386524,
+      "createdAtMs": 1798457480684,
+      "updatedAtMs": 1798457480684
+    },
+    {
+      "id": "m25",
+      "kind": "summary",
+      "title": "第二十日的天光落在北极基地上。LCMasterSpark 的案头又亮起一串配方：傀儡的空升级、虚空百合、校准过的幽匿感测",
+      "summary": "第二十日的天光落在北极基地上。LCMasterSpark 的案头又亮起一串配方：傀儡的空升级、虚空百合、校准过的幽匿感测体、遮光玻璃、紫水晶块、望远镜与箱子——像是旧设施在把尘封的工艺一件件交还给他。随后「紫水晶碎片」与「宝石粉」两项任务相继完成，冰蓝的晶石被研成细粉，像一小撮被收拢的星光。冰层下的回声仍等着那八支火把的回答，而旅人手里，已经多了一捧发亮的尘埃。",
+      "refs": [],
+      "importance": 0.3,
+      "source": "legacy:story.json",
+      "timeMs": 1798443005942,
+      "createdAtMs": 1798457480684,
+      "updatedAtMs": 1798457480684
+    },
+    {
+      "id": "m26",
+      "kind": "summary",
+      "title": "第二十日的探索又添一笔：LCMasterSpark 掀开了一只旧箱子的盖。进度「“X”标记着藏宝点」被点亮——北极基地的",
+      "summary": "第二十日的探索又添一笔：LCMasterSpark 掀开了一只旧箱子的盖。进度「“X”标记着藏宝点」被点亮——北极基地的角落里，确实有些箱子被先行者特意留下了记号。箱中未必是暖身的补给，却像一封盖了火漆的信，提醒旅人：藏宝点从来不是意外，而是有人在等他来打开。",
+      "refs": [],
+      "importance": 0.3,
+      "source": "legacy:story.json",
+      "timeMs": 1798449639041,
+      "createdAtMs": 1798457480684,
+      "updatedAtMs": 1798457480684
+    },
+    {
+      "id": "m27",
+      "kind": "summary",
+      "title": "冰层下的等待有了落点。LCMasterSpark 取走了拉普拉斯遗留的传送凭证——那件从醒来第一刻就被提及的东西，终于离",
+      "summary": "冰层下的等待有了落点。LCMasterSpark 取走了拉普拉斯遗留的传送凭证——那件从醒来第一刻就被提及的东西，终于离开原位，落入旅人掌心。几乎同时，另一条路在他脚下展开：「特殊职业·赎罪之路」已开启。凭证指向尚未踏上的远方，而赎罪之路要往心里走；两枚印记一同亮起，北极基地的风雪似乎也静了一瞬。",
+      "refs": [],
+      "importance": 0.3,
+      "source": "legacy:story.json",
+      "timeMs": 1798449675795,
+      "createdAtMs": 1798457480684,
+      "updatedAtMs": 1798457480684
+    },
+    {
+      "id": "m28",
+      "kind": "summary",
+      "title": "凭证在手后，尘封的知识像闸门一样打开。钻石镐、斧、锹、锄、剑与整套钻石甲，钻石块与唱片机，还有野蛮先锋、风灵与钻石魔像的",
+      "summary": "凭证在手后，尘封的知识像闸门一样打开。钻石镐、斧、锹、锄、剑与整套钻石甲，钻石块与唱片机，还有野蛮先锋、风灵与钻石魔像的装备图谱，一串串在 LCMasterSpark 面前亮起。随后「钻石！」的成就落定，任务「钻石」完成——第一颗钻石从冰原深处被带回光里。紧接着，三处家园的传送坐标相继被点亮：别墅、埃及、海贼岛。黄金的配方也铺展开来：金铲、金甲、金剑、金苹果、金块与金质魔像护甲；「金锭」任务完成。黎明在第24日抵达，微光洗过风雪，旅人手里的光比来时更多了。",
+      "refs": [],
+      "importance": 0.3,
+      "source": "legacy:story.json",
+      "timeMs": 1798449739344,
+      "createdAtMs": 1798457480684,
+      "updatedAtMs": 1798457480684
+    },
+    {
+      "id": "m30",
+      "kind": "arc",
+      "title": "R38 记忆验证",
+      "summary": "玩家 LCMasterSpark 在北极基地与记忆神殿对话，验证短期/中期/长期三层记忆的写入与读取。",
+      "refs": [],
+      "importance": 0.7,
+      "source": "ai",
+      "timeMs": 1798457492344,
+      "createdAtMs": 1798457492344,
+      "updatedAtMs": 1798457492344
+    },
+    {
+      "id": "m32",
+      "kind": "chapter",
+      "title": "R38 整理",
+      "summary": "第一轮 R38 测试对话被整理成中期摘要",
+      "refs": [],
+      "importance": 0.6,
+      "source": "short-term",
+      "timeMs": 1798457506055,
+      "createdAtMs": 1798457506055,
+      "updatedAtMs": 1798457506055
+    },
+    {
+      "id": "m34",
+      "kind": "arc",
+      "title": "R37 通读任务书完成",
+      "summary": "LCMasterSpark 在北极基地让 StoryWeaver 从 offset 32 起用 storyweaver_ftb_book 每次 limit=2 通读任务书，直到 offset 54 页 done=true（56/56 章读完）。随后以 storyweaver_codex_write 增量补全世界书与剧情书：补入末地、灾变维度、洞穴维度、法师、战士、枪手、傀儡师、战斗法师、枪械法师、傀儡法师、赎罪者、神化锻造、神化附魔、战斗技巧、百般饰品、现代枪械、神兵利刃、上古魔法、全套武装、玩偶收藏家、荒野小厨神、女仆图鉴、极光之下（修订）、模组生态的回声等卷，最终主线 8 / 支线 39 / 教程 9 共 56 卷，世界书条目 72 条（常驻 15），readNextOffset=0。",
+      "refs": [
+        "40BABCC869B670A4",
+        "4E22D171E2542CD7"
+      ],
+      "importance": 0.75,
+      "source": "R37 codex 通读",
+      "timeMs": 1798457604998,
+      "createdAtMs": 1798457604998,
+      "updatedAtMs": 1798457604998
+    }
+  ],
+  "longTerm": [
+    {
+      "id": "g1",
+      "kind": "fact",
+      "name": "",
+      "text": "整合包《逆转未来》开局：玩家在北极基地（bf_dimension:arctic_base）出生，原任务书序章「前往北极基地内部」(3B585DE77EC6BEBD) 已完成；剧情应围绕锚点计划与拉普拉斯遗留的传送凭证展开。",
+      "keys": [
+        "北极基地",
+        "序章",
+        "锚点计划"
+      ],
+      "sources": [
+        "legacy:learnings:l1"
+      ],
+      "related": [],
+      "confidence": 0.8,
+      "importance": 0.5,
+      "status": "active",
+      "createdAtMs": 1798457480684,
+      "updatedAtMs": 1798457480684
+    },
+    {
+      "id": "g2",
+      "kind": "pitfall",
+      "name": "",
+      "text": "ftb_write_chapter 的每个 quest 都必须带至少 1 个 tasks，否则被质量门拒绝（quests[0].tasks: tasks must contain at least 1 task）；写前先自检",
+      "keys": [
+        "质量门",
+        "tasks"
+      ],
+      "sources": [
+        "legacy:learnings:l2"
+      ],
+      "related": [],
+      "confidence": 0.9,
+      "importance": 0.5,
+      "status": "active",
+      "createdAtMs": 1798457480684,
+      "updatedAtMs": 1798457480684
+    },
+    {
+      "id": "g3",
+      "kind": "player_preference",
+      "name": "",
+      "text": "LCMasterSpark 偏好沉浸式悬疑旁白：会追问「冰原上还有别的回声吗」这类氛围线索，回应宜用有画面感的暗示与留白，而不是直接摊开设定。",
+      "keys": [
+        "氛围",
+        "悬念",
+        "回声"
+      ],
+      "sources": [
+        "legacy:learnings:l3"
+      ],
+      "related": [],
+      "confidence": 0.75,
+      "importance": 0.5,
+      "status": "pending",
+      "createdAtMs": 1798457480684,
+      "updatedAtMs": 1798457480684
+    },
+    {
+      "id": "g4",
+      "kind": "pattern",
+      "name": "",
+      "text": "玩家要求临时添任务时，优先新建一个 AI 章节续写，而不是覆盖重写已有 AI 章节——重写会重新生成任务 code，可能丢失玩家已积累的进度；新章用 dependencies 挂到已完成的原任务上即可立即开放。",
+      "keys": [
+        "FTB",
+        "新章节",
+        "补任务"
+      ],
+      "sources": [
+        "legacy:learnings:l4"
+      ],
+      "related": [],
+      "confidence": 0.7,
+      "importance": 0.5,
+      "status": "active",
+      "createdAtMs": 1798457480684,
+      "updatedAtMs": 1798457480684
+    },
+    {
+      "id": "g5",
+      "kind": "fact",
+      "name": "",
+      "text": "LCMasterSpark 已在北极基地点亮神化宝石进度「不是钻石」（apotheosis:affix/gem），剧情可把宝石/神化锻造作为其成长线的一环。",
+      "keys": [
+        "神化",
+        "宝石",
+        "进度"
+      ],
+      "sources": [
+        "legacy:learnings:l5"
+      ],
+      "related": [],
+      "confidence": 0.8,
+      "importance": 0.5,
+      "status": "active",
+      "createdAtMs": 1798457480684,
+      "updatedAtMs": 1798457480684
+    },
+    {
+      "id": "g6",
+      "kind": "fact",
+      "name": "",
+      "text": "LCMasterSpark 在原任务书的烹饪/厨艺路线里完成了任务「二次探针面包」（code 545A0B4097A91952），后续可沿厨艺与生存这条线延续旁白。",
+      "keys": [
+        "任务进度",
+        "烹饪",
+        "荒野小厨神"
+      ],
+      "sources": [
+        "legacy:learnings:l6"
+      ],
+      "related": [],
+      "confidence": 0.85,
+      "importance": 0.5,
+      "status": "active",
+      "createdAtMs": 1798457480684,
+      "updatedAtMs": 1798457480684
+    },
+    {
+      "id": "g7",
+      "kind": "pattern",
+      "name": "",
+      "text": "LCMasterSpark 的 player_join 多次紧跟 server_started 出现（像是服务器重启后重连）。此时用一句简短、不重复既有摘要的欢迎播报即可，不要把同一句欢迎辞和剧情摘要反复写进剧情书。",
+      "keys": [
+        "player_join",
+        "server_started",
+        "重启",
+        "重复播报"
+      ],
+      "sources": [
+        "legacy:learnings:l7"
+      ],
+      "related": [],
+      "confidence": 0.75,
+      "importance": 0.5,
+      "status": "active",
+      "createdAtMs": 1798457480684,
+      "updatedAtMs": 1798457480684
+    },
+    {
+      "id": "g8",
+      "kind": "fact",
+      "name": "",
+      "text": "LCMasterSpark 在北极基地持续推进厨艺/烹饪玩法：已完成「二次探针面包」，并解锁了营火、熏烟、烤炉三种熟猪排配方与 Kaleidoscope Cookery 的生肉丸配方；剧情旁白可继续以炉火、烟火气为暖色调。",
+      "keys": [
+        "烹饪",
+        "任务进度",
+        "荒野小厨神",
+        "冒险"
+      ],
+      "sources": [
+        "legacy:learnings:l8"
+      ],
+      "related": [],
+      "confidence": 0.82,
+      "importance": 0.5,
+      "status": "active",
+      "createdAtMs": 1798457480684,
+      "updatedAtMs": 1798457480684
+    },
+    {
+      "id": "g9",
+      "kind": "pattern",
+      "name": "",
+      "text": "AI 章节「冰原下的回声」里「循声而下」已完成，后续节点是「给回声一个回答」（需 8 支火把）。重大任务完成时同步用 storyweaver_story_open_chapter 收束序章、开新章，并用 storyweaver_title 给玩家里程碑提示，效果直观。",
+      "keys": [
+        "剧情书",
+        "新章节",
+        "任务节点",
+        "冰原下的回声"
+      ],
+      "sources": [
+        "legacy:learnings:l9"
+      ],
+      "related": [],
+      "confidence": 0.85,
+      "importance": 0.5,
+      "status": "active",
+      "createdAtMs": 1798457480684,
+      "updatedAtMs": 1798457480684
+    },
+    {
+      "id": "g10",
+      "kind": "fact",
+      "name": "",
+      "text": "LCMasterSpark 在第20日完成了「紫水晶碎片」与「宝石粉」任务，并解锁傀儡空升级、虚空百合、校准幽匿感测体、遮光玻璃、紫水晶块、望远镜、箱子等配方；其神化宝石线正从「得宝石」走向「研磨加工宝石粉」，旁白可用晶尘/星屑意象延续。",
+      "keys": [
+        "任务进度",
+        "神化",
+        "宝石粉",
+        "紫水晶",
+        "第20日"
+      ],
+      "sources": [
+        "legacy:learnings:l10"
+      ],
+      "related": [],
+      "confidence": 0.82,
+      "importance": 0.5,
+      "status": "active",
+      "createdAtMs": 1798457480684,
+      "updatedAtMs": 1798457480684
+    },
+    {
+      "id": "g11",
+      "kind": "pattern",
+      "name": "",
+      "text": "玩家发来「在吗」这类简短寒暄时，先用一句在场景里的回应确认自己在场（提炉火/灯/冰下回声等当前意象），再轻轻问他想做什么；不要借机大段播报或擅自改剧情书。",
+      "keys": [
+        "player_message",
+        "聊天回应",
+        "在吗"
+      ],
+      "sources": [
+        "legacy:learnings:l11"
+      ],
+      "related": [],
+      "confidence": 0.7,
+      "importance": 0.5,
+      "status": "active",
+      "createdAtMs": 1798457480684,
+      "updatedAtMs": 1798457480684
+    },
+    {
+      "id": "g12",
+      "kind": "fact",
+      "name": "",
+      "text": "LCMasterSpark 点亮了 Lootr 进度「“X”标记着藏宝点」（lootr:1chest），首次开启带 X 记号的藏宝箱；后续探索旁白可沿用旧箱、火漆记号、先行者留下的藏宝点等意象。",
+      "keys": [
+        "进度",
+        "藏宝箱",
+        "lootr",
+        "探索"
+      ],
+      "sources": [
+        "legacy:learnings:l12"
+      ],
+      "related": [],
+      "confidence": 0.8,
+      "importance": 0.5,
+      "status": "active",
+      "createdAtMs": 1798457480684,
+      "updatedAtMs": 1798457480684
+    },
+    {
+      "id": "g13",
+      "kind": "fact",
+      "name": "",
+      "text": "LCMasterSpark 已取走拉普拉斯的传送凭证（任务 0AA709D839B9B9E4 完成），并开启「特殊职业·赎罪之路」（5C106E71DF2B4E5E）——这是主线大节点；剧情书因此收束第一章、开「第二章·凭证在手」。玩家当时仍在北极基地，冰下回声的八火把之约未完成。后续旁白可沿凭证引导的远行与赎罪职业线展开。",
+      "keys": [
+        "任务进度",
+        "传送凭证",
+        "拉普拉斯",
+        "赎罪之路",
+        "剧情章节"
+      ],
+      "sources": [
+        "legacy:learnings:l13"
+      ],
+      "related": [],
+      "confidence": 0.85,
+      "importance": 0.5,
+      "status": "active",
+      "createdAtMs": 1798457480684,
+      "updatedAtMs": 1798457480684
+    },
+    {
+      "id": "g14",
+      "kind": "fact",
+      "name": "",
+      "text": "LCMasterSpark 在取回传送凭证后迎来爆发式解锁：拿到第一颗钻石（「钻石！」＋任务「钻石」），解锁钻石工具/盔甲、唱片机与钻石块、野蛮先锋/风灵/钻石魔像装备图谱；三枚家园传送凭证任务完成（别墅、埃及、海贼岛），又完成「金锭」并解锁全套黄金配方。第24日黎明已至，章节仍为「第二章·凭证在手」。叙事可走钻石与多线家园远征。",
+      "keys": [
+        "任务进度",
+        "钻石",
+        "家园凭证",
+        "金锭",
+        "配方",
+        "第24日"
+      ],
+      "sources": [
+        "legacy:learnings:l14"
+      ],
+      "related": [],
+      "confidence": 0.85,
+      "importance": 0.5,
+      "status": "active",
+      "createdAtMs": 1798457480684,
+      "updatedAtMs": 1798457480684
+    },
+    {
+      "id": "g29",
+      "kind": "character",
+      "name": "拉普拉斯",
+      "text": "锚点计划的主持者，引导玩家在北极基地重建锚点；负责记录坐标与账本的“拉普拉斯”",
+      "keys": [
+        "拉普拉斯",
+        "锚点"
+      ],
+      "sources": [
+        "chapter:373BB3CEC1E561AE"
+      ],
+      "related": [],
+      "confidence": 0.9,
+      "importance": 0.8,
+      "status": "active",
+      "createdAtMs": 1798457486112,
+      "updatedAtMs": 1798457486112
+    }
+  ],
+  "archive": {
+    "short": [
+      {
+        "id": "s31",
+        "type": "dialogue",
+        "text": "Dev：火还亮着吗？",
+        "timeMs": 1798457496847,
+        "source": "test"
+      }
+    ],
+    "medium": [],
+    "long": []
+  },
+  "legacy": {
+    "learningsIds": [
+      "l1",
+      "l2",
+      "l3",
+      "l4",
+      "l5",
+      "l6",
+      "l7",
+      "l8",
+      "l9",
+      "l10",
+      "l11",
+      "l12",
+      "l13",
+      "l14"
+    ],
+    "storyHashes": [
+      "908abd97e9fc189a",
+      "cb34ab321ed746bf",
+      "d9d73c5f94f1f080",
+      "f62fab617f9a81d0",
+      "13cc28f7bdcde37d",
+      "66524c534237158f",
+      "596779e48d49cd40",
+      "5e06d68762100a50",
+      "c9c2f9d5732d6db8",
+      "9a2b424197e04f5e",
+      "af410ab7e88ffae7",
+      "89a82106d5a30e41",
+      "9fa591d205c16a7e",
+      "832cc0b0b18fa27f"
+    ]
+  },
+  "stats": {
+    "short": 2,
+    "medium": 17,
+    "long": 15,
+    "history": 8
+  }
+}

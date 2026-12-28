@@ -13,6 +13,7 @@ import {
 } from '../lib/waker.js';
 import { projectKey, ensureWorkspace, attachProjectSessions, sessionsRoot, WORKSPACE_TITLE, workspaceDirFor, ensureDir } from '../lib/workspace.js';
 import { mergeCodex, queryCodex, loadCodex, codexSummary, computeUnlockedSet, codexFileFor, codexPromptSummary } from '../lib/codex.js';
+import { memoryFileFor, loadMemory, saveMemory, mergeShortEvents, memoryPromptSummary, runMemoryAction } from '../lib/memory.js';
 
 let passed = 0;
 function check(name, cond, detail) {
@@ -564,6 +565,77 @@ function makeClient() {
   const madeDir = ensureDir(path.join(wsTmp, 'inst', 'storyweaver'));
   check('ensureDir creates the workspace directory', fs.statSync(madeDir).isDirectory());
   fs.rmSync(wsTmp, { recursive: true, force: true });
+}
+
+// R38 memory palace (lib/memory.js)
+{
+  const memTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sw-mem-'));
+  const mfile = memoryFileFor(memTmp, 'W');
+  check('memoryFileFor lives under saves/<world>/storyweaver', mfile.replace(/\\/g, '/').endsWith('/saves/W/storyweaver/memory.json'), mfile);
+  check('memory stats on missing store are zero', runMemoryAction(mfile, { action: 'stats' }, { world: 'W' }).long === 0);
+  fs.mkdirSync(path.dirname(mfile), { recursive: true });
+  fs.writeFileSync(path.join(path.dirname(mfile), 'learnings.json'), JSON.stringify({ version: 1, nextId: 3, entries: [
+    { id: 'l1', kind: 'world_fact', text: '雪原的篝火由守夜人点燃', tags: ['雪原', '篝火'], confidence: 0.9, status: 'active' },
+    { id: 'l2', kind: 'pitfall', text: '质量门会拒绝空 tasks', tags: ['质量门'], confidence: 0.9, status: 'pending' },
+  ] }));
+  fs.writeFileSync(path.join(path.dirname(mfile), 'story.json'), JSON.stringify({ summaries: [{ timeMs: 1000, text: '玩家来到了北极基地' }] }));
+  let r = runMemoryAction(mfile, { action: 'migrate' }, { world: 'W' });
+  check('migrate imports legacy learnings and story summaries', r.report.learningsAdded === 2 && r.report.storyAdded === 1 && r.stats.long === 2 && r.stats.medium === 1, r.report);
+  r = runMemoryAction(mfile, { action: 'migrate' }, { world: 'W' });
+  check('migrate is idempotent', r.report.learningsAdded === 0 && r.report.storyAdded === 0 && r.stats.long === 2, r.report);
+  r = runMemoryAction(mfile, { action: 'add_long', kind: 'character', name: '拉普拉斯', text: '锚点计划的主持者', keys: ['拉普拉斯', '锚点'], confidence: 0.9, importance: 0.8, sources: ['chapter:373BB3CEC1E561AE'] }, { world: 'W' });
+  const gid = r.entry.id;
+  check('add_long active for high confidence', r.entry.status === 'active' && r.entry.kind === 'character' && r.entry.name === '拉普拉斯' && gid.startsWith('g'), r.entry);
+  r = runMemoryAction(mfile, { action: 'add_long', kind: 'fact', text: '低置信观察', confidence: 0.3 }, { world: 'W' });
+  const pendingId = r.entry.id;
+  check('add_long low confidence goes pending', r.entry.status === 'pending', r.entry);
+  let err = null;
+  try { runMemoryAction(mfile, { action: 'add_long', kind: 'fact', text: '低置信观察', confidence: 0.3 }, { world: 'W' }); } catch (e) { err = e; }
+  check('duplicate long entry is rejected', !!err && /duplicate/.test(err.message), err && err.message);
+  r = runMemoryAction(mfile, { action: 'add_short', type: 'dialogue', text: 'Dev：火还亮着吗？', source: 'test' }, { world: 'W' });
+  check('add_short stores dialogue entry', r.entry.type === 'dialogue' && r.stats.short === 1, r.entry);
+  let st = loadMemory(mfile);
+  const added = mergeShortEvents(st, [{ seq: 9, type: 'player_message', data: { player: 'Dev', message: '你好' }, timeMs: 2000 }, { seq: 10, type: 'chat', data: { message: 'skip' } }, { seq: 11, type: 'quest_completed', data: { title: '二次探针面包', code: 'AAAA', players: ['Dev'] }, timeMs: 3000 }], { now: 4000 });
+  saveMemory(mfile, st);
+  check('mergeShortEvents buffers events and skips chat', added === 2 && st.shortTerm.entries.length === 3 && st.shortTerm.entries.some((e) => e.type === 'dialogue' && e.text.includes('Dev：你好')) && st.shortTerm.entries.some((e) => e.type === 'quest_completed' && e.text.includes('二次探针面包')), st.shortTerm.entries);
+  r = runMemoryAction(mfile, { action: 'consolidate', title: '第一夜', summary: '玩家与守夜人交谈并完成任务', kind: 'chapter' }, { world: 'W' });
+  check('consolidate moves short buffer into medium summary', r.consumed === 3 && r.stats.short === 0 && r.stats.medium === 2 && r.medium.kind === 'chapter' && r.medium.source === 'short-term', r.medium);
+  err = null;
+  try { runMemoryAction(mfile, { action: 'consolidate', title: 'x', summary: 'y' }, { world: 'W' }); } catch (e) { err = e; }
+  check('consolidate on empty short buffer is rejected', !!err && /empty/.test(err.message), err && err.message);
+  r = runMemoryAction(mfile, { action: 'list_long', kind: 'character', query: '锚点' }, { world: 'W' });
+  check('list_long filters by kind and query', r.entries.length === 1 && r.entries[0].id === gid, r.entries);
+  r = runMemoryAction(mfile, { action: 'update', id: gid, importance: 0.95, keys: ['拉普拉斯', '锚点', '计划'] }, { world: 'W' });
+  check('update modifies long entry', r.entry.importance === 0.95 && r.entry.keys.length === 3, r.entry);
+  r = runMemoryAction(mfile, { action: 'set_status', id: pendingId, status: 'active' }, { world: 'W' });
+  check('set_status promotes pending to active', r.entry.status === 'active', r.entry.status);
+  r = runMemoryAction(mfile, { action: 'remove', id: pendingId }, { world: 'W' });
+  check('remove archives long entry', r.removed.id === pendingId && r.stats.long === 3 && r.stats.archive.long === 1, r.stats);
+  r = runMemoryAction(mfile, { action: 'rollback', steps: 1 }, { world: 'W' });
+  check('rollback restores removed entry', r.stats.long === 4 && r.rolledBack === 1, r.stats);
+  r = runMemoryAction(mfile, { action: 'clear', layer: 'medium' }, { world: 'W' });
+  check('clear medium moves entries to archive', r.cleared.medium === 2 && r.stats.medium === 0 && r.stats.archive.medium === 2, r.cleared);
+  r = runMemoryAction(mfile, { action: 'rollback', steps: 1 }, { world: 'W' });
+  check('rollback restores cleared medium layer', r.stats.medium === 2, r.stats);
+  r = runMemoryAction(mfile, { action: 'compact' }, { world: 'W' });
+  check('compact trims archive', r.ok === true && typeof r.archiveTrimmed === 'number', r.archiveTrimmed);
+  st = loadMemory(mfile);
+  const promptText = memoryPromptSummary(st);
+  check('memoryPromptSummary renders header and counts', promptText.includes('【记忆神殿（R38）】') && promptText.includes('长期 4 条') && promptText.includes('storyweaver_memory'), promptText);
+  const pMem = buildPrompt([], {}, {}, '', 'codex block', 'memory block here');
+  check('buildPrompt renders memory section', pMem.includes('memory block here') && pMem.includes('storyweaver_memory'), pMem.includes('memory block here'));
+  fs.writeFileSync(mfile, '{bad json');
+  err = null;
+  try { loadMemory(mfile); } catch (e) { err = e; }
+  check('corrupt memory store fails loudly', !!err && /not valid JSON/.test(err.message), err && err.message);
+  check('memory store does not touch codex.json', !fs.existsSync(path.join(path.dirname(mfile), 'codex.json')));
+  fs.rmSync(memTmp, { recursive: true, force: true });
+  const stM = { lastSeq: 0, sessionId: null, world: 'MemWorld', wokenQuestKeys: [], lastWakeMs: 0 };
+  mod.state.world = 'MemWorld'; mod.state.latestSeq = 1;
+  mod.events = [{ seq: 1, type: 'player_join', data: { player: 'M' } }]; mod.nextSeq = 2;
+  const cM = makeClient();
+  const rM = await wakeOnce({ state: stM, modUrl, token: mod.token, client: cM, wakeTypes: ['player_join'], log: false, now: 8_000_000, minWakeIntervalMs: 0, policy: { learningEnabled: true }, memoryProvider: () => 'MEMORY-PROVIDER-TEXT' });
+  check('wakeOnce passes memoryProvider text into prompt', rM.woke === true && cM.prompts[0].text.includes('MEMORY-PROVIDER-TEXT'), cM.prompts[0]?.text?.slice(0, 300));
 }
 
 server.close();

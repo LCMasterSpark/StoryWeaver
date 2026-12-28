@@ -13,6 +13,7 @@ import { learningFileFor, loadLearningStore, injectLearnings, runLearningAction 
 import { defaultMetricsFile, bumpMetric, getMetrics, resetMetrics } from './metrics.js';
 import { WORKSPACE_TITLE, ensureWorkspace, attachProjectSessions, sessionsRoot, workspaceDirFor, ensureDir } from './workspace.js';
 import { loadCodex, mergeCodex, queryCodex, codexSummary, codexPromptSummary, computeUnlockedSet } from './codex.js';
+import { memoryFileFor, emptyMemory, loadMemory, saveMemory, mergeShortEvents, memoryPromptSummary, runMemoryAction } from './memory.js';
 
 /** Row id in cordis.patch.yml; also the settings namespace of this plugin's config. */
 export const name = 'storyweaver';
@@ -696,6 +697,45 @@ export function apply(ctx) {
         },
       },
       {
+        name: 'memory',
+        description: 'R38 记忆神殿（AI 可写记忆，saves/<world>/storyweaver/memory.json；作者世界书/剧情书在 codex.json 中只读，二者互不覆盖）。action: stats | add_short(text,type?,source?) | list_short | add_medium(kind,title,summary,refs?,importance?) | list_medium | consolidate(title,summary,kind?,refs?) 把短期缓冲整理成中期摘要 | add_long(kind,name?,text,keys?,sources?,related?,confidence?,importance?,status?) | list_long(kind?,status?,query?) | update(id, ...) | set_status(id,status) | remove(id) | clear(layer short|medium|long|all) | rollback(steps) | compact | migrate(导入旧 learnings.json 与 story.json 摘要，幂等)。短期层 = 本轮事件自动缓冲（waker 每轮追加）；中期层 = 章节/剧情摘要时间线；长期层 = 实体卡/关系/事实/偏好/踩坑/套路（kind: character|place|faction|item|concept|rule|history|term|relation|fact|player_preference|pitfall|pattern）。低置信(<0.6)默认进入 pending；仅 active 参与注入；每条带来源与时间。',
+        parameters: {
+          type: 'object',
+          properties: {
+            action: { type: 'string', enum: ['stats', 'add_short', 'list_short', 'add_medium', 'list_medium', 'consolidate', 'add_long', 'list_long', 'update', 'set_status', 'remove', 'clear', 'rollback', 'compact', 'migrate'] },
+            id: { type: 'string', description: '长期记忆条目 id（g1…）' },
+            kind: { type: 'string', description: '中期 kind: chapter|day|arc|summary|scene|other；长期 kind: character|place|faction|item|concept|rule|history|term|relation|fact|player_preference|pitfall|pattern' },
+            name: { type: 'string', maxLength: 80, description: '长期实体卡名称（可选）' },
+            text: { type: 'string', description: '短期/长期正文（2–1000 字符，长期必填）' },
+            title: { type: 'string', maxLength: 120, description: '中期条目标题' },
+            summary: { type: 'string', maxLength: 2000, description: '中期条目摘要 / consolidate 的整理摘要' },
+            type: { type: 'string', maxLength: 32, description: '短期条目类型（默认 note，对话用 dialogue）' },
+            source: { type: 'string', maxLength: 120, description: '来源标签（可选）' },
+            keys: { type: 'array', items: { type: 'string' }, description: '长期关键词/触发词（最多 10 个）' },
+            tags: { type: 'array', items: { type: 'string' }, description: 'keys 的别名' },
+            sources: { type: 'array', items: { type: 'string' }, description: '长期来源（章节/任务/事件 id）' },
+            related: { type: 'array', items: { type: 'string' }, description: '相关实体 id/name（最多 10 个）' },
+            refs: { type: 'array', items: { type: 'string' }, description: '中期引用的章节/任务 code' },
+            confidence: { type: 'number', description: '长期置信度 0..1（<0.6 默认 pending）' },
+            importance: { type: 'number', description: '重要度 0..1' },
+            status: { type: 'string', enum: ['active', 'pending', 'disabled', 'archived'] },
+            layer: { type: 'string', enum: ['short', 'medium', 'long', 'all'], description: 'clear 的层' },
+            steps: { type: 'integer', description: 'rollback 回滚步数（默认 1）' },
+            limit: { type: 'integer', description: 'list 返回条数上限（1–50）' },
+            query: { type: 'string', description: 'list_long 的检索词' },
+          },
+        },
+        run: async ({ mctx, value, args }) => {
+          const a = args && typeof args === 'object' ? args : {};
+          const action = a.action || 'stats';
+          const world = await resolveCurrentWorld(mctx);
+          const file = memoryFileFor(resolveRunDir(currentValue()), world);
+          const result = runMemoryAction(file, a, { world });
+          if (action !== 'stats' && !action.startsWith('list_')) safeBump('memoryWrites', 1);
+          return JSON.stringify({ ...result, world, file });
+        },
+      },
+      {
         name: 'learn',
         description: 'R29 经验库（世界级学习记忆，saves/<world>/storyweaver/learnings.json）。action: add（需 kind+text；可选 tags/evidence/confidence/status）把玩家偏好/世界事实/踩坑/有效套路沉淀为经验；list 查看（可按 status/kind 过滤）；update 修改；set_status 改状态（active/pending/disabled）；remove 删除；clear 清空（进归档）；rollback 回滚最近一次变更；compact 压缩归档。低置信或高影响条目会自动进入 pending 待审，不会注入提示词；仅 active 条目会按相关性注入每轮唤醒提示。kind: player_preference | world_fact | pitfall | pattern。',
         parameters: {
@@ -982,6 +1022,23 @@ export function apply(ctx) {
                 return codexPromptSummary(cx);
               } catch (e) {
                 log('codex provider failed: ' + (e && e.message ? e.message : e));
+                return '';
+              }
+            },
+            memoryProvider: async (stateInfo, events) => {
+              let world = stateInfo && typeof stateInfo.world === 'string' ? stateInfo.world : '';
+              if (!world) {
+                try { world = loadWakerState(defaultStateFile()).world || ''; } catch { world = ''; }
+              }
+              if (!world) return '';
+              try {
+                const file = memoryFileFor(resolveRunDir(currentValue()), world);
+                const store = fs.existsSync(file) ? loadMemory(file) : emptyMemory(world);
+                const added = mergeShortEvents(store, events || [], { maxShort: 60 });
+                if (added > 0) { store.updatedAtMs = Date.now(); saveMemory(file, store); }
+                return memoryPromptSummary(store);
+              } catch (e) {
+                log('memory provider failed: ' + (e && e.message ? e.message : e));
                 return '';
               }
             },

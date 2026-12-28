@@ -101,6 +101,9 @@ R36 已完成（用户 m13583 追加：CI 流程完善 + GitHub 主页重写）�
 
 R37 已完成（块 8 第 1 轮：世界书 + 剧情书）：`GET /ftb/book` 分页读全任务书、`progressJson.unlocked`、插件 `lib/codex.js`（56 卷/72 条目 codex.json）与 `storyweaver_ftb_book/codex_write/codex_query`（21 工具）、`codexProvider` 与首次通读/续读（`readNextOffset`）；样本实机 56/56 章通读完成；JUnit 59、插件 136 checks；证据 `R37-*`。
 
-下一步：**块 8 进行中（R37 ✅，R38 记忆神殿进行中）**；块 7 已完成（R31–R35）；R36（CI + 主页）已完成；GitHub Actions 远端待验证（Actions 页面查看）；beta 后待命；beta 后 backlog：S7 1.21.1 NeoForge（触发条件触发再立项）、AI ADD MODS 块 8+ 待用户确认。S7 1.21.1 NeoForge 按 m11996 列为 beta 后 backlog（不占轮次）；AI ADD MODS 块 9+ 不排期。块 6 已完成（goal complete）。
+下一步：**块 8 进行中（R37–R38 ✅，R39 世界书式检索注入进行中）**；块 7 已完成（R31–R35）；R36（CI + 主页）已完成；GitHub Actions 远端待验证（Actions 页面查看）；beta 后待命；beta 后 backlog：S7 1.21.1 NeoForge（触发条件触发再立项）、AI ADD MODS 块 8+ 待用户确认。S7 1.21.1 NeoForge 按 m11996 列为 beta 后 backlog（不占轮次）；AI ADD MODS 块 9+ 不排期。块 6 已完成（goal complete）。
+
+R38 已完成（块 8 第 2 轮：记忆神殿）：插件 `lib/memory.js` 在 `runDir/saves/<world>/storyweaver/memory.json` 落盘 AI 记忆——短期（本轮事件/对话缓冲，waker 自动写入、consolidate 成中期摘要）、中期（剧情摘要时间线）、长期（13 类实体卡/事实/关系/偏好/踩坑/套路，<0.6 置信进 pending、archive/history 可回滚）；新增 `storyweaver_memory` 工具（统计/增删改/停用/清空/回滚/压缩/迁移）；`migrate` 幂等导入旧 `learnings.json`（14 条）与 `story.json` 摘要（14 条），作者 `codex.json` 保持只读（sha 不变）；waker 唤醒 prompt 注入【记忆神殿（R38）】（短期 1 · 中期 16 · 长期 15），实机 AI 用其查/写/整理并中文播报；插件测试 160 checks（+24），59 JUnit 回归通过，证据 `docments/evidence/R38-*`。
+
 
 中远期规划（见 [PLAN.md](PLAN.md)）：块 7 之后，S7（1.21.1 NeoForge 迁移）按 m11996 列为 beta 后 backlog（不占轮次，触发条件：1.21.1 NeoForge 出现 FTB Quests 实际需求）；AI ADD MODS 块 9+ 不排期。

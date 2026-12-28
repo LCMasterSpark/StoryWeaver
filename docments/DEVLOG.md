@@ -4,6 +4,33 @@
 
 ---
 
+## R38 — 记忆神殿（短期 / 中期 / 长期 + 迁移旧经验库/剧情书）（2026-12-28）
+
+**目标**：把 AI 记忆做成「记忆神殿」三层——短期（本轮事件/对话缓冲）、中期（剧情摘要时间线）、长期（实体卡/关系/事实/偏好/踩坑/套路）；作者世界书/剧情书（codex.json）保持只读，AI 记忆独立存储且可查看/编辑/停用/删除/清空/回滚；迁移旧 `learnings.json` 与 `story.json` 摘要。
+
+**不做**：不改写作者 `codex.json`（只读分离）；不删除旧 `learnings.json` 文件（旧 learn 工具与 waker 经验库注入仍保留；迁移=复制+去重，非破坏性）；检索/预算/关键词注入留给 R39；记忆管理面板留给 R43；不引入向量库或新依赖。
+
+**验收标准**：`storyweaver_memory` 工具覆盖 stats / add_short / list_short / add_medium / list_medium / consolidate / add_long / list_long / update / set_status / remove / clear / rollback / compact / migrate；migrate 导入旧 learnings 与 story 摘要且幂等；waker 在唤醒时把本轮事件自动并入短期缓冲（跳过 chat / event_summary），AI 可 consolidate 成中期摘要；低置信（<0.6）默认 pending、可显式 set_status 激活；记忆操作前后作者 `codex.json` sha256 不变；waker prompt 注入【记忆神殿（R38）】摘要；插件测试（+24 项）与 mod 回归通过；样本实机验证并落盘 `docments/evidence/R38-*`。
+
+**改动**：
+- 新增 `dsh-plugin/storyweaver-dsh/lib/memory.js`：记忆库文件 `runDir/saves/<world>/storyweaver/memory.json`（version / world / updatedAtMs / nextId / shortTerm.entries / mediumTerm.entries / longTerm.entries / archive{short,medium,long} / legacy{learningsIds,storyHashes} / history）；常量 MEDIUM_KINDS（chapter/day/arc/summary/scene/other）与 LONG_KINDS 13 类（character/place/faction/item/concept/rule/history/term/relation/fact/player_preference/pitfall/pattern）、LONG_STATUSES（active/pending/disabled/archived）、上限 60/200/200、archive 50、history 20；`describeEvent` 把事件转为中文短期条目（player_message→dialogue `玩家：消息`，chat/event_summary 跳过，其余类型有中文模板）；`addShortEntry` / `mergeShortEvents` / `consolidateShort`（把短期全部归档并生成中期摘要，空则拒绝）；`addLongEntry`（置信度 <0.6 默认 pending、同 kind+text 去重拒绝、keys/sources/related 校验）；`updateLongEntry` / `setLongStatus` / `removeLongEntry`（进 archive.long）；`clearMemoryLayer` / `rollbackMemory`（按 history 快照回退，上限 20 步）/ `compactMemory`（archive 截 50×3、history 20）；`migrateMemory`（旧 learnings→fact/pattern/pitfall/player_preference，tags→keys，sources `legacy:learnings:<id>`；story.summaries→medium summary（标题前 60 字，importance 0.3）；按 legacy.learningsIds / storyHashes 幂等）；`memoryStats` / `memoryPromptSummary` / `listLongEntries`；`runMemoryAction(file, args, opts)` 分发上述 15 个 action，变更前 pushHistory 快照并原子保存。
+- `lib/waker.js`：`buildPrompt(events, state, policy, learnings, codex, memory)` 插入记忆神殿摘要段；`wakeOnce` 调用 `memoryProvider(stateInfo, events)` 并把结果传入 prompt；`startWakerLoop` 透传 memoryProvider。
+- `lib/index.js`：新增 `storyweaver_memory` 原生工具（PLUGIN_TOOLS，工具清单见配置页）；waker effect 内 `memoryProvider` 读取/写入当前 runDir 的 `memory.json`（先 `mergeShortEvents` 并入本轮事件并保存，再返回 `memoryPromptSummary`）；新增指标 `memoryWrites`；`cordis.patch.yml` persona 插入【记忆神殿（R38）】行。
+- `test/test.mjs`：新增 24 项 memory 测试（路径/空 stats/migrate 与幂等/active·pending/重复拒/add_short/事件合并且跳过 chat/consolidate 与空拒绝/list_long 过滤/update/set_status/remove 归档/rollback/clear 分层/rollback 恢复/compact/prompt 摘要/buildPrompt 段/坏 JSON/不触碰 codex.json/wakeOnce memoryProvider 注入）→ **160 checks passed**。
+
+**验收证据**（`docments/evidence/R38-*`）：
+- 插件测试 `node test/test.mjs` → 160 checks passed（`R38-plugin-tests.txt`）。
+- mod 回归 `gradlew test compileJava checkstyleMain spotbugsMain --no-daemon` → BUILD SUCCESSFUL 32s（mod 代码未变，59 JUnit 0 失败，Checkstyle/SpotBugs 通过；`R38-gradle.txt`、`R38-junit.txt`）。
+- 样本实机（新的世界，玩家 LCMasterSpark）：`storyweaver_memory` 会话 session-543049be（`R38-memory-session.txt` 22 行）：stats → migrate（learningsAdded 14、storyAdded 14，longByKind fact 8 / pattern 4 / pitfall 1 / player_preference 1；1 条旧 pending 保留）→ add_long character 拉普拉斯 g29 active → add_medium m30 → add_short s31 → list_long(query 拉普拉斯) 命中条目 → consolidate 归档 s31 并生成 m32 → 最终 stats：short 0 / medium 16 / long 15（active 14 / pending 1）/ history 5；落盘 `saves/新的世界/storyweaver/memory.json`（125,326 B；`R38-memory.json`、`R38-memory-stats.json`）。
+- 只读分离：操作前后 `codex.json` sha256 均为 `716a79da…aff`（`R38-readonly-sha.txt`）；`learnings.json` 在 R38 内存测试后未被改写（sha 同前），随后 waker 会话中 AI 仍调用旧 `storyweaver_learn add l15` 追加，旧库独立保留（历史遗留，见下）。
+- 真实 chat 唤醒：`!R38 记忆神殿：刚才的对话你记得吗？` → `/events` seq16 night_start、seq17 player_message、seq18 chat；waker 唤醒（lastSeq 18，session-a9183e6f…，lastWakeMs 1798457569566）；`memoryProvider` 自动把 seq17 写入短期 s33（dialogue，source waker，seq 17）；下一轮 prompt 含【记忆神殿（R38）】短期 1 条 · 中期 16 条 · 长期 15 条（active 14 / pending 1 / disabled 0）+ 用法说明（`R38-wake-prompt.txt` 4.5K、`R38-wake-session.txt` 93 行）；AI 调 stats / list_short（s33，total 1）/ list_medium ×2 → add_medium m34（arc，refs [40BABCC869B670A4, 4E22D171E2542CD7]）→ add_short s35 → 中文 `[DS] 记得…` 播报（latest.log 19:33:30.767）→ storyweaver_learn add l15；metrics：memoryWrites 7、wakeSucceeded 32、learningInjected 30、writeSuccess 6（`R38-metrics.json`）；最终 memory.json：short 2 / medium 17 / long 15 / history 8（`R38-memory.json`）。
+- 运行态：`R38-state.json`（world 新的世界, latestSeq 18, playerCount 1, dayTime 667510）。
+
+**偏差与遗留**：
+- 旧的 `learnings.json` 与 waker 的「经验库」注入仍独立工作（AI 在 R38 实机里仍用 `storyweaver_learn` 追加 l15），与记忆神殿长期层暂时双轨并存；migrate 为幂等复制+去重，未做自动双写。R39 检索注入统一以 `memory.json + codex.json` 为来源，旧 learnings 文件保留作兼容/回迁。
+- waker 短期自动缓冲上限 60 条；consolidate 会把现有短期全部归档到 archive.short（上限 50）并生成中期条目；history 最多 20 步可回滚。
+- 关键词/相关度/预算/剧透过滤的检索注入属 R39，本轮的摘要注入仅提供统计与最近 3 条短期；管理面板属 R43。
+
 ## R37 — 世界书 + 剧情书（2026-12-28）
 
 **目标**（用户 m13806/m13810/m13811/m13814/m13815，块 8 第 1 轮）：让 AI 一次性通读整合包全部任务书，生成可追溯、可按解锁状态过滤的 **世界书**（World Info/Lorebook 式条目：名称/关键词 keys/正文/来源/剧情等级/常驻或关键词触发/优先级/启用）与 **剧情书**（主线卷/支线卷/教程 自动分类 + 章节摘要/关键节点/前置链 + 实时任务进度投影）；缓存于 `runDir/saves/<world>/storyweaver/codex.json`，可重建、可人工修正；未解锁内容不注入；AI 自动通读首次进世界自动触发（可跳过、可重建）。
@@ -1319,3 +1346,4 @@
 - 2026-12-28 块 8（R37–R45）编排与开工（用户 m13806/m13810/m13811/m13814/m13815）：产品化：StoryWeaver · AI 导演。R37 世界书+剧情书；R38 记忆神殿；R39 世界书式检索注入；R40 四层内容模型+追加节点；R41 剧透/文风门+7角色卡+试听；R42 两侧设置重构+文案清扫；R43 管理面板+状态卡；R44 首启向导+一键善后；R45 轻度玩家验收+0.3.0-beta+收口。不强行卡五轮；默认值（m13814）：版本 0.3.0-beta、默认角色防火女、写作范围默认四层全开、追加节点默认允许小奖励可关、默认话量标准、首次通读首次进世界自动触发可跳过可重建、检索先关键词+标签。附加任务（m13815，不占轮次）：README 声明效果取决于所用 LLM（基准模型 deepseek-v4.1-flash-1214）且质量天然浮动。
 - 2026-12-28 用户 m13806/m13810：世界书=作者只读（参考酒馆 Lorebook），剧情书=主线/支线/教程分类与实时进度，记忆神殿=AI 可写（R38）；"设定书"称呼改为"世界书"。
 - 2026-12-28 用户 m13811：块 8 不强行卡 5 轮；m13814：默认值确认并附加 LLM 效果声明任务；m13815：开工。
+- 2026-12-28 R38：记忆神殿落盘 `runDir/saves/<world>/storyweaver/memory.json`（AI 可写、三层 + 历史回滚），作者 codex.json 保持只读；旧 learnings/story 摘要以幂等 migrate 复制导入，旧经验库文件不删；R39 检索注入将从 memory+codex 统一取。
