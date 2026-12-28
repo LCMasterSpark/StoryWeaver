@@ -1,0 +1,8 @@
+R36 CI fix record
+- Failed CI run 52265420594 (head 2129f66): mod job failure; annotations showed
+  1) spotbugsMain: Input file does not exist: mod/config/spotbugs/exclude.xml
+  2) checkstyleMain: Unable to create Root Module: config .../mod/config/checkstyle/checkstyle.xml
+- Root cause: repo .gitignore line 22 `config/` ignored mod/config/checkstyle/checkstyle.xml and mod/config/spotbugs/exclude.xml (present locally, absent on GitHub checkout).
+- Fix: .gitignore exceptions (!mod/config/, !mod/config/checkstyle/, !mod/config/spotbugs/ + files), commit 26fc451.
+- CI run 52266651248 (head 26fc451) -> CI badge status: passing (checked https://github.com/LCMasterSpark/StoryWeaver/actions/workflows/ci.yml/badge.svg?branch=main at 2026-12-28T17:33+08:00).
+- CI annotation improvements: commits 7f1ba83, 2129f66 (tee gradle-ci.log; ::error annotation with failure tail; upload mod-gradle-log artifact).

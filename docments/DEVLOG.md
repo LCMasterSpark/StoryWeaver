@@ -19,6 +19,7 @@
 - `docments/RELEASE_v0.2.0-beta.md` 更新 GitHub Release 说明（release.yml 自动创建/更新；已有 tag 可在 Actions 页面手动 Run workflow）；`CHANGELOG.md`、`docments/README.md`、`docments/PLAN.md` 进度行补 R36。
 - 主页补充 **FTB 附属声明**（用户后续要求）：徽章「FTB Quests — unofficial add-on」、简介下方双语声明 blockquote、文末 `## FTB 附属声明` 小节（非官方、无关联/未背书、依赖版本、MIT 代码边界、不包含 FTB 模组代码/资源）。
 
+- **CI 修复**：CI 首轮在 mod job 失败（`spotbugsMain` / `checkstyleMain` 报 `mod/config/spotbugs/exclude.xml`、`checkstyle.xml` 不存在）——根因根仓库 `.gitignore` 第 22 行 `config/` 把 `mod/config/` 下的静态检查配置一并忽略，本地有文件所以本地能过、GitHub checkout 没有。修：`.gitignore` 加 `!mod/config/`（及 checkstyle/spotbugs 白名单），提交 `26fc451`；另在 ci.yml/release.yml 加 Gradle 日志 `tee`、失败时把日志尾部写成 `::error` annotation（check annotations 公开可读）并上传日志 artifact（提交 `7f1ba83`、`2129f66`），用于公开仓库无 token 排障。修复后 CI badge 显示 **passing**（run 52266651248）。
 **验收证据**：`docments/evidence/R36-yaml-valid.txt`（js-yaml 解析输出）、`R36-readme-links.txt`（README 链接/图片存在性检查）、`R36-ci.yml.txt` / `R36-release.yml.txt`（工作流副本）、`R36-ci-notes.txt`（CI 要点与手动触发说明）。
 
 **偏差与遗留**：本机无 GitHub API 凭据（无 `gh` CLI、无 `GH_TOKEN`，私有仓库 REST 返回 404）→ CI/Release 工作流远端尚未实际运行验证，需用户在 GitHub Actions 页面确认/启用；`v0.2.0-beta` tag 早于工作流推送，首次发布需在 Actions → Release → Run workflow 指定 `v0.2.0-beta`；后续推 tag 自动触发。

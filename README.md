@@ -8,6 +8,7 @@
 [![Minecraft](https://img.shields.io/badge/Minecraft-1.20.1%20Forge%2047.x-brightgreen)](#兼容性)
 [![DSH](https://img.shields.io/badge/DeepSeek%20Harness-0.3.x-blue)](#系统介绍)
 [![tests](https://img.shields.io/badge/tests-JUnit%2059%20%7C%20plugin%20120%20checks-success)](.github/workflows/ci.yml)
+[![CI](https://github.com/LCMasterSpark/StoryWeaver/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/LCMasterSpark/StoryWeaver/actions/workflows/ci.yml)
 [![FTB addon](https://img.shields.io/badge/FTB%20Quests-unofficial%20add--on-orange)](#ftb-附属声明)
 [![license](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
 

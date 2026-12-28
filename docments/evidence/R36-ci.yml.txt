@@ -60,9 +60,29 @@ jobs:
           JDK8: ${{ steps.jdk8.outputs.path }}
           JAVA_HOME_8: ${{ steps.jdk8.outputs.path }}
         run: |
+          set -o pipefail
           bash gradlew test compileJava checkstyleMain spotbugsMain \
             --console=plain --no-daemon \
-            -Porg.gradle.java.installations.paths="${{ steps.jdk17.outputs.path }},${{ steps.jdk25.outputs.path }},${{ steps.jdk8.outputs.path }}"
+            -Porg.gradle.java.installations.paths="${{ steps.jdk17.outputs.path }},${{ steps.jdk25.outputs.path }},${{ steps.jdk8.outputs.path }}" 2>&1 | tee gradle-ci.log
+
+      - name: Show Gradle failure summary
+        if: failure()
+        working-directory: mod
+        run: |
+          if [ -f gradle-ci.log ]; then
+            ERR=$(awk '/^FAILURE: Build/{flag=1} flag{print}' gradle-ci.log | tail -c 7000 || true)
+            ENC=$(printf '%s' "$ERR" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=Gradle failure::${ENC:0:7000}"
+          fi
+
+      - name: Upload Gradle log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mod-gradle-log
+          path: mod/gradle-ci.log
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload reports
         if: always()
