@@ -805,5 +805,35 @@ function makeClient() {
   check('wakeOnce passes R42 scope policy into the prompt', rS.woke === true && cS.prompts[0].text.includes('AI 自写支线章节：关闭') && cS.prompts[0].text.includes('地图查看：关闭'), cS.prompts[0]?.text?.slice(0, 400));
 }
 
+// R43: memory admin actions used by the manage panel (edit / status / remove / clear / rollback / compact / migrate)
+{
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sw-r43-'));
+  const file = path.join(tmp, 'memory.json');
+  const world = 'R43World';
+  runMemoryAction(file, { action: 'add_short', text: '炉火边的第一夜，玩家在门口点起了灯。', type: 'dialogue' }, { world, now: 1000 });
+  const added = runMemoryAction(file, { action: 'add_long', kind: 'fact', name: '守夜约定', text: '每晚守夜人会添一次柴。', keys: ['守夜', '约定'] }, { world, now: 2000 });
+  const id = added.entry && added.entry.id;
+  check('R43 add_long creates an active long-term memory', !!id && added.entry.status === 'active', added);
+  runMemoryAction(file, { action: 'update', id, text: '每晚守夜人会添一次柴，并在炉边留一盏灯。' }, { world, now: 3000 });
+  check('R43 memory update edits long text', loadMemory(file).longTerm.entries[0].text.includes('一盏灯'));
+  runMemoryAction(file, { action: 'set_status', id, status: 'disabled' }, { world, now: 4000 });
+  check('R43 memory set_status disables the entry', loadMemory(file).longTerm.entries[0].status === 'disabled');
+  runMemoryAction(file, { action: 'rollback', steps: 1 }, { world, now: 5000 });
+  check('R43 memory rollback restores active status', loadMemory(file).longTerm.entries[0].status === 'active');
+  runMemoryAction(file, { action: 'remove', id }, { world, now: 6000 });
+  check('R43 memory remove drops the entry', loadMemory(file).longTerm.entries.length === 0);
+  runMemoryAction(file, { action: 'rollback', steps: 1 }, { world, now: 7000 });
+  check('R43 memory rollback restores removed entry', loadMemory(file).longTerm.entries.length === 1 && loadMemory(file).longTerm.entries[0].id === id);
+  runMemoryAction(file, { action: 'clear', layer: 'short' }, { world, now: 8000 });
+  check('R43 memory clear short empties short layer', loadMemory(file).shortTerm.entries.length === 0);
+  runMemoryAction(file, { action: 'rollback', steps: 1 }, { world, now: 9000 });
+  check('R43 memory rollback restores short layer', loadMemory(file).shortTerm.entries.length === 1);
+  const compacted = runMemoryAction(file, { action: 'compact' }, { world, now: 10000 });
+  check('R43 memory compact returns stats', compacted.ok === true && compacted.stats != null);
+  const migrated = runMemoryAction(file, { action: 'migrate' }, { world, now: 11000 });
+  check('R43 memory migrate is idempotent without legacy files', migrated.ok === true && migrated.report.learningsAdded === 0 && migrated.report.storyAdded === 0, migrated.report);
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
+
 server.close();
 console.log(`\n${passed} checks passed` + (process.exitCode ? ' (with failures)' : ''));

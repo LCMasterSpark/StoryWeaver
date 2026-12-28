@@ -1,0 +1,35 @@
+PASS status ok with world + codex summary
+STATUS {"world":"新的世界","role":"防火女","paused":false,"muted":false,"writingStopped":false,"codex":{"entries":72,"enabled":72,"volumes":{"mainline":8,"sideline":39,"tutorial":9}},"memory":{"short":14,"medium":18,"long":15,"longByKind":{"fact":8,"pitfall":1,"player_preference":1,"pattern":4,"character":1},"longByStatus":{"active":14,"pending":1,"disabled":0,"archived":0},"archive":{"short":1,"medium":0,"long":0},"history":20,"legacyLearningsImported":14,"legacyStoryImported":14},"legacy":{"learnings":true,"story":true,"codexBackup":true,"migratedLearnings":14,"migratedStory":14}}
+PASS pause on sets wakerEnabled=false
+PASS pause off restores wakerEnabled=true
+PASS mute on sets mod settings.narration=false
+PASS mute off restores settings.narration=true
+PASS stopWriting on turns off the three writing scopes
+PASS stopWriting off restores writing scopes
+PASS codex returns entries and storybook
+PASS codex_edit persists enabled/text/keys/priority
+PASS codex_edit restores entry
+PASS codex_volume_edit persists volume title/summary
+PASS codex_volume_edit restores volume
+PASS codex_delete removes entry
+PASS codex_restore brings deleted entry back
+PASS codex_clear storybook empties volumes, keeps entries
+PASS codex_restore restores volumes
+PASS codex_clear all empties entries and volumes
+PASS codex_restore after clear all restores both
+PASS codex_rebuild backs up and creates empty pending codex
+PASS codex_restore after rebuild restores the full codex
+PASS memory returns stats + longTerm entries
+PASS memory_op update edits long entry
+PASS memory_op rollback reverts the edit
+PASS memory_op set_status toggles long entry status
+PASS memory_op set_status restores status
+PASS memory_op remove drops entry
+PASS memory_op rollback restores removed entry
+PASS memory_op clear short empties short layer
+PASS memory_op rollback restores short layer
+PASS memory_op compact works
+PASS migrate runs memory migration and codex normalize
+PASS final status returns to pristine counts
+
+SUMMARY passed=32 failed=0

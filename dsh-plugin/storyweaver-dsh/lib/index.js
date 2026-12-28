@@ -12,8 +12,8 @@ import { validateChapter, categoryForIssues } from './qualitygate.js';
 import { learningFileFor, loadLearningStore, injectLearnings, runLearningAction } from './learning.js';
 import { defaultMetricsFile, bumpMetric, getMetrics, resetMetrics } from './metrics.js';
 import { WORKSPACE_TITLE, ensureWorkspace, attachProjectSessions, sessionsRoot, workspaceDirFor, ensureDir } from './workspace.js';
-import { loadCodex, mergeCodex, queryCodex, codexSummary, codexPromptSummary, computeUnlockedSet } from './codex.js';
-import { memoryFileFor, emptyMemory, loadMemory, saveMemory, mergeShortEvents, memoryPromptSummary, runMemoryAction } from './memory.js';
+import { loadCodex, saveCodex, emptyCodex, codexFileFor, mergeCodex, queryCodex, codexSummary, codexPromptSummary, computeUnlockedSet } from './codex.js';
+import { memoryFileFor, emptyMemory, loadMemory, saveMemory, mergeShortEvents, memoryPromptSummary, memoryStats, runMemoryAction } from './memory.js';
 import { recall, RECALL_DEFAULT_BUDGET } from './recall.js';
 import { roleSummaries, findRole, DEFAULT_ROLE } from './roles.js';
 import { validateStyleText, validateChapterStyle, chapterText, validateSpoilers } from './stylegate.js';
@@ -759,6 +759,204 @@ export function apply(ctx) {
             tools: ALL_TOOLS.length,
             paths: { runDir, stateFile: defaultStateFile() },
           });
+        },
+      },
+      {
+        kind: 'exact',
+        path: `${BRIDGE_PREFIX}/manage`,
+        handler: async (req, res) => {
+          if (!guard(req, res)) return;
+          const body = await readJsonBody(req);
+          const action = body && typeof body.action === 'string' ? body.action : 'status';
+          try {
+            const value0 = currentValue();
+            const runDir = resolveRunDir(value0);
+            const mutateSettings = async (pairs) => {
+              const d = findDescriptor();
+              const ops = pairs.map(([k, v]) => ({ op: 'set', path: [k], value: VALIDATORS[k](v) }));
+              await sctx.settings.mutate(NS, ops, d ? d.revision : undefined);
+            };
+            if (action === 'pause') {
+              const on = !(body && body.on === false);
+              await mutateSettings([['wakerEnabled', !on]]);
+            } else if (action === 'stopWriting') {
+              const on = !(body && body.on === false);
+              await mutateSettings([['writeAiChapters', !on], ['appendAuthorMain', !on], ['appendAuthorSide', !on]]);
+            } else if (action === 'mute') {
+              const on = !(body && body.on === false);
+              await modJson(value0, 'POST', '/config', { patch: { 'settings.narration': !on } });
+            }
+            const value = currentValue();
+            let st = null;
+            try { st = await modGetState(value); } catch { st = null; }
+            let world = st && st.world ? String(st.world) : '';
+            if (!world) {
+              try {
+                const ws = loadWakerState(defaultStateFile());
+                if (ws && ws.world) world = String(ws.world);
+              } catch { /* ignore */ }
+            }
+            const cfg = await modJson(value, 'GET', '/config').then((r) => (r && r.config) || null).catch(() => null);
+            const role = findRole(value.styleRole) || findRole(DEFAULT_ROLE);
+            const mkFile = world ? memoryFileFor(runDir, world) : '';
+            const cxFile = world ? codexFileFor(runDir, world) : '';
+            const cxBackup = cxFile ? path.join(path.dirname(cxFile), 'codex.backup.json') : '';
+            const lFile = world ? learningFileFor(runDir, world) : '';
+            const storyFile = world ? path.join(runDir, 'saves', world, 'storyweaver', 'story.json') : '';
+            let cx = null;
+            if (world) { try { cx = loadCodex(runDir, world); } catch { cx = null; } }
+            let store = null;
+            if (world) { try { store = loadMemory(mkFile); } catch { store = null; } }
+            const memoryView = () => {
+              if (!store) return null;
+              return {
+                stats: memoryStats(store),
+                shortTerm: store.shortTerm.entries.slice(-12),
+                mediumTerm: store.mediumTerm.entries.slice(-20),
+                longTerm: store.longTerm.entries,
+                legacy: store.legacy,
+              };
+            };
+            const statusView = () => ({
+              world,
+              modOk: !!(st && st),
+              playerCount: st && typeof st.playerCount === 'number' ? st.playerCount : 0,
+              players: st && Array.isArray(st.players) ? st.players : [],
+              roleId: role.id,
+              roleName: role.name,
+              paused: value.wakerEnabled === false,
+              muted: cfg ? cfg['settings.narration'] === false : null,
+              writingStopped: value.writeAiChapters === false,
+              writing: {
+                writeAiChapters: value.writeAiChapters !== false,
+                appendAuthorMain: value.appendAuthorMain !== false,
+                appendAuthorSide: value.appendAuthorSide !== false,
+                appendRewardsEnabled: value.appendRewardsEnabled !== false,
+              },
+              codex: cx ? codexSummary(cx) : null,
+              memory: store ? memoryStats(store) : null,
+              legacy: {
+                learnings: !!lFile && fs.existsSync(lFile),
+                story: !!storyFile && fs.existsSync(storyFile),
+                codexBackup: !!cxBackup && fs.existsSync(cxBackup),
+                migratedLearnings: store && store.legacy ? store.legacy.learningsIds.length : 0,
+                migratedStory: store && store.legacy ? store.legacy.storyHashes.length : 0,
+              },
+              files: { codex: cxFile, memory: mkFile, backup: cxBackup },
+            });
+            const requireWorld = () => { if (!world || !cx) throw new Error('world codex unavailable (no world loaded yet)'); };
+            if (action === 'status' || action === 'pause' || action === 'stopWriting' || action === 'mute') {
+              writeJson(res, 200, Object.assign({ ok: true }, statusView()));
+              return;
+            }
+            if (action === 'codex' || action === 'codex_edit' || action === 'codex_volume_edit' || action === 'codex_delete' || action === 'codex_clear' || action === 'codex_rebuild' || action === 'codex_restore') requireWorld();
+            if (action === 'codex') {
+              writeJson(res, 200, Object.assign({ ok: true, entries: cx.worldbook.entries, storybook: cx.storybook, source: cx.source, notes: cx.notes, summary: codexSummary(cx) }, statusView()));
+              return;
+            }
+            if (action === 'codex_edit') {
+              const id = body && body.id ? String(body.id) : '';
+              const patch = body && body.patch && typeof body.patch === 'object' ? body.patch : {};
+              const cur = cx.worldbook.entries.find((e) => e.id === id);
+              if (!cur) throw new Error('codex entry not found: ' + id);
+              const merged = Object.assign({}, cur);
+              for (const k of ['name', 'type', 'keys', 'text', 'priority', 'enabled', 'constant']) {
+                if (patch[k] !== undefined) merged[k] = patch[k];
+              }
+              const r = mergeCodex(runDir, world, { worldbook: { entries: [merged] } });
+              cx = r.codex;
+              writeJson(res, 200, Object.assign({ ok: true, entry: merged, summary: codexSummary(cx) }, statusView()));
+              return;
+            }
+            if (action === 'codex_volume_edit') {
+              const code = body && body.code ? String(body.code).toUpperCase() : '';
+              const patch = body && body.patch && typeof body.patch === 'object' ? body.patch : {};
+              const sb = cx.storybook || { mainline: [], sideline: [], tutorial: [] };
+              let found = false;
+              for (const k of ['mainline', 'sideline', 'tutorial']) {
+                for (const v of (sb[k] || [])) {
+                  if (String(v.code || '').toUpperCase() !== code) continue;
+                  if (patch.title !== undefined) v.title = String(patch.title);
+                  if (patch.summary !== undefined) v.summary = String(patch.summary);
+                  found = true;
+                }
+              }
+              if (!found) throw new Error('storybook volume not found: ' + code);
+              const next = Object.assign({}, cx, { updatedAtMs: Date.now(), storybook: sb });
+              saveCodex(runDir, world, next);
+              cx = next;
+              writeJson(res, 200, Object.assign({ ok: true, summary: codexSummary(cx) }, statusView()));
+              return;
+            }
+            if (action === 'codex_delete') {
+              const id = body && body.id ? String(body.id) : '';
+              const entries = cx.worldbook.entries || [];
+              if (!entries.some((e) => e.id === id)) throw new Error('codex entry not found: ' + id);
+              const next = Object.assign({}, cx, { updatedAtMs: Date.now(), worldbook: Object.assign({}, cx.worldbook, { entries: entries.filter((e) => e.id !== id) }) });
+              next.built = next.worldbook.entries.length > 0 || Object.values(next.storybook || {}).some((arr) => Array.isArray(arr) && arr.length > 0);
+              saveCodex(runDir, world, next);
+              cx = next;
+              writeJson(res, 200, Object.assign({ ok: true, deleted: id, summary: codexSummary(cx) }, statusView()));
+              return;
+            }
+            if (action === 'codex_clear') {
+              const what = body && body.what === 'worldbook' ? 'worldbook' : body && body.what === 'storybook' ? 'storybook' : 'all';
+              if (cxFile && fs.existsSync(cxFile)) fs.copyFileSync(cxFile, cxBackup);
+              const next = Object.assign({}, cx, { updatedAtMs: Date.now() });
+              if (what !== 'storybook') next.worldbook = Object.assign({}, cx.worldbook, { entries: [] });
+              if (what !== 'worldbook') next.storybook = { mainline: [], sideline: [], tutorial: [] };
+              next.built = Object.values(next.storybook || {}).some((arr) => Array.isArray(arr) && arr.length > 0) || next.worldbook.entries.length > 0;
+              next.notes = '已清空并备份（codex.backup.json 可恢复）';
+              saveCodex(runDir, world, next);
+              cx = next;
+              writeJson(res, 200, Object.assign({ ok: true, cleared: what, backedUp: true, summary: codexSummary(cx) }, statusView()));
+              return;
+            }
+            if (action === 'codex_rebuild') {
+              if (cxFile && fs.existsSync(cxFile)) fs.copyFileSync(cxFile, cxBackup);
+              const next = emptyCodex(world);
+              next.notes = '重建通读待开始：下次唤醒将按 readNextOffset=0 重新通读任务书';
+              saveCodex(runDir, world, next);
+              cx = next;
+              writeJson(res, 200, Object.assign({ ok: true, backedUp: true, summary: codexSummary(cx) }, statusView()));
+              return;
+            }
+            if (action === 'codex_restore') {
+              if (!cxBackup || !fs.existsSync(cxBackup)) throw new Error('no codex backup found: ' + cxBackup);
+              fs.copyFileSync(cxBackup, cxFile);
+              cx = loadCodex(runDir, world);
+              writeJson(res, 200, Object.assign({ ok: true, restored: true, summary: codexSummary(cx) }, statusView()));
+              return;
+            }
+            if (action === 'memory' || action === 'memory_op' || action === 'migrate') {
+              if (!world) throw new Error('world unavailable (no world loaded yet)');
+              if (!store) store = emptyMemory(world);
+              if (action === 'memory') {
+                writeJson(res, 200, Object.assign({ ok: true }, statusView(), { memory: memoryView() }));
+                return;
+              }
+              let report = null;
+              if (action === 'migrate') {
+                report = runMemoryAction(mkFile, { action: 'migrate' }, { world });
+                try {
+                  if (fs.existsSync(cxFile)) {
+                    const n = loadCodex(runDir, world);
+                    saveCodex(runDir, world, n);
+                  }
+                } catch { /* ignore codex normalize */ }
+              } else {
+                const op = body && body.op ? String(body.op) : '';
+                if (!op) throw new Error('memory_op needs op');
+                report = runMemoryAction(mkFile, Object.assign({}, body.args || {}, { action: op }), { world });
+              }
+              store = loadMemory(mkFile);
+              writeJson(res, 200, Object.assign({ ok: true }, statusView(), { report, memory: memoryView() }));
+              return;
+            }
+            throw new Error('unknown manage action: ' + action);
+          } catch (e) {
+            writeJson(res, 400, { ok: false, error: e && e.message ? e.message : String(e) });
+          }
         },
       },
     ];

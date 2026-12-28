@@ -183,6 +183,9 @@ window.__ModuleLoader__.load({
       var _pstatus = useState({ kind: "idle", text: "" }); var pstatus = _pstatus[0]; var setPstatus = _pstatus[1];
       var _undo = useState(false); var undoAvailable = _undo[0]; var setUndoAvailable = _undo[1];
       var _diag = useState(null); var diag = _diag[0]; var setDiag = _diag[1];
+      var _manage = useState(null); var manage = _manage[0]; var setManage = _manage[1];
+      var _mstatus = useState({ kind: "idle", text: "" }); var mstatus = _mstatus[0]; var setMstatus = _mstatus[1];
+      var _editData = useState(null); var editData = _editData[0]; var setEditData = _editData[1];
 
       useEffect(function () {
         mountedRef.current = true;
@@ -328,6 +331,55 @@ window.__ModuleLoader__.load({
         }).finally(function () { if (mountedRef.current) setBusy(false); });
       }
 
+      var loadManage = useCallback(async function () {
+        setBusy(true);
+        try {
+          var st = await api("manage", { action: "status" });
+          if (!st.ok) throw new Error(st.error || "读取管理数据失败");
+          var cx = null; var mem = null;
+          if (st.world) {
+            var c = await api("manage", { action: "codex" });
+            if (!c.ok) throw new Error(c.error || "读取世界书失败");
+            cx = c;
+            var m = await api("manage", { action: "memory" });
+            if (m.ok) mem = m.memory;
+          }
+          if (!mountedRef.current) return;
+          setManage({ status: st, codex: cx, memory: mem });
+        } catch (e) {
+          if (mountedRef.current) setMstatus({ kind: "err", text: "读取管理数据失败：" + (e && e.message ? e.message : String(e)) });
+        } finally { if (mountedRef.current) setBusy(false); }
+      }, []);
+
+      useEffect(function () { if (open && tab === "manage") loadManage(); }, [open, tab, loadManage]);
+
+      async function manageCall(body, note) {
+        if (busy) return;
+        setBusy(true);
+        setMstatus({ kind: "idle", text: "正在处理…" });
+        try {
+          var r = await api("manage", body);
+          if (!r.ok) throw new Error(r.error || "操作失败");
+          if (mountedRef.current) { setMstatus({ kind: "ok", text: note || "完成" }); setEditData(null); }
+          await loadManage();
+          await load();
+        } catch (e) {
+          if (mountedRef.current) setMstatus({ kind: "err", text: "操作失败：" + (e && e.message ? e.message : String(e)) });
+        } finally { if (mountedRef.current) setBusy(false); }
+      }
+
+      function saveEdit() {
+        var d = editData;
+        if (!d) return;
+        if (d.kind === "entry") {
+          manageCall({ action: "codex_edit", id: d.id, patch: { text: d.text, keys: String(d.keys || "").split(",").map(function (s) { return s.trim(); }).filter(Boolean), priority: Number(d.priority) || 0 } }, "已保存词条改动");
+        } else if (d.kind === "vol") {
+          manageCall({ action: "codex_volume_edit", code: d.code, patch: { title: d.title, summary: d.summary } }, "已保存剧情卷改动");
+        } else if (d.kind === "mem") {
+          manageCall({ action: "memory_op", op: "update", args: { id: d.id, text: d.text, name: d.name || undefined } }, "已保存记忆改动");
+        }
+      }
+
       function previewPreset() {
         if (busy) return;
         setBusy(true);
@@ -390,7 +442,7 @@ window.__ModuleLoader__.load({
       } else {
         var active = null;
         for (var i = 0; i < categories.length; i++) if (categories[i].id === tab) active = categories[i];
-        if (!active && categories.length) active = categories[0];
+        if (!active && tab !== "manage" && categories.length) active = categories[0];
         var items = active ? (active.items || []) : [];
         var hasModItems = items.some(function (it) { return it.surface === "mod"; });
         var roleView = null;
@@ -462,6 +514,116 @@ window.__ModuleLoader__.load({
             )) : null
           );
         }
+        var manageView = null;
+        if (tab === "manage") {
+          var m = manage;
+          var ms = m ? m.status : null;
+          var mcx = m ? m.codex : null;
+          var mmem = m ? m.memory : null;
+          var volumesCount = 0;
+          if (mcx && mcx.storybook) {
+            ["mainline", "sideline", "tutorial"].forEach(function (k) { volumesCount += (mcx.storybook[k] || []).length; });
+          }
+          manageView = h("div", null,
+            h("div", { style: S.card },
+              h("div", { style: S.cardTitle }, "状态卡"),
+              !ms ? h("div", { style: S.hint }, "正在读取管理与状态…") : h("div", null,
+                h("div", { style: { fontSize: 12.5 } }, "世界：" + (ms.world || "未进入") + " · 在线玩家：" + (ms.playerCount || 0) + " · 角色：" + (ms.roleName || "")),
+                h("div", { style: { fontSize: 12.5, marginTop: 4 } }, "唤醒：" + (ms.paused ? "已暂停" : "运行中") + " · 播报：" + (ms.muted === true ? "已静音" : (ms.muted === false ? "正常" : "未知")) + " · 写作：" + (ms.writingStopped ? "已停止" : "开启")),
+                h("div", { style: Object.assign({}, S.actions, { marginTop: 10 }) },
+                  h("button", { type: "button", style: S.btn, disabled: busy, onClick: function () { manageCall({ action: "pause", on: !ms.paused }, ms.paused ? "已继续唤醒" : "已暂停唤醒"); } }, ms.paused ? "继续唤醒" : "暂停唤醒"),
+                  h("button", { type: "button", style: S.btn, disabled: busy || !ms.world, onClick: function () { manageCall({ action: "mute", on: !(ms.muted === true) }, ms.muted === true ? "已恢复播报" : "已静音游戏内播报"); } }, ms.muted === true ? "恢复播报" : "静音播报"),
+                  h("button", { type: "button", style: S.btn, disabled: busy, onClick: function () { manageCall({ action: "stopWriting", on: !ms.writingStopped }, ms.writingStopped ? "已恢复写作" : "已停止写作"); } }, ms.writingStopped ? "恢复写作" : "停止写作")
+                )
+              ),
+              h("div", { style: Object.assign({}, S.actions, { marginTop: 10 }) },
+                h("button", { type: "button", style: S.btn, disabled: busy, onClick: loadManage }, "刷新"),
+                h("span", { style: mstatus.kind === "ok" ? S.ok : mstatus.kind === "err" ? S.err : S.muted }, mstatus.text)
+              )
+            ),
+            ms && ms.world ? h("div", { style: Object.assign({}, S.card, { marginTop: 12 }) },
+              h("div", { style: S.cardTitle }, "世界书与剧情书"),
+              mcx ? h("div", { style: S.hint }, "词条 " + (mcx.summary ? mcx.summary.entryCount : (mcx.entries || []).length) + " · 启用 " + (mcx.summary ? mcx.summary.enabledEntryCount : "?") + " · 剧情卷 " + volumesCount + " · 状态：" + (mcx.summary && mcx.summary.built ? "已建立" : "待通读")) : null,
+              h("div", { style: Object.assign({}, S.actions, { marginTop: 10 }) },
+                h("button", { type: "button", style: S.btn, disabled: busy, onClick: function () { manageCall({ action: "codex_rebuild" }, "已备份当前世界书，并安排重建通读：下次唤醒会重新通读任务书"); } }, "重建通读"),
+                h("button", { type: "button", style: S.btn, disabled: busy, onClick: function () { manageCall({ action: "codex_clear", what: "storybook" }, "已清空剧情书（世界书词条保留，备份可恢复）"); } }, "清空剧情书"),
+                h("button", { type: "button", style: S.btn, disabled: busy, onClick: function () { manageCall({ action: "codex_clear", what: "all" }, "已清空世界书与剧情书（备份可恢复）"); } }, "清空全部"),
+                h("button", { type: "button", style: S.btn, disabled: busy || !(ms.legacy && ms.legacy.codexBackup), onClick: function () { manageCall({ action: "codex_restore" }, "已从备份恢复"); } }, "从备份恢复"),
+                h("button", { type: "button", style: S.btn, disabled: busy, onClick: function () { manageCall({ action: "migrate" }, "已迁移旧数据"); } }, "迁移旧数据")
+              ),
+              mcx ? h("div", { style: { marginTop: 10 } },
+                h("div", { style: { fontSize: 12.5, fontWeight: 500, marginBottom: 4 } }, "世界书词条（" + ((mcx.entries || []).length) + "）"),
+                (mcx.entries || []).map(function (e) {
+                  var editing = editData && editData.kind === "entry" && editData.id === e.id;
+                  return h("div", { key: e.id, style: { padding: "6px 0", borderBottom: "1px solid rgba(255,255,255,0.08)" } },
+                    h("div", { style: S.checkRow },
+                      h("span", { style: { fontSize: 12.5, fontWeight: 500 } }, e.name || e.id),
+                      h("span", { style: S.hint }, (e.type || "") + " · " + (e.enabled === false ? "已停用" : "启用") + (e.constant ? " · 常驻" : "")),
+                      h("button", { type: "button", style: S.btn, disabled: busy, onClick: function () { manageCall({ action: "codex_edit", id: e.id, patch: { enabled: e.enabled === false } }, (e.enabled === false ? "已启用：" : "已停用：") + (e.name || e.id)); } }, e.enabled === false ? "启用" : "停用"),
+                      h("button", { type: "button", style: S.btn, disabled: busy, onClick: function () { setEditData(editing ? null : { kind: "entry", id: e.id, text: e.text || "", keys: (e.keys || []).join(", "), priority: e.priority != null ? e.priority : 0 }); } }, editing ? "取消" : "编辑"),
+                      h("button", { type: "button", style: S.btn, disabled: busy, onClick: function () { manageCall({ action: "codex_delete", id: e.id }, "已删除词条：" + (e.name || e.id)); } }, "删除")
+                    ),
+                    editing ? h("div", { style: { marginTop: 6 } },
+                      h("textarea", { style: Object.assign({}, S.input, { width: "100%", minHeight: 70, boxSizing: "border-box" }), value: editData.text, onChange: function (ev) { setEditData(Object.assign({}, editData, { text: ev.target.value })); } }),
+                      h("div", { style: Object.assign({}, S.checkRow, { marginTop: 4 }) },
+                        h("input", { style: Object.assign({}, S.input, { flex: 1 }), placeholder: "关键词，逗号分隔", value: editData.keys, onChange: function (ev) { setEditData(Object.assign({}, editData, { keys: ev.target.value })); } }),
+                        h("input", { style: Object.assign({}, S.input, { width: 80 }), type: "number", title: "优先级", value: editData.priority, onChange: function (ev) { setEditData(Object.assign({}, editData, { priority: ev.target.value })); } }),
+                        h("button", { type: "button", style: S.btnPrimary, disabled: busy, onClick: saveEdit }, "保存词条")
+                      )
+                    ) : null
+                  );
+                }),
+                h("div", { style: { fontSize: 12.5, fontWeight: 500, margin: "10px 0 4px" } }, "剧情书卷（" + volumesCount + "）"),
+                ["mainline", "sideline", "tutorial"].map(function (k) {
+                  return (mcx.storybook && mcx.storybook[k] ? mcx.storybook[k] : []).map(function (v) {
+                    var editing = editData && editData.kind === "vol" && editData.code === v.code;
+                    return h("div", { key: k + ":" + v.code, style: { padding: "4px 0" } },
+                      h("div", { style: S.checkRow },
+                        h("span", { style: { fontSize: 12.5 } }, v.title || v.code),
+                        h("span", { style: S.hint }, (k === "mainline" ? "主线" : k === "sideline" ? "支线" : "教学") + " · 关键任务 " + ((v.keyNodes || []).length)),
+                        h("button", { type: "button", style: S.btn, disabled: busy, onClick: function () { setEditData(editing ? null : { kind: "vol", code: v.code, title: v.title || "", summary: v.summary || "" }); } }, editing ? "取消" : "编辑")
+                      ),
+                      editing ? h("div", { style: { marginTop: 6 } },
+                        h("input", { style: Object.assign({}, S.input, { width: "100%", boxSizing: "border-box" }), value: editData.title, onChange: function (ev) { setEditData(Object.assign({}, editData, { title: ev.target.value })); } }),
+                        h("textarea", { style: Object.assign({}, S.input, { width: "100%", minHeight: 50, marginTop: 4, boxSizing: "border-box" }), value: editData.summary, onChange: function (ev) { setEditData(Object.assign({}, editData, { summary: ev.target.value })); } }),
+                        h("button", { type: "button", style: S.btnPrimary, disabled: busy, onClick: saveEdit }, "保存卷")
+                      ) : null
+                    );
+                  });
+                })
+              ) : null
+            ) : null,
+            ms && ms.world ? h("div", { style: Object.assign({}, S.card, { marginTop: 12 }) },
+              h("div", { style: S.cardTitle }, "记忆神殿"),
+              mmem ? h("div", { style: S.hint }, "短期 " + mmem.stats.short + " · 中期 " + mmem.stats.medium + " · 长期 " + mmem.stats.long + " · 归档 " + (mmem.stats.archive.short + mmem.stats.archive.medium + mmem.stats.archive.long) + " · 可回滚步数 " + mmem.stats.history) : h("div", { style: S.hint }, "记忆文件尚未建立"),
+              h("div", { style: Object.assign({}, S.actions, { marginTop: 10 }) },
+                h("button", { type: "button", style: S.btn, disabled: busy, onClick: function () { manageCall({ action: "memory_op", op: "compact" }, "已压缩归档记忆"); } }, "压缩归档"),
+                h("button", { type: "button", style: S.btn, disabled: busy || !mmem || !mmem.stats.history, onClick: function () { manageCall({ action: "memory_op", op: "rollback", args: { steps: 1 } }, "已回滚上一次记忆改动"); } }, "回滚上一次"),
+                h("button", { type: "button", style: S.btn, disabled: busy || !mmem || !mmem.stats.short, onClick: function () { manageCall({ action: "memory_op", op: "clear", args: { layer: "short" } }, "已清空短期记忆（可回滚）"); } }, "清空短期记忆")
+              ),
+              mmem ? h("div", { style: { marginTop: 10 } },
+                (mmem.longTerm || []).map(function (e) {
+                  var editing = editData && editData.kind === "mem" && editData.id === e.id;
+                  return h("div", { key: e.id, style: { padding: "6px 0", borderBottom: "1px solid rgba(255,255,255,0.08)" } },
+                    h("div", { style: S.checkRow },
+                      h("span", { style: { fontSize: 12.5, fontWeight: 500 } }, (e.name || e.id) + " · " + (e.kind || "")),
+                      h("span", { style: S.hint }, e.status || ""),
+                      h("button", { type: "button", style: S.btn, disabled: busy, onClick: function () { manageCall({ action: "memory_op", op: "set_status", args: { id: e.id, status: e.status === "active" ? "disabled" : "active" } }, (e.status === "active" ? "已停用记忆：" : "已启用记忆：") + (e.name || e.id)); } }, e.status === "active" ? "停用" : "启用"),
+                      h("button", { type: "button", style: S.btn, disabled: busy, onClick: function () { setEditData(editing ? null : { kind: "mem", id: e.id, text: e.text || "", name: e.name || "" }); } }, editing ? "取消" : "编辑"),
+                      h("button", { type: "button", style: S.btn, disabled: busy, onClick: function () { manageCall({ action: "memory_op", op: "remove", args: { id: e.id } }, "已删除记忆"); } }, "删除")
+                    ),
+                    h("div", { style: S.hint }, (e.text || "").slice(0, 160)),
+                    editing ? h("div", { style: { marginTop: 6 } },
+                      h("input", { style: Object.assign({}, S.input, { width: "100%", boxSizing: "border-box" }), placeholder: "名称（可空）", value: editData.name, onChange: function (ev) { setEditData(Object.assign({}, editData, { name: ev.target.value })); } }),
+                      h("textarea", { style: Object.assign({}, S.input, { width: "100%", minHeight: 60, marginTop: 4, boxSizing: "border-box" }), value: editData.text, onChange: function (ev) { setEditData(Object.assign({}, editData, { text: ev.target.value })); } }),
+                      h("button", { type: "button", style: S.btnPrimary, disabled: busy, onClick: saveEdit }, "保存记忆")
+                    ) : null
+                  );
+                })
+              ) : null
+            ) : null
+          );
+        }
         body = h("div", { style: S.root },
           h("div", { style: S.header },
             h("span", { style: S.title }, PRODUCT_NAME),
@@ -470,10 +632,12 @@ window.__ModuleLoader__.load({
           h("p", { style: S.desc }, "让 AI 演员住进你的整合包：它会读你的进度、写任务、续故事，也记得你说过的话。这里的改动随时可以改回。"),
           h("div", { style: S.tabs }, categories.map(function (c) {
             return h("button", { key: c.id, type: "button", style: c.id === (active && active.id) ? S.tabActive : S.tab, onClick: function () { setTab(c.id); } }, c.title);
-          })),
+          }).concat([
+            h("button", { key: "manage", type: "button", style: tab === "manage" ? S.tabActive : S.tab, onClick: function () { setTab("manage"); } }, "管理")
+          ])),
           active ? h("div", { style: S.tabHint }, active.hint || active.subtitle || "") : null,
           hasModItems && !modOk ? h("div", { style: S.banner }, "游戏里还没有运行 StoryWeaver，所以「游戏内」的几项暂时只能看默认值；等游戏开起来再回来改。") : null,
-          h("div", { style: S.card },
+          active ? h("div", { style: S.card },
             items.map(function (it, idx) {
               var isLast = idx === items.length - 1;
               if (it.kind === "bool") {
@@ -487,10 +651,11 @@ window.__ModuleLoader__.load({
                 it.desc ? h("div", { style: S.hint }, it.desc) : null
               );
             })
-          ),
+          ) : null,
           roleView,
           diagView,
-          h("div", { style: Object.assign({}, S.actions, { marginTop: 14 }) },
+          manageView,
+          tab === "manage" ? null : h("div", { style: Object.assign({}, S.actions, { marginTop: 14 }) },
             h("button", { type: "button", style: S.btnPrimary, disabled: busy, onClick: save }, busy ? "…" : "保存并生效"),
             h("button", { type: "button", style: S.btn, disabled: busy, onClick: resetDefaults }, "恢复推荐默认值"),
             h("button", { type: "button", style: S.btn, disabled: busy, onClick: test }, "测试游戏连接"),

@@ -4,6 +4,30 @@
 
 ---
 
+## R43 — 管理面板 + 状态卡（2026-12-29）
+
+**目标**（块 8 第 7 轮，goal rev5）：给玩家一个看得见、改得动的管理入口：状态卡（世界/角色/唤醒/记忆统计 + 暂停/静音/停止写作）；世界书 / 剧情书 / 记忆神殿管理面板（查看、编辑、停用、清空、回滚、重建通读）；旧世界数据兼容迁移（旧 learnings.json / story.json 摘要 / 旧版 codex 记录）。
+
+**不做**：不改作者任务书原文与作者世界书条目之外的作者只读区（作者世界书允许启用开关/编辑 AI 自己条目，作者条目保持只读来源）；不重写 R37–R42 的门禁语义；不新增依赖；不做 R44 首启向导/R45 收口；不改历史 DEVLOG。
+
+**验收标准**：管理操作实机可用（查看/编辑/停用/清空/回滚/重建通读各至少一次实机证据）；暂停/静音/停止写作实机生效；旧数据兼容迁移验证；单测 + 实机证据 `docments/evidence/R43-*`。
+
+**改动**：
+- 插件 `lib/index.js` 新增 `POST /api/storyweaver/manage`：`status`（世界/在线/角色/唤醒/播报/写作状态、codex 与 memory 摘要、旧数据 legacy、文件路径）；`pause {on}`/`mute {on}`/`stopWriting {on}` 分别映射 `wakerEnabled`、mod `settings.narration`、三个写作范围开关；`codex`（条目/剧情卷/来源/摘要）、`codex_edit`（名称/类型/关键词/正文/优先级/启用/常驻）、`codex_volume_edit`（卷标题/摘要）、`codex_delete`、`codex_clear {all|worldbook|storybook}`（清空前自动备份 `codex.backup.json`）、`codex_rebuild`（备份后重建空 codex 并重置通读进度 `readNextOffset=0`，下次唤醒自动通读）、`codex_restore`（备份还原）、`memory`/`memory_op`（委派 `runMemoryAction`）、`migrate`（记忆旧数据迁移 + codex 规范化）；修复 `/manage` memory 响应被 status 的统计字段覆盖问题。
+- 插件 `lib/client.js` 新增「管理」页签：状态卡（世界、在线人数、角色、唤醒/播报/写作状态 + 暂停/继续唤醒、静音/恢复播报、停止/恢复写作、刷新）；世界书与剧情书卡（重建通读、清空剧情书、清空全部、从备份恢复、迁移旧数据；词条启用/停用/编辑/删除；剧情卷标题/摘要编辑）；记忆神殿卡（统计、压缩归档、回滚上一次、清空短期、长期条目停用/启用/编辑/删除）；管理页隐藏通用保存栏。`/presets`、7 类设置页与 `describe` 保持 R42 行为。
+- `test/test.mjs` 新增 R43 记忆管理断言 10 项；样本实机脚本 `tools/tmp/r43_manage_test.mjs`。
+
+**验收证据**：
+- `docments/evidence/R43-manage-live-32.txt`：实机 **32/32 PASS**——状态卡；暂停/继续唤醒与 describe `wakerEnabled` 同步；静音/恢复与 mod `settings.narration` 同步；停止/恢复写作与三写作范围同步；世界书词条编辑（启用/文本/关键词/优先级）持久化并可还原；剧情卷标题/摘要编辑；条目删除→备份恢复；清空剧情书/全部→备份恢复（含条目与卷）；重建通读→备份恢复；记忆编辑→回滚、停用→恢复、删除→回滚、清空短期→回滚、压缩归档、旧数据迁移；最终统计回到初始值。测试前备份 `tools/tmp/r43_backup/{codex.json,memory.json}`，结束后 `codex.json`（sha256 `716a79da92c6ce93…`）与 `memory.json`（sha256 `e91a704f93140b64…`）均与备份逐字节一致，清理了测试产生的 `codex.backup.json`。
+- `docments/evidence/R43-plugin-tests.txt`：`node test/test.mjs` → **225 checks passed**。
+- `docments/evidence/R43-dsh-manage.png`：DSH 插件设置页「管理」页签实机截图（状态卡显示 世界 新的世界 / 在线玩家 1 / 角色 防火女 / 唤醒运行中 / 播报正常 / 写作开启；世界书与剧情书「词条 72 · 启用 72 · 剧情卷 56 · 状态：已建立」；记忆神殿）；通过页面按钮点「暂停唤醒」→ 状态卡变为「唤醒：已暂停」、「继续唤醒」出现 → 继续唤醒后「唤醒：运行中」且 mod `/state` 在线。
+- 构建/安装：`index.js`、`client.js`、`test.mjs` 经 `node --check` 与 `node test/test.mjs` 通过；插件 bundle 经 `plugin_manager set_bundle @local/storyweaver-dsh` false→true 重载两次（含 codex summary 修正后）并全部 applied。
+
+**偏差与遗留**：
+- 管理页所有破坏性操作（清空、重建通读）沿用最简实现：不弹二次确认，但执行前自动写 `codex.backup.json` 且可「从备份恢复」；如需更强保护可在 R44 向导/后续增加确认。
+- 自动快照目录里测试产生的 auto-* 目录已清理；`docments/老潘留言.txt` 保持未跟踪、未提交。
+- 重载插件时 better-sidebar 的 `ERR_PACKAGE_PATH_NOT_EXPORTED` 警告为无关噪声。
+
 ## R42 — 玩家向设置重构 + 文案统一「StoryWeaver · AI 导演」（2026-12-29）
 
 **目标**（块 8 第 6 轮，goal rev5）：把两侧设置按玩家问题重构为 7 类（角色 / 何时开口 / 写作范围（四层开关） / 尊重整合包（地图查看、考据严格度） / 播报 / 记忆神殿 / 高级诊断）；F9 配置页可滚动分页；DSH 插件页全量设置 + 连接诊断；共用一份设置清单（名称/默认/说明）；现行文案统一「StoryWeaver · AI 导演」（历史日志不改）；玩家向初始界面不暴露工程词。
