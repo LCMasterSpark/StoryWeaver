@@ -1,6 +1,7 @@
 package com.storyweaver.ftb;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonArray;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -46,6 +47,7 @@ public final class FtbWriteStore {
             JsonObject o = e.getAsJsonObject();
             if (!o.has("version")) o.addProperty("version", 1);
             if (!o.has("chapters") || !o.get("chapters").isJsonObject()) o.add("chapters", new JsonObject());
+            if (!o.has("appendedChapters") || !o.get("appendedChapters").isJsonObject()) o.add("appendedChapters", new JsonObject());
             return o;
         } catch (IOException | RuntimeException e) {
             throw new IllegalStateException("cannot read FTB write manifest " + p + ": " + e.getMessage(), e);
@@ -56,6 +58,7 @@ public final class FtbWriteStore {
         JsonObject o = new JsonObject();
         o.addProperty("version", 1);
         o.add("chapters", new JsonObject());
+        o.add("appendedChapters", new JsonObject());
         return o;
     }
 
@@ -102,6 +105,64 @@ public final class FtbWriteStore {
         audit.addProperty("permission", permission);
         if (snapshot != null && !snapshot.isBlank()) audit.addProperty("snapshot", snapshot);
         if (diff != null) audit.add("diff", diff);
+        try {
+            Files.createDirectories(dir);
+            Files.writeString(auditPath(), GSON.toJson(audit) + "\n", StandardCharsets.UTF_8,
+                    StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        } catch (IOException e) {
+            throw new IllegalStateException("failed to append FTB write audit: " + e.getMessage(), e);
+        }
+        return manifest;
+    }
+
+    /**
+     * R40: records optional child nodes appended to an existing (author or AI) chapter.
+     * Appends to {@code appendedChapters[filename].nodes} and writes one audit line.
+     */
+    public JsonObject recordAppended(String filename, String title, String chapterCode, String permission,
+                                     String snapshot, long timeMs, JsonObject diff, JsonArray nodes, JsonArray anchors) {
+        JsonObject manifest = loadManifest();
+        JsonObject apps = manifest.getAsJsonObject("appendedChapters");
+        JsonElement prevEl = apps.get(filename);
+        JsonObject prev = prevEl != null && prevEl.isJsonObject() ? prevEl.getAsJsonObject() : null;
+        JsonObject entry = new JsonObject();
+        entry.addProperty("filename", filename);
+        entry.addProperty("title", title);
+        entry.addProperty("chapterCode", chapterCode);
+        entry.addProperty("origin", "ai-appended");
+        entry.addProperty("layer", "ai_appended");
+        long created = prev != null && prev.has("createdAtMs") && prev.get("createdAtMs").isJsonPrimitive()
+                ? prev.get("createdAtMs").getAsLong() : timeMs;
+        entry.addProperty("createdAtMs", created);
+        entry.addProperty("updatedAtMs", timeMs);
+        JsonArray merged = new JsonArray();
+        if (prev != null && prev.has("nodes") && prev.get("nodes").isJsonArray()) {
+            for (JsonElement e : prev.getAsJsonArray("nodes")) {
+                JsonObject n = e.isJsonObject() ? e.getAsJsonObject() : null;
+                if (n == null) continue;
+                merged.add(n);
+            }
+        }
+        if (nodes != null) merged.addAll(nodes);
+        entry.add("nodes", merged);
+        if (anchors != null) entry.add("anchors", anchors.deepCopy());
+        apps.add(filename, entry);
+        writeAtomic(manifestPath(), GSON.toJson(manifest) + "\n");
+
+        JsonObject audit = new JsonObject();
+        audit.addProperty("timeMs", timeMs);
+        audit.addProperty("time", Instant.ofEpochMilli(timeMs).toString());
+        audit.addProperty("filename", filename);
+        audit.addProperty("title", title);
+        audit.addProperty("chapterCode", chapterCode);
+        audit.addProperty("operation", "append-node");
+        audit.addProperty("origin", "ai-appended");
+        audit.addProperty("layer", "ai_appended");
+        audit.addProperty("permission", permission);
+        if (snapshot != null && !snapshot.isBlank()) audit.addProperty("snapshot", snapshot);
+        if (diff != null) audit.add("diff", diff);
+        if (nodes != null) audit.add("nodes", nodes.deepCopy());
+        if (anchors != null) audit.add("anchors", anchors.deepCopy());
         try {
             Files.createDirectories(dir);
             Files.writeString(auditPath(), GSON.toJson(audit) + "\n", StandardCharsets.UTF_8,

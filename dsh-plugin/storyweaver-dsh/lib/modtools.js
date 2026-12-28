@@ -201,10 +201,11 @@ export const MOD_TOOLS = [
   },
   {
     name: 'ftb_write_chapter',
-    description: 'Write a NEW FTB Quests chapter file to disk under the FTB Quests quests folder (chapters/<filename>.snbt). This never edits the running quest book by itself: call storyweaver_ftb_reload afterwards so FTB Quests loads it. The plugin auto-creates a snapshot before each write. By default only new chapters and StoryWeaver-owned (AI) chapters can be written; an AI chapter needs overwrite=true to update; overwriting a non-AI original chapter is refused unless ftb.writePermission=all AND confirmOverwriteOriginal=true. Pass group (an existing 16-hex group code from storyweaver_ftb_list_chapters groups) to file the chapter under a chapter group (大章/任务线组), or groupTitle (1-200 chars) to create a new group (it is appended to chapter_groups.snbt; existing groups are never modified); omit both to keep the current group when updating an AI chapter. Dependencies accept existing 16-hex quest codes or same-batch keys; quests accept explicit rewards (validated by mod config limits/whitelist/blacklist/registry) and chapter-level timing defaults; read storyweaver_ftb_guide first. Task types: item {type:"item", item:"minecraft:oak_log", count:4} or checkmark {type:"checkmark"}.',
+    description: 'Write a NEW FTB Quests chapter file, OR append optional child nodes to an existing chapter (R40 append mode: pass appendTo=target chapter filename + quests only, no filename/title/subtitle/overwrite/group fields; each new node must have dependencies containing at least one existing 16-hex quest code of that chapter as anchor; optional=true and hideUntilDepsComplete=true are forced; rejected unless the anchor is completed or visible/startable for a team; four-layer model: author main/side = read-only, AI chapters = updatable, AI-appended nodes = layer ai_appended). Default (no appendTo): write a NEW FTB Quests chapter file to disk under the FTB Quests quests folder (chapters/<filename>.snbt). This never edits the running quest book by itself: call storyweaver_ftb_reload afterwards so FTB Quests loads it. The plugin auto-creates a snapshot before each write. By default only new chapters and StoryWeaver-owned (AI) chapters can be written; an AI chapter needs overwrite=true to update; overwriting a non-AI original chapter is refused unless ftb.writePermission=all AND confirmOverwriteOriginal=true. Pass group (an existing 16-hex group code from storyweaver_ftb_list_chapters groups) to file the chapter under a chapter group (大章/任务线组), or groupTitle (1-200 chars) to create a new group (it is appended to chapter_groups.snbt; existing groups are never modified); omit both to keep the current group when updating an AI chapter. Dependencies accept existing 16-hex quest codes or same-batch keys; quests accept explicit rewards (validated by mod config limits/whitelist/blacklist/registry) and chapter-level timing defaults; read storyweaver_ftb_guide first. Task types: item {type:"item", item:"minecraft:oak_log", count:4} or checkmark {type:"checkmark"}.',
     parameters: {
       type: 'object',
       properties: {
+        appendTo: { type: 'string', pattern: '^[A-Za-z0-9_-]{1,64}$', description: 'R40 append mode: filename of an existing chapter to append optional nodes to (layer ai_appended). Do not pass filename/title/overwrite/group fields in this mode.' },
         filename: { type: 'string', pattern: '^[A-Za-z0-9_-]{1,64}$', description: 'File name without .snbt; letters, digits, _ and - only.' },
         title: { type: 'string', maxLength: 200 },
         subtitle: { type: 'string', maxLength: 200 },
@@ -337,7 +338,7 @@ export const MOD_TOOLS = [
           },
         },
       },
-      required: ['filename', 'title', 'quests'],
+      required: ['quests'],
       additionalProperties: false,
     },
     call: async (mctx, a) => await modCall(mctx, 'POST', '/ftb/chapters', a),

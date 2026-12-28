@@ -1,0 +1,2 @@
+restore {"ok":true,"snapshot":"r40-legacy-test","world":"新的世界","restored":["ftb"],"reloaded":{"ftb":{"ok":true,"command":"ftbquests reload","result":1,"chapters":56,"quests":2206}},"notes":["FTB write manifest reconciled with the restored chapters (legacy snapshot without manifest backup)"]}
+apps [ '373BB3CEC1E561AE' ] [ '4377EC26E6D61C8F', '35BB87E81715C273', '09BCCD614D5AF978' ] chapters has ghost_ai false

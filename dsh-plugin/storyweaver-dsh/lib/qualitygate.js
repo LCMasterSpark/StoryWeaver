@@ -140,6 +140,15 @@ export function validateChapter(chapter, rulesInput = {}) {
   const issues = [];
   if (!isObj(chapter)) return { ok: false, issues: [{ path: '', reason: 'chapter must be an object' }] };
 
+  const appendToRaw = chapter.appendTo;
+  const isAppend = appendToRaw !== undefined && appendToRaw !== null && String(appendToRaw).trim() !== '';
+  const APPEND_FORBIDDEN_CHAPTER_FIELDS = ['filename', 'title', 'subtitle', 'overwrite', 'confirmOverwriteOriginal', 'group', 'groupTitle', 'questLinks', 'alwaysInvisible', 'chapterProgressionMode', 'defaultQuestShape', 'defaultQuestSize', 'defaultHideDependencyLines', 'hideQuestDetailsUntilStartable', 'hideQuestUntilDepsVisible', 'hideQuestUntilDepsComplete', 'defaultRepeatableQuest', 'requireSequentialTasks'];
+  if (isAppend) {
+    if (typeof appendToRaw !== 'string' || !CHAPTER_FILENAME.test(String(appendToRaw).trim())) issues.push({ path: 'appendTo', reason: 'appendTo must be an existing chapter filename matching [A-Za-z0-9_-]{1,64}' });
+    for (const f of APPEND_FORBIDDEN_CHAPTER_FIELDS) {
+      if (chapter[f] !== undefined) issues.push({ path: f, reason: 'append mode only adds optional nodes to an existing chapter: ' + f + ' is not allowed with appendTo' });
+    }
+  } else {
   if (typeof chapter.filename !== 'string' || !CHAPTER_FILENAME.test(chapter.filename)) {
     issues.push({ path: 'filename', reason: 'filename must match [A-Za-z0-9_-]{1,64}' });
   }
@@ -171,6 +180,7 @@ export function validateChapter(chapter, rulesInput = {}) {
   if (hasGroup && hasGroupTitle) {
     issues.push({ path: 'group', reason: 'group and groupTitle are mutually exclusive' });
   }
+  }
 
   if (!Array.isArray(chapter.quests) || chapter.quests.length < 1) {
     issues.push({ path: 'quests', reason: 'quests must contain at least 1 quest' });
@@ -192,6 +202,16 @@ export function validateChapter(chapter, rulesInput = {}) {
   chapter.quests.slice(0, 100).forEach((q, i) => {
     const p = `quests[${i}]`;
     if (!isObj(q)) return;
+    if (isAppend) {
+      if (q.code !== undefined || q.id !== undefined) issues.push({ path: p, reason: 'append mode only adds new nodes: code/id cannot be set' });
+      if (q.optional !== undefined && q.optional !== true) issues.push({ path: `${p}.optional`, reason: 'appended nodes must be optional=true (optional=false is not allowed)' });
+      if (q.hideUntilDepsComplete === false) issues.push({ path: `${p}.hideUntilDepsComplete`, reason: 'appended nodes are always hidden until dependencies complete (false is not allowed)' });
+      if (!Array.isArray(q.dependencies) || q.dependencies.length < 1) {
+        issues.push({ path: `${p}.dependencies`, reason: 'appended nodes must depend on at least one existing quest code (anchor) of the target chapter' });
+      } else if (!q.dependencies.some((d) => typeof d === 'string' && /^[0-9A-Fa-f]{16}$/.test(d))) {
+        issues.push({ path: `${p}.dependencies`, reason: 'appended nodes need at least one 16-hex anchor quest code from the target chapter' });
+      }
+    }
     if (!nonEmptyString(q.title)) issues.push({ path: `${p}.title`, reason: 'quest title is required' });
     else if (q.title.length > 200) issues.push({ path: `${p}.title`, reason: 'quest title must be <= 200 chars' });
     if (nonEmptyString(q.title)) {
@@ -284,6 +304,7 @@ export function validateChapter(chapter, rulesInput = {}) {
         const maxPerQuest = rules.maxPerQuest ?? DEFAULT_RULES.maxPerQuest;
         if (q.rewards.length > maxPerQuest) issues.push({ path: `${p}.rewards`, reason: `too many rewards (max ${maxPerQuest} per quest)` });
         q.rewards.slice(0, 64).forEach((r, k) => validateReward(r, `${p}.rewards[${k}]`, rules, issues));
+        if (isAppend && rules.appendRewardsEnabled === false && Array.isArray(q.rewards) && q.rewards.length > 0) issues.push({ path: `${p}.rewards`, reason: 'append rewards are disabled by appendRewardsEnabled=false' });
       }
     }
   });

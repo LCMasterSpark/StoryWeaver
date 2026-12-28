@@ -1,0 +1,18 @@
+=== mod state ===
+{'world': '新的世界', 'playerCount': 1, 'latestSeq': 2, 'ticks': 254}
+server /ftb/chapters: 56 chapters; 373 target: {'filename': '373BB3CEC1E561AE', 'title': '序章:拉普拉斯', 'origin': 'author', 'layer': 'ai_appended', 'questCount': 17, 'appendedNodeCount': 3}
+appendedNodes: [('4377EC26E6D61C8F', '余烬后的低语'), ('35BB87E81715C273', '尚未启程的门'), ('09BCCD614D5AF978', '炉火余温里的下一步')]
+progress: 2206 quests; completed 19
+node 4377EC26E6D61C8F 余烬后的低语 unlocked True completed False
+node 35BB87E81715C273 尚未启程的门 unlocked False completed False
+node 09BCCD614D5AF978 炉火余温里的下一步 unlocked False completed False
+live manifest appendedChapters: {'373BB3CEC1E561AE': ['4377EC26E6D61C8F', '35BB87E81715C273', '09BCCD614D5AF978']}
+audit lines: 19 last: {"timeMs":1798472073682,"time":"2026-12-28T15:34:33.682Z","operation":"restore-snapshot","snapshot":"r40-legacy-test","scopes":["ftb"],"world":"新的世界"}
+snapshot r40-ai-pre exists True files ['ftb\\quests', 'ftb\\storyweaver-manifest.json']
+  manifest backup nodes: ['4377EC26E6D61C8F', '35BB87E81715C273', '09BCCD614D5AF978']
+snapshot r40-legacy-test exists False files -
+snapshot dir: auto-373BB3CEC1E561AE-20261228-232955
+snapshot dir: r40-ai-pre
+
+=== plugin describe (excerpt) ===
+{'appendRewardsEnabled': True, 'runDir': 'D:/PCL/.minecraft/versions/逆转未来2.3.3', 'codexAutoBuild': True, 'qualityGateRetries': 2, 'learningEnabled': True}

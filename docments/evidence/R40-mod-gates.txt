@@ -1,0 +1,172 @@
+Picked up JAVA_TOOL_OPTIONS: -Djava.net.preferIPv4Stack=true -Djava.io.tmpdir=D:/JAVA项目/tools/tmp
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.8.2/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+Configuration on demand is an incubating feature.
+
+> Configure project :
+Java: 17.0.21.1, JVM: 17.0.21.1+2 (Eclipse Adoptium), Arch: amd64
+Picked up JAVA_TOOL_OPTIONS: -Djava.net.preferIPv4Stack=true -Djava.io.tmpdir=D:/JAVA项目/tools/tmp
+Minecraft Maven is up-to-date, took 0:00.870
+
+> Task :compileJava
+D:\JAVA项目\拼好整合包\mod\src\main\java\com\storyweaver\ftb\FtbQuests.java:1740: 警告: [removal] ResourceLocation 中的 ResourceLocation(String) 已过时, 且标记为待删除
+            ResourceLocation rl = new ResourceLocation(id);
+                                  ^
+D:\JAVA项目\拼好整合包\mod\src\main\java\com\storyweaver\StoryWeaverMod.java:34: 警告: [removal] ModLoadingContext 中的 get() 已过时, 且标记为待删除
+        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, StoryWeaverConfig.SPEC);
+                         ^
+2 个警告
+
+> Task :processResources UP-TO-DATE
+> Task :classes
+> Task :jar
+> Task :compileTestJava UP-TO-DATE
+> Task :processTestResources NO-SOURCE
+> Task :testClasses UP-TO-DATE
+
+> Task :test
+Picked up JAVA_TOOL_OPTIONS: -Djava.net.preferIPv4Stack=true -Djava.io.tmpdir=D:/JAVA项目/tools/tmp
+
+BridgeServerParseTest > parseIdAcceptsNumbersAndRejectsGarbage PASSED
+
+BridgeServerParseTest > parseQueryDecodesPairsAndMissingValues PASSED
+
+BridgeServerParseTest > round2RoundsToTwoDecimals PASSED
+
+BridgeServerParseTest > intFieldDefaultsClampsAndRejects PASSED
+
+BridgeServerParseTest > parseLongFallsBackOnBadOrBlankInput PASSED
+
+BridgeServerParseTest > stringFieldHandlesMissingNullAndWrongType PASSED
+
+AuthTest > randomTokenIs32HexAndUnique PASSED
+
+AuthTest > tokenComparisonRejectsEmptyAndMismatch PASSED
+
+AuthTest > authorizedUsesAuthorizationHeader PASSED
+
+AuthTest > bearerParsing PASSED
+
+ChatPolicyTest > prefixStripsTriggerOnceAndKeepsOtherLinesOut PASSED
+
+ChatPolicyTest > allAcceptsAnyNonBlankLine PASSED
+
+ChatPolicyTest > defaultModeIsPrefix PASSED
+
+ChatPolicyTest > offIgnoresEverything PASSED
+
+EventSamplerTest > rolloverReportsSuppressedAndResetsWindow PASSED
+
+EventSamplerTest > allowsWithinCapAndSuppressesOverflow PASSED
+
+EventSamplerTest > unlimitedWhenCapIsZero PASSED
+
+EventStoreTest > seqIsMonotonicAndSinceFilters PASSED
+
+EventStoreTest > eventDataIsCopiedAndImmutable PASSED
+
+EventStoreTest > limitAndRingEviction PASSED
+
+EventStoreTest > capacityMustBePositive PASSED
+
+NarrationLimiterTest > chatTriggerStripsPrefixAndTrims PASSED
+
+NarrationLimiterTest > cooldownBlocksUntilWindowElapses PASSED
+
+NarrationLimiterTest > perMinuteSlidesOverASixtySecondWindow PASSED
+
+NarrationLimiterTest > disabledLimitsAndReset PASSED
+
+ChapterGroupsTest > appendsEntryAndKeepsExistingText PASSED
+
+ChapterGroupsTest > parsesExistingGroups PASSED
+
+ChapterGroupsTest > escapesAndUnescapesQuotesAndBackslashes PASSED
+
+ChapterGroupsTest > appendCreatesTemplateWhenFileMissing PASSED
+
+FtbQuestsHelpersTest > resolveQuestTargetFindsExistingCodeOrChapterKey PASSED
+
+FtbQuestsHelpersTest > escEscapesQuotesBackslashAndControlChars PASSED
+
+FtbQuestsHelpersTest > normCodeTrimsAndUppercases PASSED
+
+FtbQuestsHelpersTest > hexIsSixteenUppercaseDigits PASSED
+
+FtbWriteStoreTest > corruptManifestFailsLoudly PASSED
+
+FtbWriteStoreTest > manifestTracksOwnershipAndAuditAppends PASSED
+
+FtbWriteStoreTest > recordAppendedTracksNodesAcrossCalls PASSED
+
+ItemCatalogTest > rewardItemListSortsByUsesAndBuildReportsMatched PASSED
+
+ItemCatalogTest > filtersByNamespaceQueryAndLimit PASSED
+
+ItemCatalogTest > namespaceSummarySortsByCountThenId PASSED
+
+ItemCatalogTest > registryBuildsFilteredCatalogWithoutRewards PASSED
+
+QuestGraphValidatorTest > rejectsMinGreaterThanDependencyCount PASSED
+
+QuestGraphValidatorTest > rejectsCycle PASSED
+
+QuestGraphValidatorTest > rejectsInvalidFields PASSED
+
+QuestGraphValidatorTest > rejectsSelfDependency PASSED
+
+QuestGraphValidatorTest > resolvesExistingCodeAndSameBatchKey PASSED
+
+QuestGraphValidatorTest > rejectsUnknownDependency PASSED
+
+QuestGraphValidatorTest > rejectsDuplicateCodeAndKey PASSED
+
+RewardRulesTest > enforcesItemBlacklistAndWhitelist PASSED
+
+RewardRulesTest > autoclaimDefaultsAndValidates PASSED
+
+RewardRulesTest > rejectsCommandCustomStageAndUnknownTypes PASSED
+
+RewardRulesTest > enforcesNumericLimits PASSED
+
+SnbtAppenderTest > rejectsMissingOrUnclosedList PASSED
+
+SnbtAppenderTest > appendsToNonEmptyListWithoutTouchingOriginalBytes PASSED
+
+SnbtAppenderTest > ignoresBracketsInsideStrings PASSED
+
+SnbtAppenderTest > appendsToEmptyList PASSED
+
+StoryBookReloadTest > reloadPicksUpValidDiskChangesAndStaysUsable PASSED
+
+StoryBookReloadTest > reloadRejectsInvalidJsonAndKeepsTheOldBook PASSED
+
+StoryBookReloadTest > reloadRejectsNonObjectAndMissingFile PASSED
+
+StoryBookTest > invalidArgumentsAreRejected PASSED
+
+StoryBookTest > newBookHasDefaultsAndStampsEventSeq PASSED
+
+StoryBookTest > corruptFileStartsFreshBookButReloadKeepsOldOne PASSED
+
+StoryBookTest > addSummaryCapsAtMaxSummaries PASSED
+
+StoryBookTest > openChapterClosesPreviousAndIncrementsId PASSED
+
+StoryBookTest > setWorldviewPersistsAndGetReturnsCopy PASSED
+
+> Task :spotbugsMain
+Picked up JAVA_TOOL_OPTIONS: -Djava.net.preferIPv4Stack=true -Djava.io.tmpdir=D:/JAVA项目/tools/tmp
+
+> Task :checkstyleMain
+
+[Incubating] Problems report is available at: file:///D:/JAVA%E9%A1%B9%E7%9B%AE/%E6%8B%BC%E5%A5%BD%E6%95%B4%E5%90%88%E5%8C%85/mod/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.8.2/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 27s
+7 actionable tasks: 5 executed, 2 up-to-date

@@ -100,6 +100,7 @@ const modUrl = 'http://127.0.0.1:' + server.address().port;
     check('ftb_guide covers R33 chapter groups', guide.includes('chapter group') && guide.includes('groupTitle') && guide.includes('大章'), guide.includes('groupTitle'));
     check('ftb_guide covers R34 entity catalog', guide.includes('storyweaver_ftb_list_entities') && guide.includes('实体') && guide.includes('R34'), guide.slice(0, 80));
     check('ftb_guide covers R39 recall injection', guide.includes('storyweaver_recall') && guide.includes('检索注入') && guide.includes('lockedWorldbook'), guide.includes('检索注入'));
+    check('ftb_guide covers R40 four-layer append model', guide.includes('四层内容模型') && guide.includes('appendTo') && guide.includes('ai_appended') && guide.includes('appendRewardsEnabled'), guide.slice(-200));
     const litems = await callModTool(mctx, 'ftb_list_items', { namespace: 'modpack', q: 'shard', limit: 5 });
     const litemsJson = JSON.parse(litems);
     const litemsCall = mod.calls.filter((c) => c.path === '/ftb/items').pop();
@@ -113,6 +114,7 @@ const modUrl = 'http://127.0.0.1:' + server.address().port;
     check('ftb_write_chapter schema exposes R27 fields', ['key', 'dependencies', 'dependencyRequirement', 'minRequiredDependencies', 'maxCompletableDeps', 'invisibleUntilTasks', 'optional', 'canRepeat', 'repeatCooldown', 'requireSequentialTasks', 'progressionMode', 'hideUntilDepsComplete', 'hideUntilDepsVisible', 'hideDetailsUntilStartable', 'questLinks'].every((k) => k in qprops || k === 'questLinks') && 'questLinks' in wspec.parameters.properties && 'confirmOverwriteOriginal' in wspec.parameters.properties, Object.keys(qprops));
     check('ftb_write_chapter schema exposes R28 fields', 'rewards' in qprops && 'alwaysInvisible' in wspec.parameters.properties && 'chapterProgressionMode' in wspec.parameters.properties && 'defaultQuestSize' in wspec.parameters.properties && 'hideQuestUntilDepsComplete' in wspec.parameters.properties, Object.keys(wspec.parameters.properties).slice(-12));
     check('ftb_write_chapter schema exposes R33 group fields', wspec.parameters.properties.group.pattern === '^[0-9A-Fa-f]{16}$' && wspec.parameters.properties.groupTitle.maxLength === 200, wspec.parameters.properties.group);
+    check('ftb_write_chapter schema exposes R40 append mode', 'appendTo' in wspec.parameters.properties && wspec.parameters.properties.appendTo.pattern === '^[A-Za-z0-9_-]{1,64}$' && Array.isArray(wspec.parameters.required) && wspec.parameters.required.includes('quests') && !wspec.parameters.required.includes('filename'), wspec.parameters.required);
   }
 
   const st = await callModTool(mctx, 'get_state', {});
@@ -167,6 +169,11 @@ const modUrl = 'http://127.0.0.1:' + server.address().port;
   fs.writeFileSync(path.join(questsDir, 'data.snbt'), '{version:13}');
   fs.writeFileSync(path.join(questsDir, 'chapters', 'orig.snbt'), '{orig:1}');
   fs.writeFileSync(configFile, 'token = "testtoken"\n');
+  const ftbStoreDir = path.join(tmpRun, 'saves', 'TestWorld', 'ftbquests');
+  const storeManifestFile = path.join(ftbStoreDir, 'storyweaver-manifest.json');
+  fs.mkdirSync(ftbStoreDir, { recursive: true });
+  const manifestV1 = { version: 1, chapters: {}, appendedChapters: { orig: { filename: 'orig', nodes: [{ code: 'AAA1' }] } } };
+  fs.writeFileSync(storeManifestFile, JSON.stringify(manifestV1));
 
   const mctx = { modUrl, token: mod.token, runDir: tmpRun, snapshotRoot: path.join(tmpRun, '.snapshots') };
   const callSnap = async (name, args) => {
@@ -186,6 +193,7 @@ const modUrl = 'http://127.0.0.1:' + server.address().port;
   fs.rmSync(path.join(questsDir, 'chapters', 'orig.snbt'));
   fs.writeFileSync(path.join(questsDir, 'chapters', 'new.snbt'), '{new:1}');
   fs.writeFileSync(configFile, 'token = "changed"\n');
+  fs.writeFileSync(storeManifestFile, JSON.stringify({ version: 1, chapters: {}, appendedChapters: { orig: { filename: 'orig', nodes: [{ code: 'AAA1' }, { code: 'NEW2' }] } } }));
 
   const before = mod.storyReloads;
   const r1 = await callSnap('snapshot_restore', { snapshot: 'pre-r22', scopes: ['story'] });
@@ -194,9 +202,27 @@ const modUrl = 'http://127.0.0.1:' + server.address().port;
 
   const ftbBefore = mod.ftbReloads;
   const r2 = await callSnap('snapshot_restore', { snapshot: 'pre-r22' });
-  check('full restore ok', r2.ok && r2.restored.length === 3 && r2.reloaded.ftb.result === 1 && r2.notes.length === 1, r2);
+  check('full restore ok', r2.ok && r2.restored.length === 3 && r2.reloaded.ftb.result === 1 && r2.notes.length === 2, r2);
   check('full restore files', fs.existsSync(path.join(questsDir, 'chapters', 'orig.snbt')) && !fs.existsSync(path.join(questsDir, 'chapters', 'new.snbt')) && fs.readFileSync(configFile, 'utf8').includes('testtoken'));
   check('full restore reloads ftb once', mod.ftbReloads === ftbBefore + 1);
+  check('full restore brings back FTB write manifest', fs.readFileSync(storeManifestFile, 'utf8') === JSON.stringify(manifestV1));
+  const auditLines = fs.readFileSync(path.join(ftbStoreDir, 'storyweaver-audit.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  check('restore appends one audit line', auditLines.length === 1 && auditLines[0].operation === 'restore-snapshot' && auditLines[0].snapshot === 'pre-r22', auditLines);
+
+  // legacy snapshot (no manifest backup): reconcile live manifest against restored chapters
+  const legacySrc = path.join(tmpRun, '.snapshots', 'TestWorld', 'legacy');
+  fs.mkdirSync(path.join(legacySrc, 'ftb'), { recursive: true });
+  fs.writeFileSync(path.join(questsDir, 'chapters', 'orig.snbt'), '{id: "813712", code: "KEEP01"}');
+  fs.cpSync(questsDir, path.join(legacySrc, 'ftb', 'quests'), { recursive: true });
+  fs.writeFileSync(path.join(legacySrc, 'manifest.json'), JSON.stringify({ version: 1, name: 'legacy', world: 'TestWorld', createdAtMs: Date.now(), scopes: ['story', 'ftb', 'config'] }));
+  fs.writeFileSync(storeManifestFile, JSON.stringify({
+    version: 1,
+    chapters: { orig: { filename: 'orig' }, ghost: { filename: 'ghost' } },
+    appendedChapters: { orig: { filename: 'orig', nodes: [{ code: 'KEEP01' }, { code: 'GONE02' }] }, gone: { filename: 'gone', nodes: [{ code: 'NOPE99' }] } },
+  }));
+  const r3 = await callSnap('snapshot_restore', { snapshot: 'legacy', scopes: ['ftb'] });
+  const m2 = JSON.parse(fs.readFileSync(storeManifestFile, 'utf8'));
+  check('legacy snapshot manifest reconciled', r3.ok && m2.appendedChapters.orig.nodes.length === 1 && m2.appendedChapters.orig.nodes[0].code === 'KEEP01' && !m2.appendedChapters.gone && !m2.chapters.ghost && !!m2.chapters.orig, { r3, m2 });
 
   await assert.rejects(() => callSnap('snapshot_restore', { snapshot: 'nope' }), /snapshot not found: nope \(world TestWorld\)/);
   await assert.rejects(() => callSnap('snapshot_restore', { snapshot: 'pre-r22', scopes: ['bogus'] }), /scopes must be a non-empty array of: story, ftb, config/);
@@ -428,6 +454,18 @@ function makeClient() {
   check('quality gate rejects group + groupTitle together', badGroup2.ok === false && badGroup2.issues.some((i) => /mutually exclusive/.test(i.reason)), badGroup2.issues);
   const okGroup = validateChapter({ filename: 'x', title: 'X', groupTitle: '新大章', quests: [{ title: 'A', tasks: [{ type: 'checkmark' }] }] }, DEFAULT_RULES);
   check('quality gate accepts groupTitle', okGroup.ok === true, okGroup.issues);
+  const appendGood = validateChapter({ appendTo: 'after_dawn', quests: [{ key: 'extra', title: '多留一盏灯', dependencies: ['13595E776D0E7DE5'], tasks: [{ type: 'checkmark' }] }] }, DEFAULT_RULES);
+  check('quality gate accepts R40 append payload', appendGood.ok === true, appendGood.issues);
+  const appendBadFields = validateChapter({ appendTo: 'after_dawn', filename: 'x', quests: [{ title: 'A', dependencies: ['13595E776D0E7DE5'], tasks: [{ type: 'checkmark' }] }] }, DEFAULT_RULES);
+  check('quality gate rejects chapter fields in append mode', appendBadFields.ok === false && appendBadFields.issues.some((it) => it.path === 'filename'), appendBadFields.issues);
+  const appendBadAnchor = validateChapter({ appendTo: 'after_dawn', quests: [{ title: 'A', dependencies: ['extra_key'], tasks: [{ type: 'checkmark' }] }] }, DEFAULT_RULES);
+  check('quality gate rejects append nodes without an anchor 16-hex code', appendBadAnchor.ok === false && appendBadAnchor.issues.some((it) => it.path.endsWith('.dependencies')), appendBadAnchor.issues);
+  const appendBadFlag = validateChapter({ appendTo: 'after_dawn', quests: [{ title: 'A', dependencies: ['13595E776D0E7DE5'], optional: false, hideUntilDepsComplete: false, tasks: [{ type: 'checkmark' }] }] }, DEFAULT_RULES);
+  check('quality gate rejects append node optional/hide false flags', appendBadFlag.ok === false && appendBadFlag.issues.length >= 2, appendBadFlag.issues);
+  const appendBadRewards = validateChapter({ appendTo: 'after_dawn', quests: [{ title: 'A', dependencies: ['13595E776D0E7DE5'], rewards: [{ type: 'xp', xp: 5 }], tasks: [{ type: 'checkmark' }] }] }, { ...DEFAULT_RULES, appendRewardsEnabled: false });
+  check('quality gate rejects append rewards when disabled', appendBadRewards.ok === false && appendBadRewards.issues.some((it) => it.path.endsWith('.rewards')), appendBadRewards.issues);
+  const appendBadCode = validateChapter({ appendTo: 'after_dawn', quests: [{ code: 'AAAAAAAAAAAAAAAA', title: 'A', dependencies: ['13595E776D0E7DE5'], tasks: [{ type: 'checkmark' }] }] }, DEFAULT_RULES);
+  check('quality gate rejects code/id in append mode', appendBadCode.ok === false, appendBadCode.issues);
 
   const loTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sw-dsh-learn-'));
   const lf = learningFileFor(loTmp, 'LearnWorld');

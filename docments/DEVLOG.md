@@ -4,6 +4,37 @@
 
 ---
 
+## R40 — 四层内容模型 + 追加节点（2026-12-28）
+
+**目标**（块 8 第 4 轮，goal rev5）：把任务书四层内容模型（作者主线/作者支线只读；AI 自写支线；AI 追加节点）的规则贯通 prompt / guide / schema / 质量门 / 工具；向作者章末尾追加可选子节点：锚点必须是在该章已完成 或 依赖已满足+任务可见可开始；只增不改原文、锚点完成前隐藏、强制 optional、追加奖励有配置开关；快照 / diff / 审计 / 回滚一致；样本实机 + 单测证据。
+
+**不做**：不改写/不删除作者原节点与原文，不修改作者章节标题/副标题/章节级字段/分组；不覆盖非 AI 作者章（沿用 R27 拒绝）；不提前追加（未满足锚点的节点保持隐藏）；无新依赖；不改 R27/R28 写安全与奖励/时机语义；不触发 waker 自动通读；S7 / AI ADD MODS 不在本轮。
+
+**验收标准**：样本追加成功且 diff 仅新增（removed=0 changed=0）；未解锁/未完成锚点、改原节点被拒；锚点完成后可见；快照/审计/回滚一致；JUnit + 插件测试全过 + 实机证据 `docments/evidence/R40-*`。
+
+**改动**：
+- mod（Forge 1.20.1）：
+  - `ftb/SnbtAppender.java`（新增）：括号/字符串感知定位 `quests: [...]` 列表，把新节点片段插到列表末尾，保留原文与既有节点；覆盖空列表/单行/多行/含 `[` `]` 字符串（`SnbtAppenderTest` 4 例）。
+  - `ftb/FtbQuests.java`：`writeChapter` 支持 `appendTo`（文件名/16hex；仅作者章或 AI 章；拒章节级字段、`optional=false`、`hideUntilDepsComplete=false`、缺锚点、未知锚点/依赖、重名）；强制 `optional=true` + `hide_until_deps_complete=true`；锚点需在本章 completed 或 visible+startable（任一队）；只追加到 `chapters/<appendTo>.snbt`；`chapters()/book()` 输出 `origin`、`layer`（author/ai/ai_appended）、`questCount`、`appendedNodeCount`、`appendedNodes`（来自 manifest）。
+  - `ftb/FtbWriteStore.java`：`recordAppended` 累积 `appendedChapters[filename].nodes` + audit `append-node`（origin `ai-appended`）；保留 `chapters` 归属与旧审计。
+  - `bridge/BridgeServer.java`：`/ftb/chapters`、`/ftb/book` 传 server 上下文（含 manifest 元数据）；清理 SpotBugs 报告的无用对象/私有方法。
+  - 门禁：JUnit **64/64**；Checkstyle/SpotBugs 0；JDK17 手动 renamer 产 `storyweaver-0.2.0-beta.jar`（149218 B）部署样本。证据 `R40-mod-gates.txt`。
+- 插件（`dsh-plugin/storyweaver-dsh`）：
+  - `lib/qualitygate.js`：append 模式校验（`appendTo`；拒 18 个章节级字段；quest 内拒 code/id；`optional` 必须 true；`hideUntilDepsComplete=false` 拒；`dependencies` 至少 1 个 16 位 hex 锚点；`appendRewardsEnabled=false` 时拒 rewards）。
+  - `lib/modtools.js`：`ftb_write_chapter` schema 增 `appendTo`（`^[A-Za-z0-9_-]{1,64}$`），required 改 `['quests']`；结果含 mode/filename/diff/manifest/audit/snapshot。
+  - `lib/index.js`：新配置 `appendRewardsEnabled`（默认 true）；质量门传参；append 配额/自动快照以 `appendTo` 为键（写前自动快照失败即中止）。
+  - `lib/snapshots.js`：`snapshot_create` 额外备份 `saves/<world>/ftbquests/storyweaver-manifest.json` 到快照 `ftb/`；`snapshot_restore`（ftb scope）还原该 manifest（有备份）或按恢复后的章节文件裁剪 live manifest（legacy 快照无备份），并向 `storyweaver-audit.jsonl` 追加 `restore-snapshot` 审计（append-only）。
+  - `lib/ftbguide.js`【四层内容模型（R40）】+ appendTo 示例；`lib/waker.js` 主指令前加四层模型与 appendTo 规则行；`cordis.patch.yml` 默认值 + persona 四层模型段。
+  - `test/test.mjs`：新增 R40 guide/schema/qualitygate append/快照 manifest 等断言 → **188 checks passed**（`R40-plugin-tests.txt`）。
+
+**验收证据**（`docments/evidence/R40-*`）：
+- HTTP 实机（`R40-http-live.txt` / `R40-http-result.json`，`r40_http_test.py` **43/43 PASS**）：目标作者章 `373BB3CEC1E561AE`（序章:拉普拉斯，14 题）；9 类负向全拒且原文件 sha 不变（缺锚点、章节级字段、optional=false、hide=false、未解锁锚点 `686F5A5D74559182`、重名、未知 appendTo、未知依赖、覆盖作者章 non-AI）；正向追加 3 节点（`4377EC26E6D61C8F` 余烬后的低语 锚 DONE `3B585DE77EC6BEBD`；`35BB87E81715C273` 尚未启程的门 锚 AVAIL `3FB8ABB5E2EBBD87`；`09BCCD614D5AF978` 炉火余温里的下一步 链式依赖）；diff added 3 / removed 0 / changed 0；原文前后缀保留；manifest 3 节点、audit append-node、reload 后 target layer `ai_appended` / questCount 17 / appendedNodeCount 3；progress 2203→2206（DONE 锚点节点 unlocked=true 未完成；AVAIL 锚点节点 unlocked=false 隐藏；串联隐藏）；book 翻页可见。
+- AI 工具流（`R40-ai-flow.txt`，两段会话 transcript）：会话 1：`storyweaver_snapshot_create{r40-ai-pre}` → `storyweaver_ftb_guide` → `storyweaver_ftb_write_chapter{appendTo:"373BB3CEC1E561AE", quests:[炉火旁的新约定 key r40_ai_next]}` 成功（mode append，quest code `365F46A115DD513A`；自动快照 `auto-373BB3CEC1E561AE-20261228-232955` 含 manifest 备份）；会话 2：`storyweaver_ftb_reload`（56 章 2207 题，target appendedNodeCount 4）→ `storyweaver_snapshot_restore{r40-ai-pre}` → target 回到 questCount 17 / appendedNodeCount 3、progress 2206、`365F46A115DD513A` 消失、manifest 3 节点、audit 追加 `restore-snapshot`（`R40-live-state.txt` 复核）。
+- legacy 快照对账实机（`R40-legacy-rollback.txt`）：复制 `r40-ai-pre` 去 manifest 备份造 `r40-legacy-test`，向 live manifest 注入 `ghost_chapter`/`ghost_ai` 与假节点 `FAKE000000000000`；`snapshot_restore{r40-legacy-test, scopes:["ftb"]}` → note `FTB write manifest reconciled with the restored chapters (legacy snapshot without manifest backup)`、reload 56 章 / 2206 题、manifest 只剩 373 章真节点 3 个、ghost 清空；临时快照已删。
+- 回归：JUnit 64（0 fail）、Checkstyle/SpotBugs 0、插件 188 checks。
+
+**偏差与遗留**：① 样本任务 `1577B8F8B49ABE2E` 是维度任务（访问 minecraft:overworld），reload 后自动 completed，不能作 AVAIL 锚点——首次 HTTP 测试失败后从 `r40_orig_373BB3.snbt` 还原原章并清理 manifest/audit，改锚 `3FB8ABB5E2EBBD87` 重跑 43/43；② R17–R39 旧快照无 manifest 备份，仅用 `r40-ai-pre` 副本构造 legacy 快照实机验证裁剪，未真实回滚早期快照（避免回退样本进度）；③ AI 写 append 后返回 `reloaded=false`，实时任务书需再调 `ftb_reload`（或重开）刷新，后续 R43 管理面板可补自动 reload；④ 版本号/打包统一留到 R45。
+
 ## R39 — 世界书式检索注入（2026-12-28）
 
 **目标**：每次 waker 唤醒时按「世界书（Lorebook）」方式检索注入——常驻（世界总览/常驻条目）+ 关键词命中的已解锁世界书条目 + 近期/相关的 active AI 记忆，按条数/字符预算（默认 4000）裁剪；每条带「来源 + 作者世界书/AI 记忆 + 剧透等级」标签；新增 `storyweaver_recall` 工具；waker 接入；实机验证玩家消息命中关键词时相关条目进入提示。
@@ -1366,6 +1397,7 @@
 - 2026-12-28 用户 m13583：完善 CI 流程 + 重写 GitHub 主页（README 结构：简介 → 使用与效果截图 → 系统介绍）；不改版本与代码逻辑；ci.yml 增 wrapper 校验/多 JDK/报告上传/package 产物，新增 release.yml 推 tag 自动建 Release（可手动 dispatch）。
 - 2026-12-28 用户要求：主页声明「FTB 附属」——StoryWeaver 是 FTB Quests 的非官方附属（unofficial add-on），与 FTB 团队无关联、未获背书；FTB/FTB Quests/FTB Teams/FTB Library 商标版权归 FTB Team，本仓库仅 MIT 代码与依赖关系说明。
 - 2026-12-28 块 8（R37–R45）编排与开工（用户 m13806/m13810/m13811/m13814/m13815）：产品化：StoryWeaver · AI 导演。R37 世界书+剧情书；R38 记忆神殿；R39 世界书式检索注入；R40 四层内容模型+追加节点；R41 剧透/文风门+7角色卡+试听；R42 两侧设置重构+文案清扫；R43 管理面板+状态卡；R44 首启向导+一键善后；R45 轻度玩家验收+0.3.0-beta+收口。不强行卡五轮；默认值（m13814）：版本 0.3.0-beta、默认角色防火女、写作范围默认四层全开、追加节点默认允许小奖励可关、默认话量标准、首次通读首次进世界自动触发可跳过可重建、检索先关键词+标签。附加任务（m13815，不占轮次）：README 声明效果取决于所用 LLM（基准模型 deepseek-v4.1-flash-1214）且质量天然浮动。
+- 2026-12-28 用户 m14819 纠正 R41 角色卡口径：防火女按《黑暗之魂3》防火女的设定与气质做、不并抽象派；写清新增/删除——新增「网文系统风」「空角色（自定义起点）」，删除「安静低打扰」「抽象派」，「长线史诗」并入「守夜人」不再单列，保留「炉边陪伴」「硬核挑战」「DEV」，默认角色仍为防火女；同步更新 goal 目标文本（goal-0506cf5a… rev5）与 PLAN R41 行；实现 R41 时按此口径改写 presets 与角色卡文档。
 - 2026-12-28 用户 m13806/m13810：世界书=作者只读（参考酒馆 Lorebook），剧情书=主线/支线/教程分类与实时进度，记忆神殿=AI 可写（R38）；"设定书"称呼改为"世界书"。
 - 2026-12-28 用户 m13811：块 8 不强行卡 5 轮；m13814：默认值确认并附加 LLM 效果声明任务；m13815：开工。
 - 2026-12-28 R38：记忆神殿落盘 `runDir/saves/<world>/storyweaver/memory.json`（AI 可写、三层 + 历史回滚），作者 codex.json 保持只读；旧 learnings/story 摘要以幂等 migrate 复制导入，旧经验库文件不删；R39 检索注入将从 memory+codex 统一取。

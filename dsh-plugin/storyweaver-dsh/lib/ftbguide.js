@@ -130,4 +130,14 @@ quests: [ 任务… ]（1–100 个）。
 - 每轮唤醒 prompt 含【检索注入（R39）】：只注入已解锁（无前置/前置已解锁）的世界书条目与 active 的 AI 记忆，按关键词+常驻+预算(默认 4000)裁剪；解锁进度未知时不注入依赖前置的条目。
 - 需要更多上下文时可调用 storyweaver_recall（query、limit、budget、includeWorldbook、includeMemory）；返回带标签的 worldbook/memories 及 counts（lockedWorldbook 即被剧透/未解锁过滤掉的条目数）。
 - 作者世界书/剧情书只读；AI 记忆由 storyweaver_memory 写入，仅 active 长期与近期短期会进入检索。
+
+【四层内容模型（R40）】
+- 任务书分四层：作者主线 / 作者支线（origin=author，只读，原节点不可改写）、AI 自写支线（origin=ai，StoryWeaver 归属，可 overwrite=true 改写）、AI 追加节点（layer=ai_appended，只向原章节末尾追加可选子节点）。
+- 向作者章节追加可选子节点：调用 storyweaver_ftb_write_chapter 时传 appendTo（目标章节 filename，可用 storyweaver_ftb_list_chapters 查）+ quests；不要传 filename/title/subtitle/overwrite/confirmOverwriteOriginal/group/groupTitle/questLinks 或任何章节级时机字段。
+- 每个追加节点：必须有 dependencies，其中至少一个是「目标章节现有任务的 16-hex code」（锚点，用 storyweaver_ftb_list_quests?code=查）；系统强制 optional=true、hideUntilDepsComplete=true（锚点完成前隐藏）；不能写 code/id，不能传 optional=false 或 hideUntilDepsComplete=false，标题不能与目标章节现有任务重名。
+- 锚点校验：至少有一个队伍已把锚点任务完成，或锚点可见且可开始；未解锁/未完成的锚点会被拒绝。
+- 写入只把新节点 SNBT 追加到原章节 quests 列表末尾（只增不改原节点）；写前自动快照，diff 只显示 added=N；manifest 记录 layer ai_appended/appendedNodes，审计 operation=append-node、origin=ai-appended；可用 storyweaver_snapshot_restore 回滚。
+- 追加节点默认允许小奖励（item/xp/xp_levels 等，受 rewardRules 约束）；插件配置 appendRewardsEnabled=false 会拒绝追加节点带 rewards。
+示例：{ "appendTo": "after_dawn", "quests": [ { "key": "extra_lantern", "title": "多留一盏灯", "description": "在夜色里再添一盏灯。", "dependencies": ["<目标章节某个已完成任务的16位hex code>"], "optional": true, "hideUntilDepsComplete": true, "tasks": [ { "type": "checkmark", "title": "点亮灯火" } ], "rewards": [ { "type": "xp", "xp": 10 } ] } ] }
+写完立刻 storyweaver_ftb_reload。
 `;

@@ -69,7 +69,58 @@ function paths(ctx, world) {
     story: path.join(run, 'saves', world, 'storyweaver', 'story.json'),
     quests: path.join(run, 'config', 'ftbquests', 'quests'),
     config: path.join(run, 'config', 'storyweaver-common.toml'),
+    ftbStore: path.join(run, 'saves', world, 'ftbquests'),
   };
+}
+
+const STORE_MANIFEST = 'storyweaver-manifest.json';
+const STORE_AUDIT = 'storyweaver-audit.jsonl';
+
+/**
+ * R40: snapshots taken before R40 have no ftb/storyweaver-manifest.json. Reconcile the live
+ * manifest with the restored chapter files so appended nodes / AI-owned chapters that no
+ * longer exist do not linger in ownership metadata.
+ */
+function reconcileManifest(questsDir, manifestFile) {
+  let man;
+  try { man = JSON.parse(fs.readFileSync(manifestFile, 'utf8')); } catch { return; }
+  if (!man || typeof man !== 'object') return;
+  const chaptersDir = path.join(questsDir, 'chapters');
+  const textOf = (filename) => {
+    const f = path.join(chaptersDir, filename + '.snbt');
+    return fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : null;
+  };
+  const chapters = man.chapters && typeof man.chapters === 'object' && !Array.isArray(man.chapters) ? man.chapters : {};
+  for (const filename of Object.keys(chapters)) {
+    if (textOf(filename) === null) delete chapters[filename];
+  }
+  const apps = man.appendedChapters && typeof man.appendedChapters === 'object' && !Array.isArray(man.appendedChapters) ? man.appendedChapters : {};
+  for (const filename of Object.keys(apps)) {
+    const text = textOf(filename);
+    if (text === null) { delete apps[filename]; continue; }
+    const entry = apps[filename];
+    if (!entry || !Array.isArray(entry.nodes)) { delete apps[filename]; continue; }
+    const kept = entry.nodes.filter((n) => n && typeof n.code === 'string' && text.includes(n.code));
+    if (kept.length === 0) delete apps[filename];
+    else if (kept.length !== entry.nodes.length) entry.nodes = kept;
+  }
+  man.version = 1;
+  man.chapters = chapters;
+  man.appendedChapters = apps;
+  writeFileAtomic(manifestFile, JSON.stringify(man) + '\n');
+}
+
+/** One audit line per restore (audit stays append-only; rollback is itself an operation). */
+function appendRestoreAudit(storeDir, snapshot, scopes, world) {
+  const nowMs = Date.now();
+  const entry = JSON.stringify({
+    timeMs: nowMs, time: new Date(nowMs).toISOString(), operation: 'restore-snapshot',
+    snapshot, scopes, world,
+  });
+  try {
+    fs.mkdirSync(storeDir, { recursive: true });
+    fs.appendFileSync(path.join(storeDir, STORE_AUDIT), entry + '\n');
+  } catch { /* audit failure must not fail a restore that already rewrote files */ }
 }
 
 async function currentWorld(modCallFn) {
@@ -113,6 +164,10 @@ export async function snapshotCreate(ctx, args, modCallFn) {
     fs.mkdirSync(path.join(dest, 'config'), { recursive: true });
     fs.copyFileSync(p.story, path.join(dest, 'story', 'story.json'));
     fs.cpSync(p.quests, path.join(dest, 'ftb', 'quests'), { recursive: true });
+    const storeManifest = path.join(p.ftbStore, STORE_MANIFEST);
+    if (fs.existsSync(storeManifest)) {
+      fs.copyFileSync(storeManifest, path.join(dest, 'ftb', STORE_MANIFEST));
+    }
     fs.copyFileSync(p.config, path.join(dest, 'config', 'storyweaver-common.toml'));
     const questFiles = countFiles(path.join(dest, 'ftb', 'quests'));
     const createdAtMs = Date.now();
@@ -187,6 +242,17 @@ export async function snapshotRestore(ctx, args, modCallFn) {
     fs.cpSync(srcQuests, tmp, { recursive: true });
     fs.rmSync(p.quests, { recursive: true, force: true });
     fs.renameSync(tmp, p.quests);
+    const srcStoreManifest = path.join(src, 'ftb', STORE_MANIFEST);
+    const liveStoreManifest = path.join(p.ftbStore, STORE_MANIFEST);
+    if (fs.existsSync(srcStoreManifest)) {
+      fs.mkdirSync(p.ftbStore, { recursive: true });
+      writeFileAtomic(liveStoreManifest, fs.readFileSync(srcStoreManifest));
+      notes.push('FTB write manifest restored from snapshot (ownership and appended nodes match the restored chapters)');
+    } else if (fs.existsSync(liveStoreManifest)) {
+      reconcileManifest(p.quests, liveStoreManifest);
+      notes.push('FTB write manifest reconciled with the restored chapters (legacy snapshot without manifest backup)');
+    }
+    appendRestoreAudit(p.ftbStore, snapshot, scopes, world);
     try { reloaded.ftb = JSON.parse(await modCallFn('POST', '/ftb/reload', {})); }
     catch (e) { throw new Error('FTB quest files restored, but the mod quest reload failed: ' + (e?.message ?? e)); }
   }

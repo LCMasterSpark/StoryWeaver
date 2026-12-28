@@ -49,6 +49,7 @@ const DEFAULTS = {
   learningInjectLimit: 5,
   runDir: '',
   codexAutoBuild: true,
+  appendRewardsEnabled: true,
 };
 
 export const Config = z.object({
@@ -71,6 +72,7 @@ export const Config = z.object({
   learningInjectLimit: z.number().default(DEFAULTS.learningInjectLimit).volatile(),
   runDir: z.string().default(DEFAULTS.runDir).volatile(),
   codexAutoBuild: z.boolean().default(DEFAULTS.codexAutoBuild).volatile(),
+  appendRewardsEnabled: z.boolean().default(DEFAULTS.appendRewardsEnabled).volatile(),
 });
 
 function log(...args) {
@@ -407,7 +409,7 @@ export function apply(ctx) {
     const ALLOWED_PATHS = new Set([
       'modUrl', 'token', 'wakerEnabled', 'wakeTypes', 'pollMs', 'minWakeIntervalMs', 'persona',
       'dialogueMinIntervalSeconds', 'newTaskCooldownSeconds', 'maxNewTasksPerWake', 'maxNewTasksPerHour',
-      'rewardRulePreset', 'learningEnabled', 'keepSpecialTags', 'qualityGateRetries', 'learningMaxEntries', 'learningInjectLimit', 'runDir', 'codexAutoBuild',
+      'rewardRulePreset', 'learningEnabled', 'keepSpecialTags', 'qualityGateRetries', 'learningMaxEntries', 'learningInjectLimit', 'runDir', 'codexAutoBuild', 'appendRewardsEnabled',
     ]);
     const VALIDATORS = {
       modUrl: (v) => {
@@ -455,6 +457,10 @@ export function apply(ctx) {
         const n = Number(v);
         if (!Number.isInteger(n) || n < 0 || n > 100) throw new Error('maxNewTasksPerHour must be an integer 0-100');
         return n;
+      },
+      appendRewardsEnabled: (v) => {
+        if (typeof v !== 'boolean') throw new Error('appendRewardsEnabled must be a boolean');
+        return v;
       },
       rewardRulePreset: (v) => {
         if (!REWARD_RULE_VALUES.includes(v)) throw new Error('rewardRulePreset must be one of: ' + REWARD_RULE_VALUES.join(', '));
@@ -866,7 +872,7 @@ export function apply(ctx) {
             modState = null;
           }
           if (modState && modState.rewardRules) {
-            const gate = validateChapter(a, modState.rewardRules);
+            const gate = validateChapter(a, { ...modState.rewardRules, appendRewardsEnabled: value.appendRewardsEnabled !== false });
             const wakeMs = (() => {
               try { return loadWakerState(defaultStateFile()).lastWakeMs || 0; } catch { return 0; }
             })();
@@ -884,12 +890,13 @@ export function apply(ctx) {
             }
             gatePassedFirst = gateState.failures === 0;
           }
-          quota = await checkNewChapterQuota(mctx, value, a.filename);
+          const baseName = (typeof a.appendTo === 'string' && a.appendTo.trim()) ? a.appendTo.trim() : a.filename;
+          quota = await checkNewChapterQuota(mctx, value, baseName);
           // R27: automatic snapshot before every chapter write; abort if the snapshot fails.
           let snapName = null;
           let snapErr = null;
           for (let attempt = 1; attempt <= 5; attempt++) {
-            const candidate = autoSnapshotName(a.filename, attempt);
+            const candidate = autoSnapshotName(baseName, attempt);
             try {
               await snapshotCreate(
                 { modUrl: mctx.modUrl, token: mctx.token, runDir: mctx.runDir, snapshotRoot: mctx.snapshotRoot },

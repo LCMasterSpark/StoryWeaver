@@ -1,0 +1,356 @@
+{
+ "manifest_appended": {
+  "filename": "373BB3CEC1E561AE",
+  "title": "序章:拉普拉斯",
+  "chapterCode": "373BB3CEC1E561AE",
+  "origin": "ai-appended",
+  "layer": "ai_appended",
+  "createdAtMs": 1798463958404,
+  "updatedAtMs": 1798463958404,
+  "nodes": [
+   {
+    "id": 4861613974595443855,
+    "code": "4377EC26E6D61C8F",
+    "key": "post_done",
+    "title": "余烬后的低语",
+    "dependencies": [
+     "3B585DE77EC6BEBD"
+    ],
+    "tasks": [
+     {
+      "id": 4495200865471072206,
+      "code": "3E62295EDC6E87CE",
+      "type": "checkmark"
+     }
+    ],
+    "rewards": [
+     {
+      "id": 6250563272409140071,
+      "code": "56BE762DEA0CCB67",
+      "type": "item"
+     }
+    ]
+   },
+   {
+    "id": 3871837735544537715,
+    "code": "35BB87E81715C273",
+    "key": "post_avail",
+    "title": "尚未启程的门",
+    "dependencies": [
+     "3FB8ABB5E2EBBD87"
+    ],
+    "tasks": [
+     {
+      "id": 1163644964813633219,
+      "code": "102618EE246376C3",
+      "type": "item"
+     }
+    ],
+    "rewards": []
+   },
+   {
+    "id": 701661459756284280,
+    "code": "09BCCD614D5AF978",
+    "key": "post_chain",
+    "title": "炉火余温里的下一步",
+    "dependencies": [
+     "4377EC26E6D61C8F",
+     "3B585DE77EC6BEBD"
+    ],
+    "tasks": [
+     {
+      "id": 2426094769064668384,
+      "code": "21AB3856A5886CE0",
+      "type": "checkmark"
+     }
+    ],
+    "rewards": []
+   }
+  ],
+  "anchors": [
+   {
+    "code": "3B585DE77EC6BEBD",
+    "title": "前往北极基地内部",
+    "state": "completed"
+   },
+   {
+    "code": "3FB8ABB5E2EBBD87",
+    "title": "地图来源",
+    "state": "available"
+   },
+   {
+    "code": "3B585DE77EC6BEBD",
+    "title": "前往北极基地内部",
+    "state": "completed"
+   }
+  ]
+ },
+ "audit_last": {
+  "timeMs": 1798463958404,
+  "time": "2026-12-28T13:19:18.404Z",
+  "filename": "373BB3CEC1E561AE",
+  "title": "序章:拉普拉斯",
+  "chapterCode": "373BB3CEC1E561AE",
+  "operation": "append-node",
+  "origin": "ai-appended",
+  "layer": "ai_appended",
+  "permission": "ai_only",
+  "snapshot": "r40-live-test-1",
+  "diff": {
+   "chapter": {
+    "existed": true,
+    "titleChanged": false,
+    "subtitleChanged": false
+   },
+   "quests": {
+    "added": 3,
+    "removed": 0,
+    "changed": 0,
+    "addedCodes": [
+     "4377EC26E6D61C8F",
+     "35BB87E81715C273",
+     "09BCCD614D5AF978"
+    ],
+    "removedCodes": [],
+    "changedCodes": []
+   },
+   "dependencies": {
+    "added": 4,
+    "removed": 0
+   },
+   "counts": {
+    "questsBefore": 14,
+    "questsAfter": 17,
+    "dependenciesBefore": 7,
+    "dependenciesAfter": 11
+   }
+  },
+  "nodes": [
+   {
+    "id": 4861613974595443855,
+    "code": "4377EC26E6D61C8F",
+    "key": "post_done",
+    "title": "余烬后的低语",
+    "dependencies": [
+     "3B585DE77EC6BEBD"
+    ],
+    "tasks": [
+     {
+      "id": 4495200865471072206,
+      "code": "3E62295EDC6E87CE",
+      "type": "checkmark"
+     }
+    ],
+    "rewards": [
+     {
+      "id": 6250563272409140071,
+      "code": "56BE762DEA0CCB67",
+      "type": "item"
+     }
+    ]
+   },
+   {
+    "id": 3871837735544537715,
+    "code": "35BB87E81715C273",
+    "key": "post_avail",
+    "title": "尚未启程的门",
+    "dependencies": [
+     "3FB8ABB5E2EBBD87"
+    ],
+    "tasks": [
+     {
+      "id": 1163644964813633219,
+      "code": "102618EE246376C3",
+      "type": "item"
+     }
+    ],
+    "rewards": []
+   },
+   {
+    "id": 701661459756284280,
+    "code": "09BCCD614D5AF978",
+    "key": "post_chain",
+    "title": "炉火余温里的下一步",
+    "dependencies": [
+     "4377EC26E6D61C8F",
+     "3B585DE77EC6BEBD"
+    ],
+    "tasks": [
+     {
+      "id": 2426094769064668384,
+      "code": "21AB3856A5886CE0",
+      "type": "checkmark"
+     }
+    ],
+    "rewards": []
+   }
+  ],
+  "anchors": [
+   {
+    "code": "3B585DE77EC6BEBD",
+    "title": "前往北极基地内部",
+    "state": "completed"
+   },
+   {
+    "code": "3FB8ABB5E2EBBD87",
+    "title": "地图来源",
+    "state": "available"
+   },
+   {
+    "code": "3B585DE77EC6BEBD",
+    "title": "前往北极基地内部",
+    "state": "completed"
+   }
+  ]
+ },
+ "append_response": {
+  "ok": true,
+  "command": "ftbquests reload",
+  "result": 1,
+  "chapters": 56,
+  "quests": 2206
+ },
+ "codes": {
+  "post_done": "4377EC26E6D61C8F",
+  "post_avail": "35BB87E81715C273",
+  "post_chain": "09BCCD614D5AF978"
+ },
+ "progress": {
+  "done": {
+   "id": 4861613974595443855,
+   "code": "4377EC26E6D61C8F",
+   "title": "余烬后的低语",
+   "chapterId": 3979972396309635502,
+   "started": false,
+   "completed": false,
+   "unlocked": true,
+   "completionCount": 0,
+   "relativeProgress": 0,
+   "tasks": [
+    {
+     "id": 4495200865471072206,
+     "code": "3E62295EDC6E87CE",
+     "title": "听炉火说完",
+     "progress": 0,
+     "maxProgress": 1
+    }
+   ]
+  },
+  "avail": {
+   "id": 3871837735544537715,
+   "code": "35BB87E81715C273",
+   "title": "尚未启程的门",
+   "chapterId": 3979972396309635502,
+   "started": false,
+   "completed": false,
+   "unlocked": false,
+   "completionCount": 0,
+   "relativeProgress": 0,
+   "tasks": [
+    {
+     "id": 1163644964813633219,
+     "code": "102618EE246376C3",
+     "title": "面包",
+     "progress": 0,
+     "maxProgress": 1
+    }
+   ]
+  },
+  "chain": {
+   "id": 701661459756284280,
+   "code": "09BCCD614D5AF978",
+   "title": "炉火余温里的下一步",
+   "chapterId": 3979972396309635502,
+   "started": false,
+   "completed": false,
+   "unlocked": false,
+   "completionCount": 0,
+   "relativeProgress": 0,
+   "tasks": [
+    {
+     "id": 2426094769064668384,
+     "code": "21AB3856A5886CE0",
+     "title": "继续",
+     "progress": 0,
+     "maxProgress": 1
+    }
+   ]
+  }
+ },
+ "chapters_target_after": {
+  "id": 3979972396309635502,
+  "code": "373BB3CEC1E561AE",
+  "filename": "373BB3CEC1E561AE",
+  "title": "序章:拉普拉斯",
+  "subtitle": "",
+  "group": {
+   "id": 7117445578413174429,
+   "code": "62C63F0B317DEE9D",
+   "title": "《主线任务》"
+  },
+  "questCount": 17,
+  "origin": "author",
+  "layer": "ai_appended",
+  "appendedNodes": [
+   {
+    "id": 4861613974595443855,
+    "code": "4377EC26E6D61C8F",
+    "key": "post_done",
+    "title": "余烬后的低语",
+    "dependencies": [
+     "3B585DE77EC6BEBD"
+    ],
+    "tasks": [
+     {
+      "id": 4495200865471072206,
+      "code": "3E62295EDC6E87CE",
+      "type": "checkmark"
+     }
+    ],
+    "rewards": [
+     {
+      "id": 6250563272409140071,
+      "code": "56BE762DEA0CCB67",
+      "type": "item"
+     }
+    ]
+   },
+   {
+    "id": 3871837735544537715,
+    "code": "35BB87E81715C273",
+    "key": "post_avail",
+    "title": "尚未启程的门",
+    "dependencies": [
+     "3FB8ABB5E2EBBD87"
+    ],
+    "tasks": [
+     {
+      "id": 1163644964813633219,
+      "code": "102618EE246376C3",
+      "type": "item"
+     }
+    ],
+    "rewards": []
+   },
+   {
+    "id": 701661459756284280,
+    "code": "09BCCD614D5AF978",
+    "key": "post_chain",
+    "title": "炉火余温里的下一步",
+    "dependencies": [
+     "4377EC26E6D61C8F",
+     "3B585DE77EC6BEBD"
+    ],
+    "tasks": [
+     {
+      "id": 2426094769064668384,
+      "code": "21AB3856A5886CE0",
+      "type": "checkmark"
+     }
+    ],
+    "rewards": []
+   }
+  ],
+  "appendedNodeCount": 3
+ }
+}

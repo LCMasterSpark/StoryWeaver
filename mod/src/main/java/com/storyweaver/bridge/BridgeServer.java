@@ -140,7 +140,7 @@ public final class BridgeServer {
             } else if ("GET".equals(method) && "/events".equals(path)) {
                 send(ex, 200, handleEvents(ex));
             } else if ("GET".equals(method) && "/ftb/chapters".equals(path)) {
-                send(ex, 200, onServer(FtbQuests::chapters));
+                send(ex, 200, onServer(() -> FtbQuests.chapters(server)));
             } else if ("GET".equals(method) && "/ftb/quests".equals(path)) {
                 Map<String, String> query = parseQuery(ex.getRequestURI().getRawQuery());
                 String code = query.get("code");
@@ -168,7 +168,7 @@ public final class BridgeServer {
                 Map<String, String> query = parseQuery(ex.getRequestURI().getRawQuery());
                 final int bookOffset = intQuery(query, "offset");
                 final int bookLimit = intQuery(query, "limit");
-                send(ex, 200, onServer(() -> FtbQuests.book(bookOffset, bookLimit)));
+                send(ex, 200, onServer(() -> FtbQuests.book(bookOffset, bookLimit, server)));
             } else if ("POST".equals(method) && "/ftb/chapters".equals(path)) {
                 JsonObject request = readJsonBody(ex);
                 send(ex, 200, onServer(() -> FtbQuests.writeChapter(server, request)));

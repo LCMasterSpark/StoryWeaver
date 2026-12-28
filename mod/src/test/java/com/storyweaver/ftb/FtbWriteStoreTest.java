@@ -1,6 +1,8 @@
 package com.storyweaver.ftb;
 
 import com.google.gson.JsonObject;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonParser;
 import org.junit.Assert;
 import org.junit.Test;
 
@@ -58,6 +60,50 @@ public class FtbWriteStoreTest {
             } catch (IllegalStateException e) {
                 Assert.assertTrue(e.getMessage().contains("cannot read FTB write manifest"));
             }
+        } finally {
+            deleteTree(tmp);
+        }
+    }
+
+    @Test
+    public void recordAppendedTracksNodesAcrossCalls() throws Exception {
+        Path tmp = Files.createTempDirectory("sw-ftbstore-append-");
+        try {
+            FtbWriteStore store = new FtbWriteStore(tmp.resolve("ftbquests"));
+            JsonObject node1 = new JsonObject();
+            node1.addProperty("code", "1111111111111111");
+            node1.addProperty("title", "child one");
+            JsonArray nodes = new JsonArray();
+            nodes.add(node1);
+            JsonArray anchors = new JsonArray();
+            anchors.add("2222222222222222");
+            store.recordAppended("orig", "Original", "AAAAAAAAAAAAAAAA", "ai_only", "auto-a", 5000L, null, nodes, anchors);
+
+            JsonObject manifest = store.loadManifest();
+            JsonObject entry = manifest.getAsJsonObject("appendedChapters").getAsJsonObject("orig");
+            Assert.assertEquals("ai-appended", entry.get("origin").getAsString());
+            Assert.assertEquals("ai_appended", entry.get("layer").getAsString());
+            Assert.assertEquals(5000L, entry.get("createdAtMs").getAsLong());
+            Assert.assertEquals("1111111111111111", entry.getAsJsonArray("nodes").get(0).getAsJsonObject().get("code").getAsString());
+            Assert.assertFalse(store.isOwned("orig"));
+
+            JsonObject node2 = new JsonObject();
+            node2.addProperty("code", "3333333333333333");
+            node2.addProperty("title", "child two");
+            JsonArray nodes2 = new JsonArray();
+            nodes2.add(node2);
+            store.recordAppended("orig", "Original", "AAAAAAAAAAAAAAAA", "ai_only", "auto-b", 6000L, null, nodes2, anchors);
+            JsonObject entry2 = store.loadManifest().getAsJsonObject("appendedChapters").getAsJsonObject("orig");
+            Assert.assertEquals(2, entry2.getAsJsonArray("nodes").size());
+            Assert.assertEquals(5000L, entry2.get("createdAtMs").getAsLong());
+            Assert.assertEquals(6000L, entry2.get("updatedAtMs").getAsLong());
+
+            List<String> audit = Files.readAllLines(store.auditPath(), StandardCharsets.UTF_8);
+            Assert.assertEquals(2, audit.size());
+            JsonObject line = JsonParser.parseString(audit.get(1)).getAsJsonObject();
+            Assert.assertEquals("append-node", line.get("operation").getAsString());
+            Assert.assertEquals("ai-appended", line.get("origin").getAsString());
+            Assert.assertEquals("auto-b", line.get("snapshot").getAsString());
         } finally {
             deleteTree(tmp);
         }

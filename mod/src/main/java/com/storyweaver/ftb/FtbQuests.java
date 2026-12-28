@@ -67,10 +67,15 @@ public final class FtbQuests {
     // ---- endpoints ----
 
     public static JsonObject chapters() {
+        return chapters(null);
+    }
+
+    public static JsonObject chapters(MinecraftServer server) {
         Object file = file();
+        JsonObject manifest = manifestOrNull(server);
         JsonArray arr = new JsonArray();
         for (Object chapter : chapters(file)) {
-            arr.add(chapterJson(chapter));
+            arr.add(chapterJson(chapter, manifest));
         }
         JsonObject out = new JsonObject();
         out.addProperty("ok", true);
@@ -213,7 +218,12 @@ public final class FtbQuests {
 
     /** R37: paged whole-book read for the AI's first pass (chapters -> quests -> tasks). */
     public static JsonObject book(int offset, int limit) {
+        return book(offset, limit, null);
+    }
+
+    public static JsonObject book(int offset, int limit, MinecraftServer server) {
         Object file = file();
+        JsonObject manifest = manifestOrNull(server);
         List<?> all = chapters(file);
         int total = all.size();
         int start = Math.max(0, Math.min(offset, total));
@@ -226,7 +236,7 @@ public final class FtbQuests {
             List<?> qs = (List<?>) invoke(chapter, "getQuests");
             totalQuests += qs.size();
             if (ci >= start && ci < end) {
-                arr.add(bookChapter(chapter, qs));
+                arr.add(bookChapter(chapter, qs, manifest));
             }
         }
         JsonObject out = new JsonObject();
@@ -242,11 +252,12 @@ public final class FtbQuests {
         return out;
     }
 
-    private static JsonObject bookChapter(Object chapter, List<?> quests) {
+    private static JsonObject bookChapter(Object chapter, List<?> quests, JsonObject manifest) {
         JsonObject o = new JsonObject();
         o.addProperty("code", String.valueOf(invoke(chapter, "getCodeString")));
         o.addProperty("title", title(chapter));
         o.addProperty("subtitle", lines(safeInvoke(chapter, "getRawSubtitle")));
+        decorateChapter(o, chapter, manifest);
         Object g = safeInvoke(chapter, "getGroup");
         if (g != null) {
             String gc = normCode(String.valueOf(safeInvoke(g, "getCodeString")));
@@ -367,7 +378,7 @@ public final class FtbQuests {
 
     // ---- JSON builders ----
 
-    private static JsonObject chapterJson(Object chapter) {
+    private static JsonObject chapterJson(Object chapter, JsonObject manifest) {
         JsonObject o = new JsonObject();
         o.addProperty("id", id(chapter));
         o.addProperty("code", String.valueOf(invoke(chapter, "getCodeString")));
@@ -383,7 +394,38 @@ public final class FtbQuests {
         }
         o.add("group", group);
         o.addProperty("questCount", ((List<?>) invoke(chapter, "getQuests")).size());
+        decorateChapter(o, chapter, manifest);
         return o;
+    }
+
+    private static JsonObject manifestOrNull(MinecraftServer server) {
+        if (server == null) return null;
+        try {
+            Path root = server.getWorldPath(LevelResource.ROOT);
+            return new FtbWriteStore(root.resolve("ftbquests")).loadManifest();
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private static void decorateChapter(JsonObject o, Object chapter, JsonObject manifest) {
+        if (manifest == null) return;
+        String fn = String.valueOf(safeInvoke(chapter, "getFilename"));
+        JsonObject chs = manifest.has("chapters") && manifest.get("chapters").isJsonObject()
+                ? manifest.getAsJsonObject("chapters") : null;
+        JsonObject apps = manifest.has("appendedChapters") && manifest.get("appendedChapters").isJsonObject()
+                ? manifest.getAsJsonObject("appendedChapters") : null;
+        boolean ai = chs != null && chs.has(fn) && chs.get(fn).isJsonObject();
+        boolean appended = apps != null && apps.has(fn) && apps.get(fn).isJsonObject();
+        o.addProperty("origin", ai ? "ai" : "author");
+        o.addProperty("layer", ai ? "ai_side" : (appended ? "ai_appended" : "author"));
+        if (appended) {
+            JsonObject ap = apps.getAsJsonObject(fn);
+            if (ap.has("nodes") && ap.get("nodes").isJsonArray()) {
+                o.add("appendedNodes", ap.getAsJsonArray("nodes").deepCopy());
+                o.addProperty("appendedNodeCount", ap.getAsJsonArray("nodes").size());
+            }
+        }
     }
 
     private static JsonObject questJson(Object quest) {
@@ -721,6 +763,10 @@ public final class FtbQuests {
 
     public static JsonObject writeChapter(MinecraftServer server, JsonObject req) {
         Object file = file();
+        String appendTo = optional(req, "appendTo", 64).trim();
+        if (!appendTo.isEmpty()) {
+            return appendChapter(server, file, req, appendTo);
+        }
         String filename = required(req, "filename", 64);
         if (!CHAPTER_FILENAME.matcher(filename).matches()) {
             throw new BadQuery("filename must match [A-Za-z0-9_-]{1,64}");
@@ -903,7 +949,6 @@ public final class FtbQuests {
         List<QuestGraphValidator.Quest> batch = new ArrayList<>();
         List<Long> questIds = new ArrayList<>();
         List<JsonObject> questSources = new ArrayList<>();
-        List<JsonArray> questTasksIn = new ArrayList<>();
         for (int qi = 0; qi < questsIn.size(); qi++) {
             JsonObject q = objectAt(questsIn, qi, "quests");
             long questId = nextId(file);
@@ -926,7 +971,6 @@ public final class FtbQuests {
                     tasksIn.size()));
             questIds.add(questId);
             questSources.add(q);
-            questTasksIn.add(tasksIn);
         }
         QuestGraphValidator.Result resolved;
         try {
@@ -960,105 +1004,11 @@ public final class FtbQuests {
             JsonObject q = questSources.get(qi);
             QuestGraphValidator.Quest bq = batch.get(qi);
             long questId = questIds.get(qi);
-            String questSubtitle = optional(q, "subtitle", 200);
-            List<String> description = descriptionLines(q);
             List<String> depCodes = resolved.dependenciesByCode.get(normCode(bq.code));
-            JsonArray tasksIn = questTasksIn.get(qi);
-            JsonArray writtenTasks = new JsonArray();
-            StringBuilder tsb = new StringBuilder();
-            for (int ti = 0; ti < tasksIn.size(); ti++) {
-                taskSnbt(file, objectAt(tasksIn, ti, "tasks"), tsb, ti > 0, writtenTasks);
-            }
-            JsonArray rewardsIn = optionalArray(q, "rewards", 64);
-            JsonArray writtenRewards = new JsonArray();
-            StringBuilder rsb = new StringBuilder();
-            if (!rewardsIn.isEmpty()) {
-                try {
-                    RewardRules.checkPerQuest(rewardsIn.size(), rewardLimits);
-                    for (int ri = 0; ri < rewardsIn.size(); ri++) {
-                        rewardSnbt(file, objectAt(rewardsIn, ri, "rewards"), rsb, ri > 0, writtenRewards, rewardLimits);
-                    }
-                } catch (IllegalArgumentException e) {
-                    throw new BadQuery("quest '" + bq.title + "': " + e.getMessage());
-                }
-            }
-            double qx = doubleField(q, "x", qi * 2.0);
-            double qy = doubleField(q, "y", 0.0);
-            Boolean opt = boolOrNull(q, "optional");
-            Boolean canRepeat = boolOrNull(q, "canRepeat");
-            Boolean requireSeq = boolOrNull(q, "requireSequentialTasks");
-            Boolean hideDepsComplete = boolOrNull(q, "hideUntilDepsComplete");
-            Boolean hideDepsVisible = boolOrNull(q, "hideUntilDepsVisible");
-            Boolean hideDetails = boolOrNull(q, "hideDetailsUntilStartable");
-            Boolean hideText = boolOrNull(q, "hideTextUntilComplete");
-            Boolean hideDepLines = boolOrNull(q, "hideDependencyLines");
-            Boolean hideDependentLines = boolOrNull(q, "hideDependentLines");
-            Boolean ignoreRewardBlocking = boolOrNull(q, "ignoreRewardBlocking");
-            Boolean invisible = boolOrNull(q, "invisibleUntilCompleted");
-            int maxCompletableDeps = intField(q, "maxCompletableDeps", 0, 10000, 0);
-            String shape = optional(q, "shape", 32);
-            Double size = doubleOrNull(q, "size");
+            StringBuilder qsb = new StringBuilder();
+            buildQuestSnippet(file, q, bq, questId, depCodes, rewardLimits, qi * 2.0, null, null, qsb, writtenQuests, afterQuests);
             if (qi > 0) sb.append(",\n");
-            sb.append("    { id: \"").append(hex(questId)).append("\", title: \"").append(esc(bq.title)).append("\"");
-            if (!questSubtitle.isEmpty()) sb.append(", subtitle: \"").append(esc(questSubtitle)).append("\"");
-            if (!description.isEmpty()) {
-                sb.append(", description: [");
-                for (int di = 0; di < description.size(); di++) {
-                    if (di > 0) sb.append(", ");
-                    sb.append("\"").append(esc(description.get(di))).append("\"");
-                }
-                sb.append("]");
-            }
-            sb.append(", x: ").append(dbl(qx)).append(", y: ").append(dbl(qy));
-            if (!depCodes.isEmpty()) {
-                sb.append(", dependencies: [");
-                for (int di = 0; di < depCodes.size(); di++) {
-                    if (di > 0) sb.append(", ");
-                    sb.append("\"").append(esc(depCodes.get(di))).append("\"");
-                }
-                sb.append("]");
-            }
-            if (!bq.dependencyRequirement.isEmpty()) {
-                sb.append(", dependency_requirement: \"").append(esc(bq.dependencyRequirement)).append("\"");
-            }
-            if (bq.minRequiredDependencies > 0) sb.append(", min_required_dependencies: ").append(bq.minRequiredDependencies);
-            if (maxCompletableDeps > 0) sb.append(", max_completable_dependents: ").append(maxCompletableDeps);
-            if (opt != null) sb.append(", optional: ").append(opt);
-            if (canRepeat != null) sb.append(", can_repeat: ").append(canRepeat);
-            if (bq.repeatCooldown > 0) sb.append(", repeat_cooldown: ").append(bq.repeatCooldown);
-            if (requireSeq != null) sb.append(", require_sequential_tasks: ").append(requireSeq);
-            if (!bq.progressionMode.isEmpty()) sb.append(", progression_mode: \"").append(esc(bq.progressionMode)).append("\"");
-            if (hideDepsComplete != null) sb.append(", hide_until_deps_complete: ").append(hideDepsComplete);
-            if (hideDepsVisible != null) sb.append(", hide_until_deps_visible: ").append(hideDepsVisible);
-            if (hideDetails != null) sb.append(", hide_details_until_startable: ").append(hideDetails);
-            if (hideText != null) sb.append(", hide_text_until_complete: ").append(hideText);
-            if (hideDepLines != null) sb.append(", hide_dependency_lines: ").append(hideDepLines);
-            if (hideDependentLines != null) sb.append(", hide_dependent_lines: ").append(hideDependentLines);
-            if (ignoreRewardBlocking != null) sb.append(", ignore_reward_blocking: ").append(ignoreRewardBlocking);
-            if (invisible != null) sb.append(", invisible: ").append(invisible);
-            if (bq.invisibleUntilTasks > 0) sb.append(", invisible_until_tasks: ").append(bq.invisibleUntilTasks);
-            if (!shape.isEmpty()) sb.append(", shape: \"").append(esc(shape)).append("\"");
-            if (size != null) sb.append(", size: ").append(dbl(size));
-            if (tsb.length() > 0) sb.append(", tasks: [").append(tsb).append("]");
-            if (rsb.length() > 0) sb.append(", rewards: [").append(rsb).append("]");
-            sb.append(" }");
-            JsonObject qj = new JsonObject();
-            qj.addProperty("id", questId);
-            qj.addProperty("code", hex(questId));
-            if (bq.key != null) qj.addProperty("key", bq.key);
-            qj.addProperty("title", bq.title);
-            JsonArray dj = new JsonArray();
-            for (String dc : depCodes) dj.add(dc);
-            qj.add("dependencies", dj);
-            qj.add("tasks", writtenTasks);
-            qj.add("rewards", writtenRewards);
-            writtenQuests.add(qj);
-            JsonObject afterInfo = new JsonObject();
-            afterInfo.addProperty("title", bq.title);
-            JsonArray ad = new JsonArray();
-            for (String dc : depCodes) ad.add(dc);
-            afterInfo.add("dependencies", ad);
-            afterQuests.put(normCode(hex(questId)), afterInfo);
+            sb.append(qsb);
         }
         sb.append("\n  ]");
         JsonArray linksIn = optionalArray(req, "questLinks", 50);
@@ -1142,6 +1092,371 @@ public final class FtbQuests {
         out.addProperty("reloaded", false);
         out.addProperty("origin", owned ? "ai-chapter" : (exists ? "original" : "new"));
         out.addProperty("operation", operation);
+        out.addProperty("permission", permission);
+        if (!snapshot.isEmpty()) out.addProperty("snapshot", snapshot);
+        out.add("diff", diff);
+        out.addProperty("manifest", "ftbquests/" + FtbWriteStore.MANIFEST_FILE);
+        out.addProperty("audit", "ftbquests/" + FtbWriteStore.AUDIT_FILE);
+        return out;
+    }
+
+    private static void buildQuestSnippet(Object file, JsonObject q, QuestGraphValidator.Quest bq, long questId,
+                                          List<String> depCodes, RewardRules.Limits rewardLimits, double defaultX,
+                                          Boolean forceOptional, Boolean forceHideComplete,
+                                          StringBuilder qsb, JsonArray writtenQuests, Map<String, JsonObject> afterQuests) {
+        String questSubtitle = optional(q, "subtitle", 200);
+        List<String> description = descriptionLines(q);
+        JsonArray tasksIn = optionalArray(q, "tasks", 20);
+        JsonArray writtenTasks = new JsonArray();
+        StringBuilder tsb = new StringBuilder();
+        for (int ti = 0; ti < tasksIn.size(); ti++) {
+            taskSnbt(file, objectAt(tasksIn, ti, "tasks"), tsb, ti > 0, writtenTasks);
+        }
+        JsonArray rewardsIn = optionalArray(q, "rewards", 64);
+        JsonArray writtenRewards = new JsonArray();
+        StringBuilder rsb = new StringBuilder();
+        if (!rewardsIn.isEmpty()) {
+            try {
+                RewardRules.checkPerQuest(rewardsIn.size(), rewardLimits);
+                for (int ri = 0; ri < rewardsIn.size(); ri++) {
+                    rewardSnbt(file, objectAt(rewardsIn, ri, "rewards"), rsb, ri > 0, writtenRewards, rewardLimits);
+                }
+            } catch (IllegalArgumentException e) {
+                throw new BadQuery("quest '" + bq.title + "': " + e.getMessage());
+            }
+        }
+        double qx = doubleField(q, "x", defaultX);
+        double qy = doubleField(q, "y", 0.0);
+        Boolean opt = forceOptional != null ? forceOptional : boolOrNull(q, "optional");
+        Boolean canRepeat = boolOrNull(q, "canRepeat");
+        Boolean requireSeq = boolOrNull(q, "requireSequentialTasks");
+        Boolean hideDepsComplete = forceHideComplete != null ? forceHideComplete : boolOrNull(q, "hideUntilDepsComplete");
+        Boolean hideDepsVisible = boolOrNull(q, "hideUntilDepsVisible");
+        Boolean hideDetails = boolOrNull(q, "hideDetailsUntilStartable");
+        Boolean hideText = boolOrNull(q, "hideTextUntilComplete");
+        Boolean hideDepLines = boolOrNull(q, "hideDependencyLines");
+        Boolean hideDependentLines = boolOrNull(q, "hideDependentLines");
+        Boolean ignoreRewardBlocking = boolOrNull(q, "ignoreRewardBlocking");
+        Boolean invisible = boolOrNull(q, "invisibleUntilCompleted");
+        int maxCompletableDeps = intField(q, "maxCompletableDeps", 0, 10000, 0);
+        String shape = optional(q, "shape", 32);
+        Double size = doubleOrNull(q, "size");
+                qsb.append("    { id: \"").append(hex(questId)).append("\", title: \"").append(esc(bq.title)).append("\"");
+        if (!questSubtitle.isEmpty()) qsb.append(", subtitle: \"").append(esc(questSubtitle)).append("\"");
+        if (!description.isEmpty()) {
+            qsb.append(", description: [");
+            for (int di = 0; di < description.size(); di++) {
+                if (di > 0) qsb.append(", ");
+                qsb.append("\"").append(esc(description.get(di))).append("\"");
+            }
+            qsb.append("]");
+        }
+        qsb.append(", x: ").append(dbl(qx)).append(", y: ").append(dbl(qy));
+        if (!depCodes.isEmpty()) {
+            qsb.append(", dependencies: [");
+            for (int di = 0; di < depCodes.size(); di++) {
+                if (di > 0) qsb.append(", ");
+                qsb.append("\"").append(esc(depCodes.get(di))).append("\"");
+            }
+            qsb.append("]");
+        }
+        if (!bq.dependencyRequirement.isEmpty()) {
+            qsb.append(", dependency_requirement: \"").append(esc(bq.dependencyRequirement)).append("\"");
+        }
+        if (bq.minRequiredDependencies > 0) qsb.append(", min_required_dependencies: ").append(bq.minRequiredDependencies);
+        if (maxCompletableDeps > 0) qsb.append(", max_completable_dependents: ").append(maxCompletableDeps);
+        if (opt != null) qsb.append(", optional: ").append(opt);
+        if (canRepeat != null) qsb.append(", can_repeat: ").append(canRepeat);
+        if (bq.repeatCooldown > 0) qsb.append(", repeat_cooldown: ").append(bq.repeatCooldown);
+        if (requireSeq != null) qsb.append(", require_sequential_tasks: ").append(requireSeq);
+        if (!bq.progressionMode.isEmpty()) qsb.append(", progression_mode: \"").append(esc(bq.progressionMode)).append("\"");
+        if (hideDepsComplete != null) qsb.append(", hide_until_deps_complete: ").append(hideDepsComplete);
+        if (hideDepsVisible != null) qsb.append(", hide_until_deps_visible: ").append(hideDepsVisible);
+        if (hideDetails != null) qsb.append(", hide_details_until_startable: ").append(hideDetails);
+        if (hideText != null) qsb.append(", hide_text_until_complete: ").append(hideText);
+        if (hideDepLines != null) qsb.append(", hide_dependency_lines: ").append(hideDepLines);
+        if (hideDependentLines != null) qsb.append(", hide_dependent_lines: ").append(hideDependentLines);
+        if (ignoreRewardBlocking != null) qsb.append(", ignore_reward_blocking: ").append(ignoreRewardBlocking);
+        if (invisible != null) qsb.append(", invisible: ").append(invisible);
+        if (bq.invisibleUntilTasks > 0) qsb.append(", invisible_until_tasks: ").append(bq.invisibleUntilTasks);
+        if (!shape.isEmpty()) qsb.append(", shape: \"").append(esc(shape)).append("\"");
+        if (size != null) qsb.append(", size: ").append(dbl(size));
+        if (tsb.length() > 0) qsb.append(", tasks: [").append(tsb).append("]");
+        if (rsb.length() > 0) qsb.append(", rewards: [").append(rsb).append("]");
+        qsb.append(" }");
+        JsonObject qj = new JsonObject();
+        qj.addProperty("id", questId);
+        qj.addProperty("code", hex(questId));
+        if (bq.key != null) qj.addProperty("key", bq.key);
+        qj.addProperty("title", bq.title);
+        JsonArray dj = new JsonArray();
+        for (String dc : depCodes) dj.add(dc);
+        qj.add("dependencies", dj);
+        qj.add("tasks", writtenTasks);
+        qj.add("rewards", writtenRewards);
+        writtenQuests.add(qj);
+        JsonObject afterInfo = new JsonObject();
+        afterInfo.addProperty("title", bq.title);
+        JsonArray ad = new JsonArray();
+        for (String dc : depCodes) ad.add(dc);
+        afterInfo.add("dependencies", ad);
+        afterQuests.put(normCode(hex(questId)), afterInfo);
+    }
+
+    private static final String[] APPEND_FORBIDDEN_CHAPTER_FIELDS = {
+            "filename", "title", "subtitle", "overwrite", "confirmOverwriteOriginal", "group", "groupTitle",
+            "questLinks", "alwaysInvisible", "chapterProgressionMode", "defaultQuestShape", "defaultQuestSize",
+            "defaultHideDependencyLines", "hideQuestDetailsUntilStartable", "hideQuestUntilDepsVisible",
+            "hideQuestUntilDepsComplete", "defaultRepeatableQuest", "requireSequentialTasks"};
+
+    /**
+     * R40: appends optional child nodes to an existing chapter. Only adds to the end of the chapter's
+     * quests list; never rewrites or removes existing quest objects. Every new quest must depend on at
+     * least one quest of the target chapter (anchor), and at least one anchor must be completed or
+     * visible+startable for some team, otherwise the append is rejected.
+     */
+    private static JsonObject appendChapter(MinecraftServer server, Object file, JsonObject req, String appendTo) {
+        if (!CHAPTER_FILENAME.matcher(appendTo).matches()) {
+            throw new BadQuery("appendTo must match [A-Za-z0-9_-]{1,64}");
+        }
+        for (String forbidden : APPEND_FORBIDDEN_CHAPTER_FIELDS) {
+            if (req.has(forbidden) && !req.get(forbidden).isJsonNull()) {
+                throw new BadQuery("append mode only adds optional child nodes; chapter-level field '" + forbidden + "' is not allowed");
+            }
+        }
+        JsonArray questsIn = requiredQuests(req);
+        String snapshot = optional(req, "snapshot", 64);
+        if (!snapshot.isEmpty() && !CHAPTER_FILENAME.matcher(snapshot).matches()) {
+            throw new BadQuery("snapshot must match [A-Za-z0-9_-]{1,64}");
+        }
+        String permission = StoryWeaverConfig.ftbWritePermission();
+        if ("off".equals(permission)) {
+            throw new BadQuery("FTB chapter writes are disabled by config (ftb.writePermission=off)");
+        }
+        Object target = null;
+        List<Object> existingQuests = new ArrayList<>();
+        for (Object ch : chapters(file)) {
+            if (appendTo.equals(String.valueOf(safeInvoke(ch, "getFilename")))) {
+                target = ch;
+                Object qsObj = safeInvoke(ch, "getQuests");
+                if (qsObj instanceof List<?> qs) {
+                    existingQuests.addAll(qs);
+                }
+                break;
+            }
+        }
+        if (target == null) {
+            throw new BadQuery("append target chapter not found: " + appendTo
+                    + " (use ftb_list_chapters to see valid filenames)");
+        }
+        String chapterTitle = title(target);
+        String chapterCode = normCode(String.valueOf(safeInvoke(target, "getCodeString")));
+        Object folder = invoke(file, "getFolder");
+        if (!(folder instanceof Path questFolder)) {
+            throw new Unavailable("FTB Quests quest folder is not available");
+        }
+        Path chaptersDir = questFolder.toAbsolutePath().normalize().resolve("chapters");
+        Path chapterFile = chaptersDir.resolve(appendTo + ".snbt").normalize();
+        if (!chapterFile.startsWith(chaptersDir) || !Files.exists(chapterFile)) {
+            throw new BadQuery("append target chapter file not found: chapters/" + appendTo + ".snbt");
+        }
+        String originalText;
+        try {
+            originalText = Files.readString(chapterFile, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new Unavailable("failed to read " + chapterFile + ": " + e.getMessage());
+        }
+
+        Map<String, List<String>> existingDeps = new LinkedHashMap<>();
+        Map<String, Object> existingObjects = new LinkedHashMap<>();
+        for (Object ch : chapters(file)) {
+            Object qsObj = safeInvoke(ch, "getQuests");
+            if (!(qsObj instanceof List<?> qs)) continue;
+            for (Object q : qs) {
+                String code = normCode(String.valueOf(safeInvoke(q, "getCodeString")));
+                if (code.isEmpty()) continue;
+                existingDeps.put(code, dependencyCodes(q));
+                existingObjects.put(code, q);
+            }
+        }
+        Map<String, String> targetCodes = new LinkedHashMap<>();
+        Map<String, JsonObject> beforeQuests = new LinkedHashMap<>();
+        Map<String, JsonObject> afterQuests = new LinkedHashMap<>();
+        for (Object q : existingQuests) {
+            String code = normCode(String.valueOf(safeInvoke(q, "getCodeString")));
+            if (code.isEmpty()) continue;
+            targetCodes.put(code, title(q));
+            JsonObject info = new JsonObject();
+            info.addProperty("title", title(q));
+            JsonArray ds = new JsonArray();
+            for (String dc : dependencyCodes(q)) ds.add(dc);
+            info.add("dependencies", ds);
+            beforeQuests.put(code, info);
+            JsonObject afterInfo = new JsonObject();
+            afterInfo.addProperty("title", title(q));
+            afterInfo.add("dependencies", ds);
+            afterQuests.put(code, afterInfo);
+        }
+
+        RewardRules.Limits rewardLimits = new RewardRules.Limits(
+                StoryWeaverConfig.rewardsMaxPerQuest(),
+                StoryWeaverConfig.rewardsMaxItemCount(),
+                StoryWeaverConfig.rewardsMaxXp(),
+                StoryWeaverConfig.rewardsMaxXpLevels(),
+                StoryWeaverConfig.rewardsMaxRandomBonus(),
+                StoryWeaverConfig.rewardsAutoclaimDefault(),
+                StoryWeaverConfig.rewardsItemWhitelist(),
+                StoryWeaverConfig.rewardsItemBlacklist());
+
+        List<QuestGraphValidator.Quest> batch = new ArrayList<>();
+        List<Long> questIds = new ArrayList<>();
+        List<JsonObject> questSources = new ArrayList<>();
+        java.util.Set<String> batchTitles = new java.util.HashSet<>();
+        for (int qi = 0; qi < questsIn.size(); qi++) {
+            JsonObject q = objectAt(questsIn, qi, "quests");
+            long questId = nextId(file);
+            String questTitle = required(q, "title", 200);
+            if (targetCodes.containsValue(questTitle)) {
+                throw new BadQuery("appended quest title already exists in chapter " + appendTo + ": " + questTitle);
+            }
+            if (!batchTitles.add(questTitle)) {
+                throw new BadQuery("duplicate appended quest title: " + questTitle);
+            }
+            if (q.has("optional") && !q.get("optional").isJsonNull() && !isTrue(q, "optional")) {
+                throw new BadQuery("appended nodes must be optional=true (optional=false is not allowed): " + questTitle);
+            }
+            if (q.has("hideUntilDepsComplete") && !q.get("hideUntilDepsComplete").isJsonNull()
+                    && !isTrue(q, "hideUntilDepsComplete")) {
+                throw new BadQuery("appended nodes must be hidden until dependencies complete (hideUntilDepsComplete=false is not allowed): " + questTitle);
+            }
+            String key = optional(q, "key", 32);
+            if (!key.isEmpty() && !QKEY.matcher(key).matches()) {
+                throw new BadQuery("key must match [A-Za-z0-9_-]{1,32}: " + key);
+            }
+            JsonArray tasksIn = optionalArray(q, "tasks", 20);
+            batch.add(new QuestGraphValidator.Quest(
+                    key.isEmpty() ? null : key,
+                    hex(questId),
+                    questTitle,
+                    stringList(q, "dependencies", 100),
+                    optional(q, "dependencyRequirement", 32),
+                    intField(q, "minRequiredDependencies", 0, 1000, 0),
+                    intField(q, "invisibleUntilTasks", 0, 1000, 0),
+                    intField(q, "repeatCooldown", 0, Integer.MAX_VALUE, 0),
+                    optional(q, "progressionMode", 16),
+                    tasksIn.size()));
+            questIds.add(questId);
+            questSources.add(q);
+        }
+        QuestGraphValidator.Result resolved;
+        try {
+            resolved = QuestGraphValidator.resolve(existingDeps, batch);
+        } catch (IllegalArgumentException e) {
+            throw new BadQuery(e.getMessage());
+        }
+
+        Object teamsObj;
+        try {
+            teamsObj = invoke(file, "getAllTeamData");
+        } catch (RuntimeException e) {
+            teamsObj = null;
+        }
+        Collection<?> teams = teamsObj instanceof Collection<?> c ? c : List.of();
+
+        JsonArray anchorsOut = new JsonArray();
+        for (QuestGraphValidator.Quest bq : batch) {
+            List<String> deps = resolved.dependenciesByCode.get(normCode(bq.code));
+            List<String> anchors = new ArrayList<>();
+            for (String d : deps) {
+                if (targetCodes.containsKey(normCode(d))) anchors.add(normCode(d));
+            }
+            if (anchors.isEmpty()) {
+                throw new BadQuery("appended quest '" + bq.title
+                        + "' must depend on at least one existing quest of chapter " + appendTo
+                        + " (anchor)");
+            }
+            String anyState = null;
+            for (String ac : anchors) {
+                Object anchorQuest = existingObjects.get(ac);
+                boolean completed = false;
+                boolean available = false;
+                for (Object td : teams) {
+                    if (Boolean.TRUE.equals(safeInvoke(td, "isCompleted", anchorQuest))) {
+                        completed = true;
+                        break;
+                    }
+                    Object canStart = safeInvoke(td, "canStartTasks", anchorQuest);
+                    Object visible = safeInvoke(anchorQuest, "isVisible", td);
+                    if (Boolean.TRUE.equals(canStart) && Boolean.TRUE.equals(visible)) {
+                        available = true;
+                    }
+                }
+                String state = completed ? "completed" : (available ? "available" : "blocked");
+                JsonObject a = new JsonObject();
+                a.addProperty("code", ac);
+                a.addProperty("title", targetCodes.get(ac));
+                a.addProperty("state", state);
+                anchorsOut.add(a);
+                if ("completed".equals(state)) {
+                    anyState = "completed";
+                } else if ("available".equals(state) && anyState == null) {
+                    anyState = "available";
+                }
+            }
+            if (anyState == null) {
+                throw new BadQuery("anchor not available for appended quest '" + bq.title
+                        + "': none of its anchor quests in chapter " + appendTo
+                        + " is completed or visible+startable for any team");
+            }
+        }
+
+        JsonArray writtenQuests = new JsonArray();
+        List<String> snippets = new ArrayList<>();
+        for (int qi = 0; qi < batch.size(); qi++) {
+            QuestGraphValidator.Quest bq = batch.get(qi);
+            List<String> depCodes = resolved.dependenciesByCode.get(normCode(bq.code));
+            StringBuilder qsb = new StringBuilder();
+            buildQuestSnippet(file, questSources.get(qi), bq, questIds.get(qi), depCodes, rewardLimits,
+                    qi * 2.0, Boolean.TRUE, Boolean.TRUE, qsb, writtenQuests, afterQuests);
+            snippets.add(qsb.toString().trim());
+        }
+        String updated = SnbtAppender.appendQuests(originalText, snippets);
+        Path questsRoot = chaptersDir.getParent();
+        if (questsRoot == null) {
+            throw new Unavailable("FTB Quests quest folder has no parent directory");
+        }
+        Path dataSnbt = questsRoot.resolve("data.snbt");
+        if (!Files.exists(dataSnbt)) {
+            throw new BadQuery("cannot append: data.snbt is missing under " + questsRoot);
+        }
+        try {
+            Path tmp = chaptersDir.resolve(appendTo + ".snbt.tmp");
+            Files.writeString(tmp, updated, StandardCharsets.UTF_8);
+            Files.move(tmp, chapterFile, StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+            throw new IllegalStateException("failed to write " + chapterFile + ": " + e.getMessage(), e);
+        }
+
+        JsonObject diff = buildDiff(true, chapterTitle, lines(safeInvoke(target, "getRawSubtitle")),
+                chapterTitle, lines(safeInvoke(target, "getRawSubtitle")), beforeQuests, afterQuests);
+        FtbWriteStore store = new FtbWriteStore(server.getWorldPath(LevelResource.ROOT).resolve("ftbquests"));
+        long nowMs = System.currentTimeMillis();
+        store.recordAppended(appendTo, chapterTitle, chapterCode, permission, snapshot, nowMs, diff, writtenQuests, anchorsOut);
+
+        JsonObject out = new JsonObject();
+        out.addProperty("ok", true);
+        out.addProperty("mode", "append");
+        out.addProperty("filename", appendTo);
+        out.addProperty("path", "chapters/" + appendTo + ".snbt");
+        JsonObject chapter = new JsonObject();
+        chapter.addProperty("code", chapterCode);
+        out.add("chapter", chapter);
+        out.add("quests", writtenQuests);
+        out.add("anchors", anchorsOut);
+        out.addProperty("reloaded", false);
+        out.addProperty("origin", "author");
+        out.addProperty("layer", "ai_appended");
+        out.addProperty("operation", "append-node");
         out.addProperty("permission", permission);
         if (!snapshot.isEmpty()) out.addProperty("snapshot", snapshot);
         out.add("diff", diff);

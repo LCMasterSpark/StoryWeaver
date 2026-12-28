@@ -1,0 +1,46 @@
+PASS state world 新的世界
+PASS ftbWritePermission ai_only
+PASS target chapter exists author/author
+PASS chapters count 56 before
+orig sha256 9feb63b8415898f997fbd3d2f5bcd12589704f12bdba070c1559d2a55026a280 bytes 12785
+PASS reject append without anchor dep
+PASS reject chapter-level field in append
+PASS reject optional=false
+PASS reject hideUntilDepsComplete=false
+PASS reject locked/unavailable anchor
+PASS reject duplicate title of original quest
+PASS reject appendTo unknown chapter
+PASS reject unknown dependency code
+PASS reject overwrite of author chapter
+PASS negative cases did not modify author chapter file
+append response: {"ok": true, "mode": "append", "filename": "373BB3CEC1E561AE", "path": "chapters/373BB3CEC1E561AE.snbt", "chapter": {"code": "373BB3CEC1E561AE"}, "quests": [{"id": 4861613974595443855, "code": "4377EC26E6D61C8F", "key": "post_done", "title": "余烬后的低语", "dependencies": ["3B585DE77EC6BEBD"], "tasks": [{"id": 4495200865471072206, "code": "3E62295EDC6E87CE", "type": "checkmark"}], "rewards": [{"id": 6250563272409140071, "code": "56BE762DEA0CCB67", "type": "item"}]}, {"id": 3871837735544537715, "code": "35BB87E81715C273", "key": "post_avail", "title": "尚未启程的门", "dependencies": ["3FB8ABB5E2EBBD87"], "tasks": [{"id": 1163644964813633219, "code": "102618EE246376C3", "type": "item"}], "rewards": []}, {"id": 701661459756284280, "code": "09BCCD614D5AF978", "key": "post_chain", "title": "炉火余温里的下一步", "dependencies": ["4377EC26E6D61C8F", "3B585DE77EC6BEBD"], "tasks": [{"id": 2426094769064668384, "code": "21AB3856A5886CE0", "type": "checkmark"}], "rewards": []}], "anchors": [{"code": "3B585DE77EC6BEBD", "title": "前往北极基地内部", "state": "completed"}, {"code": "3FB8ABB5E2EBBD87", "title": "地图来源", "state": "available"}, {"code": "3B585DE77EC6BEBD", "title": "前往北极基地内部", "state": "completed"}], "reloaded": false, "origin": "author", "layer": "ai_appended", "operation": "append-node", "permission": "ai_only", "snapshot": "r40-live-test-1", "diff": {"chapter": {"existed": true, "titleChanged": false, "subtitleChanged": false}, "quests": {"added": 3, "removed": 0, "changed": 0, "addedCodes": ["4377EC26
+PASS append positive ok
+PASS response mode append / operation append-node / layer ai_appended / origin author
+PASS diff quests added 3 removed 0 changed 0
+PASS diff chapter existed true titleChanged false
+PASS anchors report completed + available
+PASS response quests have 3 new codes
+PASS same-batch key dependency resolved to new code
+PASS new quest codes are unique new 16-hex
+PASS author chapter file grew
+PASS original prefix and suffix preserved
+PASS new quest code in chapter file 4377EC26E6D61C8F
+PASS new quest code in chapter file 35BB87E81715C273
+PASS new quest code in chapter file 09BCCD614D5AF978
+PASS appended quests have title/description
+PASS appended nodes forced optional true
+PASS appended nodes forced hide_until_deps_complete true
+PASS appended item reward written
+PASS id count = original + 3 quests + 3 tasks + 1 reward
+PASS original quest titles preserved
+PASS only one quests list close pattern diff (structure)
+PASS manifest appendedChapters target has 3 nodes
+PASS audit last line is append-node
+PASS ftb_reload ok
+PASS after reload: target layer ai_appended, appendedNodeCount 3, questCount 17
+PASS progress: node anchored on completed quest is unlocked & not completed
+PASS progress: node anchored on available-not-completed quest is hidden (unlocked=false)
+PASS progress: chained node anchored on unfinished appended node is hidden
+PASS progress still 2203 + 3 entries
+PASS book view of target chapter includes appended nodes
+SUMMARY total=43 passed=43 failed=0

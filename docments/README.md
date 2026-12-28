@@ -103,7 +103,9 @@ R37 已完成（块 8 第 1 轮：世界书 + 剧情书）：`GET /ftb/book` 分
 
 R39 已完成（块 8 第 3 轮：世界书式检索注入）：插件 `lib/recall.js` 按「常驻 + 关键词命中 + 近期相关记忆」生成检索注入（只注入已解锁世界书条目与 active AI 记忆，世界书 60% / 记忆 40% 预算默认 4000 字符，行标签带来源/作者世界书/AI 记忆/解锁状态）；新增原生工具 `storyweaver_recall`，waker 每轮唤醒 prompt 增加【检索注入（R39）】段；实机 `!R39 拉普拉斯是谁？` 唤醒 prompt（8248 字符）命中已解锁世界书条目与 AI 记忆并中文播报；插件测试 177 checks（+17），证据 `docments/evidence/R39-*`。
 
-下一步：**块 8 进行中（R37–R39 ✅，R40 四层内容模型 + 追加节点进行中）**；块 7 已完成（R31–R35）；R36（CI + 主页）已完成；GitHub Actions 远端待验证（Actions 页面查看）；beta 后待命；beta 后 backlog：S7 1.21.1 NeoForge（触发条件触发再立项）、AI ADD MODS 块 8+ 待用户确认。S7 1.21.1 NeoForge 按 m11996 列为 beta 后 backlog（不占轮次）；AI ADD MODS 块 9+ 不排期。块 6 已完成（goal complete）。
+R40 已完成（块 8 第 4 轮：四层内容模型 + 追加节点）：mod `SnbtAppender` + `FtbQuests.writeChapter` `appendTo`（仅作者/AI 章、锚点校验、强制 optional+hide_until_deps_complete、只增不改原文、layer `ai_appended`）+ `FtbWriteStore.recordAppended` + `/ftb/chapters`/`/ftb/book` 元数据；插件质量门 append 分支、`appendTo` schema、`appendRewardsEnabled`、guide/waker/cordis 四层模型、快照备份/恢复 `storyweaver-manifest.json` 与 legacy reconcile + audit `restore-snapshot`；样本实机 HTTP 43/43、AI 工具流追加→reload→快照回滚一致、legacy 快照对账；JUnit 64、插件 188 checks、Checkstyle/SpotBugs 0；证据 `docments/evidence/R40-*`。
+
+下一步：**块 8 进行中（R37–R40 ✅，R41 剧透/文风门 + 7 角色卡 + 试听进行中）**；块 7 已完成（R31–R35）；R36（CI + 主页）已完成；GitHub Actions 远端待验证（Actions 页面查看）；beta 后待命；beta 后 backlog：S7 1.21.1 NeoForge（触发条件触发再立项）、AI ADD MODS 块 8+ 待用户确认。S7 1.21.1 NeoForge 按 m11996 列为 beta 后 backlog（不占轮次）；AI ADD MODS 块 9+ 不排期。块 6 已完成（goal complete）。
 
 R38 已完成（块 8 第 2 轮：记忆神殿）：插件 `lib/memory.js` 在 `runDir/saves/<world>/storyweaver/memory.json` 落盘 AI 记忆——短期（本轮事件/对话缓冲，waker 自动写入、consolidate 成中期摘要）、中期（剧情摘要时间线）、长期（13 类实体卡/事实/关系/偏好/踩坑/套路，<0.6 置信进 pending、archive/history 可回滚）；新增 `storyweaver_memory` 工具（统计/增删改/停用/清空/回滚/压缩/迁移）；`migrate` 幂等导入旧 `learnings.json`（14 条）与 `story.json` 摘要（14 条），作者 `codex.json` 保持只读（sha 不变）；waker 唤醒 prompt 注入【记忆神殿（R38）】（短期 1 · 中期 16 · 长期 15），实机 AI 用其查/写/整理并中文播报；插件测试 160 checks（+24），59 JUnit 回归通过，证据 `docments/evidence/R38-*`。
 
