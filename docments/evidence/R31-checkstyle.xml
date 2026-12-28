@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<checkstyle version="10.21.4">
+<file name="D:\JAVA项目\拼好整合包\mod\src\main\java\com\storyweaver\bridge\BridgeServer.java">
+</file>
+<file name="D:\JAVA项目\拼好整合包\mod\src\main\java\com\storyweaver\client\ClientSetup.java">
+</file>
+<file name="D:\JAVA项目\拼好整合包\mod\src\main\java\com\storyweaver\client\StoryWeaverConfigScreen.java">
+</file>
+<file name="D:\JAVA项目\拼好整合包\mod\src\main\java\com\storyweaver\core\Auth.java">
+</file>
+<file name="D:\JAVA项目\拼好整合包\mod\src\main\java\com\storyweaver\core\ChatPolicy.java">
+</file>
+<file name="D:\JAVA项目\拼好整合包\mod\src\main\java\com\storyweaver\core\ChatTrigger.java">
+</file>
+<file name="D:\JAVA项目\拼好整合包\mod\src\main\java\com\storyweaver\core\EventSampler.java">
+</file>
+<file name="D:\JAVA项目\拼好整合包\mod\src\main\java\com\storyweaver\core\EventStore.java">
+</file>
+<file name="D:\JAVA项目\拼好整合包\mod\src\main\java\com\storyweaver\core\NarrationLimiter.java">
+</file>
+<file name="D:\JAVA项目\拼好整合包\mod\src\main\java\com\storyweaver\core\StoryEvent.java">
+</file>
+<file name="D:\JAVA项目\拼好整合包\mod\src\main\java\com\storyweaver\ftb\FtbQuests.java">
+</file>
+<file name="D:\JAVA项目\拼好整合包\mod\src\main\java\com\storyweaver\ftb\FtbWriteStore.java">
+</file>
+<file name="D:\JAVA项目\拼好整合包\mod\src\main\java\com\storyweaver\ftb\QuestGraphValidator.java">
+</file>
+<file name="D:\JAVA项目\拼好整合包\mod\src\main\java\com\storyweaver\ftb\RewardRules.java">
+</file>
+<file name="D:\JAVA项目\拼好整合包\mod\src\main\java\com\storyweaver\game\GameEvents.java">
+</file>
+<file name="D:\JAVA项目\拼好整合包\mod\src\main\java\com\storyweaver\story\StoryBook.java">
+</file>
+<file name="D:\JAVA项目\拼好整合包\mod\src\main\java\com\storyweaver\StoryWeaverCommand.java">
+</file>
+<file name="D:\JAVA项目\拼好整合包\mod\src\main\java\com\storyweaver\StoryWeaverConfig.java">
+</file>
+<file name="D:\JAVA项目\拼好整合包\mod\src\main\java\com\storyweaver\StoryWeaverMod.java">
+</file>
+</checkstyle>

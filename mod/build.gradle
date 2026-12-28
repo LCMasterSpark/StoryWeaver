@@ -5,7 +5,9 @@ plugins {
     id 'eclipse'
     id 'idea'
     id 'java'
+    id 'checkstyle'
     id 'maven-publish'
+    id 'com.github.spotbugs' version '6.5.15'
     id 'net.minecraftforge.gradle' version '[7.0,8)'
     id 'net.minecraftforge.renamer' version '1.1.8+' // Required on all versions which use SRG maps at runtime.
 }
@@ -24,8 +26,10 @@ println "Java: ${providers.systemProperty('java.version').get()}, " +
 // ponytail: mavenizer's JDK8 probe runs `java -classpath <jar> JavaProbe`; JDK8 can't handle a CJK classpath.
 // Point the tool at an ASCII copy (D:/Tools/fgtools) via the ForgeGradle tools extension instead of the Gradle cache.
 fgtools {
-    configure('mavenizer') {
-        classpath.from('D:/Tools/fgtools/minecraft-mavenizer-0.5.21.jar')
+    if (file('D:/Tools/fgtools/minecraft-mavenizer-0.5.21.jar').exists()) {
+        configure('mavenizer') {
+            classpath.from('D:/Tools/fgtools/minecraft-mavenizer-0.5.21.jar')
+        }
     }
 }
 
@@ -77,14 +81,14 @@ minecraft {
 }
 
 repositories {
-    // Mirror first: maven.minecraftforge.net / libraries.minecraft.net are effectively unreachable from this network.
-    maven { url = uri('https://bmclapi2.bangbang93.com/maven/') }
     minecraft.mavenizer(it)
-    // ponytail: JUnit is only for the core unit tests; aliyun serves it, maven central is unreachable here.
+    // ponytail: maven central is unreachable here; aliyun serves JUnit + static-analysis tools (checkstyle/spotbugs).
+    // Put aliyun first so bmcl's broken upstream redirect (ustc cmcc, connection refused) is not hit for these groups.
     maven {
         url = uri('https://maven.aliyun.com/repository/public')
-        content { includeGroup('junit'); includeGroup('org.hamcrest') }
     }
+    // Mirror for Forge/Minecraft libs: maven.minecraftforge.net / libraries.minecraft.net are effectively unreachable here.
+    maven { url = uri('https://bmclapi2.bangbang93.com/maven/') }
     // ponytail: bmcl mirror covers forge + minecraft libs; drop unreachable upstream repos so mavenizer never hangs on them
     // maven fg.forgeMaven
     // maven fg.minecraftLibsMaven
@@ -105,6 +109,25 @@ tasks.named('test', Test) {
     useJUnit()
     testLogging {
         events 'passed', 'failed', 'skipped'
+    }
+}
+
+// R31: 静态检查门禁（仅 build/test 工具，不产生运行时依赖）。
+// Checkstyle 规则集在 config/checkstyle/checkstyle.xml；SpotBugs 过滤见 config/spotbugs/exclude.xml。
+checkstyle {
+    toolVersion = '10.21.4'
+    configFile = file('config/checkstyle/checkstyle.xml')
+    maxWarnings = 0
+}
+spotbugs {
+    effort = 'max'
+    reportLevel = 'medium'
+    excludeFilter = file('config/spotbugs/exclude.xml')
+}
+tasks.named('spotbugsMain') {
+    reports {
+        html.required = true
+        xml.required = true
     }
 }
 

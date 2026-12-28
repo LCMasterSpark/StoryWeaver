@@ -1,0 +1,60 @@
+R31 代码质量与工程规范专题 — 静态检查与门禁证据摘要（2026-12-28）
+
+环境
+- JDK toolchain 17：D:\Tools\jdk17（Gradle 9.8.2 wrapper，Gradle 配置阶段 JVM 取决于本机 JAVA_HOME）
+- 仓库：D:\JAVA项目\拼好整合包（mod/ + dsh-plugin/storyweaver-dsh/）
+- 调研笔记：docments/QUALITY.md（FTB Quests / Create / Mineflayer / Architectury API）
+
+一、静态检查接入（mod/build.gradle）
+- plugins: id 'checkstyle' + id 'com.github.spotbugs' version '6.5.15'
+- checkstyle: toolVersion 10.21.4，configFile config/checkstyle/checkstyle.xml，maxWarnings = 0
+- spotbugs: effort 'max'，reportLevel 'medium'，excludeFilter config/spotbugs/exclude.xml；spotbugsMain 输出 html+xml
+- repositories 顺序：aliyun public（JUnit + 静态检查工具）→ bmcl 镜像（Forge/Minecraft 库）
+
+二、首轮静态检查（tools/tmp/r31_static.log）
+- Checkstyle: files with violations 7，errors 164（NeedBraces 101 等纯格式噪声占多数；UnusedImports 2；LineLength>200 5 行；其余 OneStatementPerLine/LeftCurly 等）
+- SpotBugs: 13 findings（FtbQuests NP_NULL_ON_SOME_PATH×2、NP_BOOLEAN_RETURN_NULL；StoryWeaverMod MS_EXPOSE_REP；Screen RCN_REDUNDANT_NULLCHECK_WOULD_HAVE_BEEN_A_NPE / URF_UNREAD_FIELD(contentW)；FtbWriteStore NP_NULL_ON_SOME_PATH；RewardRules MS_MUTABLE_COLLECTION_PKGPROTECT；GameEvents BC_VACUOUS_INSTANCEOF / EI_EXPOSE_REP2 / RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE；StoryBook EI_EXPOSE_REP2 / NP_NULL_ON_SOME_PATH）
+- 规则收敛：checkstyle.xml 移除 NeedBraces / LeftCurly / RightCurly / OneStatementPerLine（纯格式噪声），保留正确性/卫生规则（UnusedImports、RedundantImport、AvoidStarImport、EqualsHashCode、StringLiteralEquality、SimplifyBooleanReturns/Expressions/Negation、EmptyStatement、FallThrough、OuterTypeFilename、ModifierOrder、FileTabCharacter、NewlineAtEndOfFile、FileLength<=2000、LineLength<=200）
+- SpotBugs exclude.xml 3 条（附理由注释）：com.storyweaver.ftb 包 NP_BOOLEAN_RETURN_NULL（boolOrNull 用 null 表达 Tristate/字段缺省语义）；GameEvents/StoryBook EI_EXPOSE_REP2（共享 EventStore 设计意图）；StoryWeaverMod MS_EXPOSE_REP（live StoryBook 访问器）
+
+三、代码修复
+- StoryWeaverConfig：DEFAULT_PRESET 两行与 itemBlacklist 定义/解析行折行（LineLength）
+- QuestGraphValidator：报错信息缩短并折行
+- FtbQuests：删除未用 import java.util.Set；逃逸检查改 target.startsWith(chaptersDir) 判定（chaptersDir 为空/根时拒绝），data.snbt 的 chaptersDir.getParent() 判空
+- FtbWriteStore.writeAtomic / StoryBook.save：getParent() 判空
+- RewardRules.SUPPORTED：Collections.unmodifiableSet(LinkedHashSet)
+- GameEvents：onDeath 实体类型改 LivingEntity，删恒真的 instanceof 判断并用 entity.getMaxHealth()>=100.0F；删 overworld==null 恒假检查
+- StoryWeaverConfigScreen：删除未用 import Font；删除只写不读的字段 contentW；editBox 先判空再 new EditBox
+
+四、测试补强（35 → 51 JUnit）
+- 新增 BridgeServerParseTest（6）：round2/stringField/intField/parseLong/parseId/parseQuery
+- 新增 FtbQuestsHelpersTest（4）：hex/normCode/resolveQuestTarget/esc
+- 新增 StoryBookTest（6）：默认书/坏文件重建/重载/参数校验/开章关闭旧章/summary 上限
+- 为可测化：BridgeServer 6 个纯辅助与 FtbQuests 4 个纯辅助改为包内可见（不改行为）
+- 测试修正：StoryBookTest 期望值（余烬、summary 上限取 MAX_SUMMARIES-1 与 "片段 "+MAX_SUMMARIES+5）、FtbQuestsHelpersTest 控制字符替换期望 "ab  cd"（换行与制表各替换为一个空格）
+
+五、最终门禁（真实运行，EXIT=0）
+- `bash scripts/check.sh`（R31-check.txt，tools/tmp/r31_check.log）：
+  [1/3] mod: bash gradlew test compileJava checkstyleMain spotbugsMain --console=plain --no-configuration-cache
+        BUILD SUCCESSFUL in 11s（6 tasks up-to-date：本机先前的完整执行见 R31-static-final.txt：BUILD SUCCESSFUL in 28s，51 tests 全过）
+  [2/3] plugin: node test/test.mjs -> 103 checks passed
+  [3/3] reports: checkstyle main.html / spotbugs main.html
+  OK: all checks passed.  EXIT=0
+- 静态报告（本次 check.sh 的 HTML/XML 已随仓库生成）：
+  mod/build/reports/checkstyle/main.xml：19 个源文件，0 error（R31-checkstyle.xml，grep -c '<error' = 0）
+  mod/build/reports/spotbugs/main.xml：0 BugInstance（R31-spotbugs.xml）
+- 完整 JUnit 执行日志（R31-static-final.txt = tools/tmp/r31_static5.log）：51 tests completed, 0 failed；Checkstyle 0；SpotBugs 0；BUILD SUCCESSFUL in 28s，EXIT=0
+
+六、CI
+- 新增 .github/workflows/ci.yml：
+  job mod（ubuntu-latest，JDK 17 temurin，gradle/actions/setup-gradle@v4）：bash gradlew test compileJava checkstyleMain spotbugsMain --console=plain --no-daemon
+  job plugin（ubuntu-latest，Node 24）：node test/test.mjs
+  触发：push main / pull_request / workflow_dispatch；concurrency cancel-in-progress
+- 远端 Actions 运行结果：本机无 gh CLI / GitHub API 凭据（私有仓库，未认证请求 404），未能查询，如实记为「待验证」（R31-ci.txt）。
+- CI 潜在风险（如实记录）：仓库 maven 源仅 aliyun + bmcl 镜像、wrapper 分发指向 mirrors.cloud.tencent.com，GitHub runner 上这些源/镜像可达性未实测；若不可达需在 CI 环境补官方源。
+
+七、其他仓库卫生
+- .editorconfig（缩进/换行/字符集约定）
+- CHANGELOG.md（Unreleased：R26–R31 汇总 + 0.1.0 基线）
+- scripts/check.sh（Windows/MSYS 下自动兜底 JAVA_HOME/GRADLE_USER_HOME/JAVA_TOOL_OPTIONS/node 路径；CI 直接跑同名命令）
+- 新增测试数：+16（JUnit 35→51）；插件 checks 103（无新增插件测试文件，仅沿用）

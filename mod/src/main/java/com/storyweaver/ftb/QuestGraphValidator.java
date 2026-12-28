@@ -133,7 +133,8 @@ public final class QuestGraphValidator {
             }
             String req = q.dependencyRequirement == null ? "" : q.dependencyRequirement.trim();
             if (!req.isEmpty() && !REQUIREMENTS.contains(req)) {
-                throw new IllegalArgumentException("dependencyRequirement must be one of " + String.join(", ", new LinkedHashSet<>(List.of("all_completed", "one_completed", "all_started", "one_started"))) + ": " + req);
+                throw new IllegalArgumentException(
+                        "dependencyRequirement must be one of all_completed, one_completed, all_started, one_started: " + req);
             }
             if (q.minRequiredDependencies < 0) {
                 throw new IllegalArgumentException("minRequiredDependencies must be >= 0: " + q.minRequiredDependencies);

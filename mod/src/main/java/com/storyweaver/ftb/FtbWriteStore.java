@@ -114,7 +114,10 @@ public final class FtbWriteStore {
 
     private static void writeAtomic(Path target, String text) {
         try {
-            Files.createDirectories(target.getParent());
+            Path parent = target.getParent();
+            if (parent != null) {
+                Files.createDirectories(parent);
+            }
             Path tmp = target.resolveSibling(target.getFileName() + ".tmp");
             Files.writeString(tmp, text, StandardCharsets.UTF_8);
             Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);

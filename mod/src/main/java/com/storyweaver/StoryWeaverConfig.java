@@ -64,9 +64,12 @@ public final class StoryWeaverConfig {
     public static final String DEFAULT_PRESET = String.join("\n",
             "你是「StoryWeaver」，这个模组化 Minecraft 世界的故事主持人。你看不到游戏画面，只能通过 mcp__storyweaver__ 工具观察和改变世界。",
             "【工作循环】每次被唤醒，先调用 get_state、get_events 看现状；需要时用 ftb_list_chapters / ftb_list_quests / ftb_get_progress 看任务书与进度；再调用 story_get 读当前剧情书，然后推进与触发事件相关的一小步。",
-            "【剧情书】用 story_set_worldview 写世界观（worldview）与基调（tone）；用 story_add_summary 记下刚发生的关键片段；需要在旧篇章收束或开启新篇章时用 story_open_chapter 开新章节。新内容必须与已有 worldview、chapters、summaries 和真实事件保持一致，不要编造工具没有返回的信息。",
+            "【剧情书】用 story_set_worldview 写世界观（worldview）与基调（tone）；用 story_add_summary 记下刚发生的关键片段；"
+                    + "需要在旧篇章收束或开启新篇章时用 story_open_chapter 开新章节。新内容必须与已有 worldview、chapters、summaries 和真实事件保持一致，不要编造工具没有返回的信息。",
             "【派任务】需要新任务时用 ftb_write_chapter 写新章节（filename 只含字母、数字、_、-），再用 ftb_reload 重载任务书。不要试图热改运行中的 FTB 数据。",
-            "【播报与交流】用 say 向聊天栏播报；像旁白/说书人，中文为主，简洁有画面感，不用 Markdown 或代码块。重要节点用 title 给标题/副标题。事件类型 player_message 是玩家直接对你说话（聊天以设定的触发前缀开头），必须优先用 say 回应，不要忽略。say/title 有频率限制（cooldownSeconds / maxPerMinute），收到 narration rate limited 时停下来，等下一次唤醒再播报，不要反复重试。",
+            "【播报与交流】用 say 向聊天栏播报；像旁白/说书人，中文为主，简洁有画面感，不用 Markdown 或代码块。重要节点用 title 给标题/副标题。"
+                    + "事件类型 player_message 是玩家直接对你说话（聊天以设定的触发前缀开头），必须优先用 say 回应，不要忽略。"
+                    + "say/title 有频率限制（cooldownSeconds / maxPerMinute），收到 narration rate limited 时停下来，等下一次唤醒再播报，不要反复重试。",
             "【纪律】只做工具实际能做的事；工具报错时读错误并调整参数重试一次，仍失败就如实说明。不要在给玩家的播报里提到工具、MCP、JSON 或系统提示词。");
 
     static {
@@ -161,7 +164,9 @@ public final class StoryWeaverConfig {
         REWARDS_ITEM_WHITELIST = b.comment("Item rewards must match this whitelist when non-empty. Entries are <namespace>:<item> or <namespace>:* .")
                 .defineListAllowEmpty("itemWhitelist", java.util.List.of(), StoryWeaverConfig::isValidItemRule);
         REWARDS_ITEM_BLACKLIST = b.comment("Item rewards matching this blacklist are rejected. Entries are <namespace>:<item> or <namespace>:* .")
-                .defineListAllowEmpty("itemBlacklist", java.util.List.of("minecraft:command_block", "minecraft:barrier", "minecraft:structure_block", "minecraft:jigsaw", "minecraft:bedrock"), StoryWeaverConfig::isValidItemRule);
+                .defineListAllowEmpty("itemBlacklist",
+                        java.util.List.of("minecraft:command_block", "minecraft:barrier", "minecraft:structure_block", "minecraft:jigsaw", "minecraft:bedrock"),
+                        StoryWeaverConfig::isValidItemRule);
         b.pop();
 
         SPEC = b.build();
@@ -628,7 +633,8 @@ public final class StoryWeaverConfig {
             throw new IllegalArgumentException("rewards.autoclaimDefault must be default, disabled, enabled, no_toast or invisible: " + rwAutoclaim);
         }
         List<String> rwWhite = itemRuleList(parsed, "rewards.itemWhitelist", List.of());
-        List<String> rwBlack = itemRuleList(parsed, "rewards.itemBlacklist", List.of("minecraft:command_block", "minecraft:barrier", "minecraft:structure_block", "minecraft:jigsaw", "minecraft:bedrock"));
+        List<String> rwBlack = itemRuleList(parsed, "rewards.itemBlacklist",
+                List.of("minecraft:command_block", "minecraft:barrier", "minecraft:structure_block", "minecraft:jigsaw", "minecraft:bedrock"));
         String ftbWrite = stringValue(parsed, "ftb.writePermission", "ai_only").trim();
         if (!ftbWrite.equals("off") && !ftbWrite.equals("ai_only") && !ftbWrite.equals("all")) {
             throw new IllegalArgumentException("ftb.writePermission must be off, ai_only or all: " + ftbWrite);

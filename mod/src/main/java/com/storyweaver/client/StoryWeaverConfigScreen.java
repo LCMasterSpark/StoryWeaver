@@ -3,7 +3,6 @@ package com.storyweaver.client;
 import com.storyweaver.StoryWeaverConfig;
 import com.storyweaver.StoryWeaverMod;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
@@ -40,7 +39,7 @@ public class StoryWeaverConfigScreen extends Screen {
     private static final String[] TAB_SUBS = {"GENERAL", "DIALOGUE", "EVENTS", "RHYTHM", "ADVANCED", "ABOUT"};
 
     // layout (computed in init)
-    private int pad, headerH, sideW, contentX, contentRight, contentY, contentBottom, contentW;
+    private int pad, headerH, sideW, contentX, contentRight, contentY, contentBottom;
     private int rowY0, rowH, rowBottom, btnY, saveX, closeX;
 
     private final List<Integer> rowYs = new ArrayList<>(); // control-row top y (widgets are 18 high)
@@ -115,7 +114,6 @@ public class StoryWeaverConfigScreen extends Screen {
         contentRight = width - pad;
         contentY = pad + headerH;
         contentBottom = height - pad;
-        contentW = contentRight - contentX;
         int rc = rowCount();
         rowY0 = contentY + 50;
         rowBottom = contentBottom - 40;
@@ -284,12 +282,13 @@ public class StoryWeaverConfigScreen extends Screen {
     }
 
     private EditBox editBox(int x, int y, int w, int maxLen, String value) {
-        EditBox box = new EditBox(this.font, x, y, w, 16, Component.literal(value));
+        String safe = value == null ? "" : value;
+        EditBox box = new EditBox(this.font, x, y, w, 16, Component.literal(safe));
         box.setBordered(false);
         box.setMaxLength(maxLen);
         box.setTextColor(0xFFE8DCC0);
         box.setTextColorUneditable(0xFF9C8B74);
-        box.setValue(value == null ? "" : value);
+        box.setValue(safe);
         return box;
     }
 

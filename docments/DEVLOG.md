@@ -4,6 +4,37 @@
 
 ---
 
+## R31 — 代码质量与工程规范保障专题（含大型开源项目调研）（2026-12-28）
+
+**目标**（用户 m09894 + m11957）：补工程化保障短板并上网学习大型开源项目经验落地——静态检查接入（ErrorProne/SpotBugs + Checkstyle，经阿里云/镜像可达则用，不可达记偏差）、`scripts/check.sh` 一键门禁（mod Gradle test/compile + 插件 `node test/test.mjs` + 静态检查）、补强自动化测试（BridgeServer/FtbQuests 等难测层的可测化或启动自检）、如可行加 CI（GitHub Actions）、写调研笔记 `docments/QUALITY.md`（FTB Quests / Architectury / Forge / Mineflayer 等典范项目做法 + 可落地项），仓库卫生（CHANGELOG/贡献/格式规范/文档入口）。
+
+**不做**：不改 mod HTTP 契约语义；不引运行时新依赖（静态检查仅 build/test 工具）；不做 S7（块 8）与 AI ADD MODS（块 9+）；不动既有可运行逻辑（只做可测化/测试/工具链）。
+
+**验收标准**：`scripts/check.sh` 单命令跑通全部检查；静态检查报告 + 新测试通过（列出新增测试数）；`docments/QUALITY.md` 调研笔记；CI 工作流（若网络/权限不可用如实记偏差）；证据 `docments/evidence/R31-*`、DEVLOG R31、commit `R31:` 并 push。
+**改动**：
+
+- 静态检查接入（`mod/build.gradle`）：`id 'checkstyle'` + `id 'com.github.spotbugs' version '6.5.15'`；`checkstyle { toolVersion = '10.21.4'; configFile = file('config/checkstyle/checkstyle.xml'); maxWarnings = 0 }`；`spotbugs { effort = 'max'; reportLevel = 'medium'; excludeFilter = file('config/spotbugs/exclude.xml') }`；`repositories` 把 aliyun public（JUnit + 静态检查工具）提到 bmcl 之前。规则集 `mod/config/checkstyle/checkstyle.xml` 收敛为正确性/卫生类（去掉 NeedBraces/LeftCurly/RightCurly/OneStatementPerLine 纯格式噪声，保留 UnusedImports/RedundantImport/AvoidStarImport/EqualsHashCode/StringLiteralEquality/SimplifyBoolean*/EmptyStatement/FallThrough/OuterTypeFilename/ModifierOrder/FileTabCharacter/NewlineAtEndOfFile/FileLength≤2000/LineLength≤200）；`mod/config/spotbugs/exclude.xml` 3 条有理由排除（Tristate null 语义、共享 EventStore、live 访问器）。
+- 首轮静态检查 164 Checkstyle（7 文件）+ 13 SpotBugs findings → 代码/规则修复后 **0/0**：StoryWeaverConfig 长行折行、QuestGraphValidator 报错文案折行、FtbQuests 逃逸检查与父目录判空及删除未用 import、FtbWriteStore/StoryBook 父目录判空、RewardRules.SUPPORTED 改 unmodifiableSet、GameEvents 删恒真 instanceof/overworld 判空并用 `entity.getMaxHealth()`、ConfigScreen 删未用 import 与只写字段、editBox 判空。
+- 测试补强：JUnit **35 → 51（+16）**——`BridgeServerParseTest`（6，round2/stringField/intField/parseLong/parseId/parseQuery）、`FtbQuestsHelpersTest`（4，hex/normCode/resolveQuestTarget/esc）、`StoryBookTest`（6，默认书/坏文件/重载/参数/开章关闭旧章/summary 上限）；为可测化把 BridgeServer 6 个与 FtbQuests 4 个纯辅助函数改为包内可见（行为不变）。
+- 门禁与 CI：`scripts/check.sh`（mod `bash gradlew test compileJava checkstyleMain spotbugsMain --console=plain --no-configuration-cache` + plugin `node test/test.mjs`，Windows/MSYS 兜底 JAVA_HOME/GRADLE_USER_HOME/JAVA_TOOL_OPTIONS/node 路径）；`.github/workflows/ci.yml`（ubuntu-latest：mod = JDK17 temurin + setup-gradle + 同四任务 `--no-daemon`；plugin = Node24 + `test.mjs`；push main/PR/workflow_dispatch + cancel-in-progress）。
+- 调研与仓库卫生：`docments/QUALITY.md`（FTB Quests / Create / Mineflayer / Architectury 的构建、测试、CI、版本策略观察 + 落地项与偏差）；`.editorconfig`；`CHANGELOG.md`（Unreleased 汇总 R26–R31）。
+
+**验收证据**：
+
+- `bash scripts/check.sh` 真机运行 **EXIT=0**：mod BUILD SUCCESSFUL in 11s（任务 up-to-date，完整执行见下）、plugin `103 checks passed`、`OK: all checks passed.`（`docments/evidence/R31-check.txt`）。
+- 完整执行日志（`R31-static-final.txt`，tools/tmp/r31_static5.log）：**51 tests completed, 0 failed**；Checkstyle 0；SpotBugs 0 findings；`BUILD SUCCESSFUL in 28s`，EXIT=0。
+- 报告：`R31-checkstyle.xml`（19 文件，0 error）、`R31-spotbugs.xml`（0 BugInstance）；摘要 `R31-static-summary.txt`。
+- 调研笔记：`docments/QUALITY.md`；仓库文件：`mod/config/checkstyle/checkstyle.xml`、`mod/config/spotbugs/exclude.xml`、`scripts/check.sh`、`.github/workflows/ci.yml`、`.editorconfig`、`CHANGELOG.md`。
+- CI：workflow 已入库；远端运行因私有仓库无 gh/API 凭据未能查询，如实记录（`R31-ci.txt`，HTTP 请求结果 + 结论「待验证」）。
+
+**偏差与遗留**：
+
+- ErrorProne 未接入（用户 m11996 预算精简：只上 Checkstyle + SpotBugs + 关键单测 + check.sh + CI）；可作后续增强。
+- CI 远端运行未验证；runner 上仓库仅 aliyun + bmcl 镜像、wrapper 指向 Tencent 镜像的可达性风险已记录（若首跑失败再补官方源）。
+- 反射/HTTP 层采用「纯辅助函数提取 + JUnit + 实机轮次」验证，未做完整启动自检；BridgeServer/ConfigScreen/FtbQuests 反射部分在实机测试中覆盖。
+- check.sh 运行时本机 JAVA_HOME 环境为 JDK25（脚本仅在未设时兜底 JDK17；Gradle toolchain 用 17 编译），CI 用 setup-java 17。
+
+
 ## R30 — 样本整合包「逆转未来2.3.3」全链路复验 + S1–S7 核对 + 块 6 汇报（2026-12-28）
 
 **目标**：块 6 第 5 轮：以测试样本整合包（`D:\PCL\.minecraft\versions\逆转未来2.3.3`，237 jar / `/state` mods 257 条 / 48 章既有任务书）实机复验「真实事件 → 唤醒 → AI 按预设写章（前置/奖励/嵌合原任务 code）→ 自动快照 + 质量门 → reload → 游戏内任务书可见」；做一次学习对照（先失败/被拒并 learn → 下次唤醒注入经验 → 首试通过）；故障路径抽测（坏章节校验失败 / 快照回滚）；S1–S7 核对（S7 标块 7）；块 6 汇报。
@@ -1131,4 +1162,10 @@
 - 2026-12-28 R30：`learningProvider` 读 `learningFileFor(RUN_DIR, world)` 导致样本世界 wake2 提示「暂无活跃经验条目」——修为 `resolveRunDir(currentValue())`；wake3 验证注入（world_fact/pitfall/player_preference）+ `writeFirstTrySuccess` 1→2。
 - 2026-12-28 R30：样本双客户端未复测（单客户端 6.3GB、可用 7.3GB）；双人链路 R24 已在开发整合包验证；R30 证据以样本任务书截图 + `[DS]` 日志 + waker 会话记录为准。
 - 2026-12-28 R30：循环依赖工具测试首次被 `newTaskCooldownSeconds=120` 新章冷却拦截（非校验器）；改用 mod HTTP 直连验证 循环/未知/自依赖 400 且未写盘，并实测 `snapshot_create`→`snapshot_restore` 三域恢复 + reload。
-
+- 2026-12-28 用户 m11957 ①：按 m09894 做「代码质量与工程规范保障专题」并上网学习大型开源项目（块 6 之后、S7 之前）。
+- 2026-12-28 用户 m11957 ②：按 m10506 留言修缮 GitHub 主页并发一版 beta release。
+- 2026-12-28 用户 m11957 ③：主流 mod / 热门整合包兼容性测试就用「逆转未来」样本做——测试会不会崩溃，以及 LLM 能不能感知模组内容。
+- 2026-12-28 用户 m11957 功能新增：增强基础奖励幅度；学习奖励模组物品（AI 按已加载 mod 内容选奖励物品）；FTB 学习设置大章（任务线组 / chapter groups）。
+- 2026-12-28 块 7（R31–R35）编排：R31 工程质量与规范专题（含开源项目调研）；R32 奖励增强 + 模组物品奖励学习；R33 FTB 大章/任务线组（chapter groups）读写支持；R34 逆转未来样本兼容性（不崩溃）+ LLM 模组内容感知实测；R35 GitHub 主页修缮 + beta release + 块 7 收口汇报。S7 1.21.1 NeoForge 顺延至块 8（R36–R40）；AI ADD MODS 块 9+ 不排期。
+- 2026-12-28 用户 m11988/m11996：NeoForge（S7）与 1.21.1 暂缓——移出块 8 排期，列为 beta 后 backlog（触发条件：1.21.1 NeoForge 有 FTB Quests 实际需求），不占轮次预算；1.20.1 Forge 仍为主战场，迁移逻辑核心与版本无关、缓做不会更难。
+- 2026-12-28 用户 m11996：块 7 预算精简——R31 只上 Checkstyle/SpotBugs + 关键单测 + check.sh + CI（不做无谓格式化大重构）；R34 继续围绕逆转未来不扩样本；R35 合并 GitHub 主页/beta/收口；省下预算给 R32/R33 与 beta 打磨。

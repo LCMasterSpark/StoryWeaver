@@ -4,7 +4,6 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.storyweaver.core.EventStore;
-import java.util.Set;
 import java.util.Locale;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.resources.ResourceLocation;
@@ -559,7 +558,7 @@ public final class FtbQuests {
         }
         Path chaptersDir = questFolder.toAbsolutePath().normalize().resolve("chapters");
         Path target = chaptersDir.resolve(filename + ".snbt").normalize();
-        if (!target.getParent().equals(chaptersDir)) {
+        if (!target.startsWith(chaptersDir) || target.equals(chaptersDir)) {
             throw new BadQuery("filename escapes the chapters folder");
         }
         Path worldRoot = server.getWorldPath(LevelResource.ROOT);
@@ -802,7 +801,11 @@ public final class FtbQuests {
 
         try {
             Files.createDirectories(chaptersDir);
-            Path dataSnbt = chaptersDir.getParent().resolve("data.snbt");
+            Path questsRoot = chaptersDir.getParent();
+            if (questsRoot == null) {
+                throw new Unavailable("FTB Quests quest folder has no parent directory");
+            }
+            Path dataSnbt = questsRoot.resolve("data.snbt");
             if (!Files.exists(dataSnbt)) {
                 Files.writeString(dataSnbt, "{ version: 13 }\n", StandardCharsets.UTF_8);
             }
@@ -838,7 +841,7 @@ public final class FtbQuests {
 
     private static final java.util.regex.Pattern QKEY = java.util.regex.Pattern.compile("[A-Za-z0-9_-]{1,32}");
 
-    private static String normCode(String code) {
+    static String normCode(String code) {
         return code == null ? "" : code.trim().toUpperCase(Locale.ROOT);
     }
 
@@ -854,7 +857,7 @@ public final class FtbQuests {
         return out;
     }
 
-    private static String resolveQuestTarget(String token, java.util.Set<String> existingCodes, Map<String, String> keyToCode) {
+    static String resolveQuestTarget(String token, java.util.Set<String> existingCodes, Map<String, String> keyToCode) {
         String t = token == null ? "" : token.trim();
         String n = normCode(t);
         if (existingCodes.contains(n)) return n;
@@ -1221,7 +1224,7 @@ public final class FtbQuests {
         return id;
     }
 
-    private static String hex(long id) {
+    static String hex(long id) {
         return String.format("%016X", id);
     }
 
@@ -1293,7 +1296,7 @@ public final class FtbQuests {
         return out;
     }
 
-    private static String esc(String s) {
+    static String esc(String s) {
         StringBuilder b = new StringBuilder(s.length());
         for (int i = 0; i < s.length(); i++) {
             char c = s.charAt(i);

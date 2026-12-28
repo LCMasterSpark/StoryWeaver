@@ -102,7 +102,7 @@ public final class GameEvents {
 
     @SubscribeEvent
     public void onDeath(LivingDeathEvent event) {
-        Entity entity = event.getEntity();
+        LivingEntity entity = event.getEntity();
         if (entity instanceof ServerPlayer p) {
             record("player_death", Map.of(
                     "player", p.getGameProfile().getName(),
@@ -116,7 +116,7 @@ public final class GameEvents {
             d.put("entity", entityId(entity));
             d.put("name", entity.getDisplayName().getString());
             d.put("boss", entity instanceof WitherBoss || entity instanceof EnderDragon
-                    || (entity instanceof LivingEntity le && le.getMaxHealth() >= 100.0F));
+                    || entity.getMaxHealth() >= 100.0F);
             d.put("cause", event.getSource().getMsgId());
             record("mob_kill", d);
         }
@@ -230,9 +230,6 @@ public final class GameEvents {
             events.add("event_summary", summary);
         }
         Level overworld = server.overworld();
-        if (overworld == null) {
-            return;
-        }
         long total = overworld.getDayTime();
         long day = total / 24000L;
         long timeOfDay = Math.floorMod(total, 24000L);

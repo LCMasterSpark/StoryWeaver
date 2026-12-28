@@ -1,13 +1,14 @@
 package com.storyweaver.ftb;
 
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
 /** Validation rules for FTB rewards written by the story host (R28). Pure logic, unit-testable. */
 public final class RewardRules {
-    public static final Set<String> SUPPORTED = new LinkedHashSet<>(List.of(
-            "item", "xp", "xp_levels", "choice", "loot", "random", "all_table", "toast", "advancement"));
+    public static final Set<String> SUPPORTED = Collections.unmodifiableSet(new LinkedHashSet<>(List.of(
+            "item", "xp", "xp_levels", "choice", "loot", "random", "all_table", "toast", "advancement")));
     public static final Set<String> NOT_SUPPORTED = Set.of("command", "custom", "stage");
     public static final Set<String> AUTOCLAIM = Set.of("default", "disabled", "enabled", "no_toast", "invisible");
     public static final String ID_PATTERN = "[a-z0-9_.-]+:[a-z0-9_/.-]+";

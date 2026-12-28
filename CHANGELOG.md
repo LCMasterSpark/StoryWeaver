@@ -1,0 +1,16 @@
+# Changelog
+
+格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)；版本号与正式 release 说明见 R35。
+
+## [Unreleased]
+
+### Added
+- R31：Checkstyle + SpotBugs 静态检查（`mod/config/{checkstyle,spotbugs}`）、`scripts/check.sh` 一键门禁、GitHub Actions CI（`.github/workflows/ci.yml`）、`docments/QUALITY.md` 开源项目调研笔记、补强单元测试（BridgeServer 参数辅助 / FtbQuests 纯辅助 / StoryBook 行为）、`.editorconfig`。
+- R26–R30：游戏内 6 页签设置页 + 8 一键预设 + 严格语言校验；FTB 写安全（AI 章节清单/审计/自动快照/非 AI 原章保护）；任务条件语汇 + `storyweaver_ftb_guide`；奖励与时机字段 + 模组/事件感知 + 事件采样汇总；生成质量门 + 经验库学习闭环 + 指标；样本整合包全链路复验。
+- R21–R25：`@local/storyweaver-dsh` 原生插件化（16→19 个 `storyweaver_*` 工具 + 进程内 waker）、FTB Teams 双人联机复验。
+- R1–R20：HTTP 桥、MCP 桥与预设、FTB 读写/回滚/事件、快照与韧性、S5 遗留、游戏内 F9 配置页、S1–S7 核对。
+
+## [0.1.0] - 2026-12-26
+
+### Added
+- 初始可运行基线：Forge 1.20.1 mod（`com.storyweaver`）+ DSH 插件（`@local/storyweaver-dsh` 0.1.x→0.2.0）。

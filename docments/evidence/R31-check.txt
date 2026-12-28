@@ -1,0 +1,146 @@
+== [1/3] mod: gradle test + compileJava + checkstyle + spotbugs ==
+Picked up JAVA_TOOL_OPTIONS: -Djava.net.preferIPv4Stack=true -Djava.io.tmpdir=D:/JAVA项目/tools/tmp
+WARNING: A restricted method in java.lang.System has been called
+WARNING: java.lang.System::load has been called by net.rubygrapefruit.platform.internal.NativeLibraryLoader in an unnamed module (file:/D:/Tools/gradle-home/wrapper/dists/gradle-9.8.2-bin/3wb4k92zt3y241x5qwqkhg6w0/gradle-9.8.2/lib/native-platform-0.22-milestone-29.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+
+Starting a Gradle Daemon, 19 busy and 1 incompatible and 3 stopped Daemons could not be reused, use --status for details
+Configuration on demand is an incubating feature.
+
+> Configure project :
+Java: 25.0.5.1, JVM: 25.0.5.1+2-LTS (Eclipse Adoptium), Arch: amd64
+Picked up JAVA_TOOL_OPTIONS: -Djava.net.preferIPv4Stack=true -Djava.io.tmpdir=D:/JAVA项目/tools/tmp
+Minecraft Maven is up-to-date, took 0:00.853
+
+> Task :compileJava UP-TO-DATE
+> Task :processResources UP-TO-DATE
+> Task :classes UP-TO-DATE
+> Task :compileTestJava UP-TO-DATE
+> Task :processTestResources NO-SOURCE
+> Task :testClasses UP-TO-DATE
+> Task :test UP-TO-DATE
+> Task :checkstyleMain UP-TO-DATE
+> Task :spotbugsMain UP-TO-DATE
+
+[Incubating] Problems report is available at: file:///D:/JAVA%E9%A1%B9%E7%9B%AE/%E6%8B%BC%E5%A5%BD%E6%95%B4%E5%90%88%E5%8C%85/mod/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.8.2/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 11s
+6 actionable tasks: 6 up-to-date
+== [2/3] plugin: node test/test.mjs ==
+PASS normalizeModUrl strips trailing slash
+PASS 14 mod tools exported
+PASS 3 snapshot tools exported
+PASS autoSnapshotName valid and bounded
+PASS autoSnapshotName collision suffix
+PASS autoSnapshotName truncates long filename
+PASS ftb_guide returns vocabulary manual
+PASS ftb_write_chapter schema exposes R27 fields
+PASS ftb_write_chapter schema exposes R28 fields
+PASS get_state returns raw text
+PASS get_events passes since/limit
+PASS get_events query
+PASS say posts message
+PASS title posts title/stay
+PASS ftb_list_quests prefers code
+PASS ftb_get_progress passes player
+PASS ftb_reload posted
+PASS ftb_write_chapter forwards body
+PASS story_set_worldview body
+PASS remaining get tools hit mod
+PASS snapshot_create ok
+PASS snapshot_list sees pre-r22
+PASS story-only restore
+PASS story-only leaves quests/config
+PASS full restore ok
+PASS full restore files
+PASS full restore reloads ftb once
+PASS broken live create leaves no dir
+PASS loadState defaults
+PASS saveState atomic (no .tmp left)
+PASS defaultStateFile uses DSH_HOME
+PASS questKey sorts players
+PASS WAKE_TYPES default six
+PASS syncEpoch world change resets
+PASS syncEpoch epoch reset
+PASS buildPrompt names native tools
+PASS buildPrompt no channels
+PASS no hits advances lastSeq, no session
+PASS hit wakes session
+PASS prompt mentions event + native tool
+PASS state after wake
+PASS failure rebuilds session + retries once
+PASS double failure does not advance lastSeq
+PASS retry after double failure recovers
+PASS quest dedupe collapses batch duplicate
+PASS quest dedupe across ticks suppresses wake
+PASS new quest key wakes
+PASS min interval defers and keeps lastSeq
+PASS after interval merged wake
+PASS pagination reads all pages
+PASS world change resets epoch + session
+PASS quest key cap constant
+PASS startWakerLoop wakes + saves state
+PASS sanitize strips tags and adds [DS] prefix
+PASS sanitize does not double prefix
+PASS sanitize empty becomes placeholder
+PASS sanitizeNarrationArgs say
+PASS sanitizeNarrationArgs title falls back to subtitle
+PASS 8 presets with expected ids
+PASS dev preset keeps special tags, others strip
+PASS presets never contain connection fields
+PASS plugin preset keys are whitelisted
+PASS preset summaries list
+PASS abstract preset carries a warning
+PASS language zh_cn rejects pure English
+PASS language zh_cn accepts Chinese with names
+PASS language zh_cn rejects mixed mostly-English
+PASS language en_us rejects Chinese
+PASS language en_us accepts English
+PASS validateNarrationArgsLanguage checks subtitle
+PASS player_message wakes and records lastDialogueMs
+PASS dialogue min interval defers player_message
+PASS dialogue wakes again after interval
+PASS prompt mentions sanitizing when keepSpecialTags=false
+PASS prompt omits sanitizing line when keepSpecialTags=true
+PASS quality gate accepts a valid chapter
+PASS quality gate rejects empty tasks
+PASS quality gate rejects command rewards
+PASS quality gate rejects blacklisted items
+PASS quality gate rejects over-limit reward amounts
+PASS quality gate rejects unknown dependency + duplicate title
+PASS quality gate rejects self dependency
+PASS learningFileFor is world scoped
+PASS learning store defaults empty
+PASS addLearning auto-status: normal kind active, high-impact low confidence pending
+PASS injectLearnings includes active only and ranks relevant first
+PASS setLearningStatus activates pending entry
+PASS updateLearning edits text/confidence
+PASS learning store round-trips through disk
+PASS runLearningAction set_status persists
+PASS rollback restores previous state
+PASS clear archives entries
+PASS rollback after clear restores entries
+PASS maxEntries evicts when over cap
+PASS compactLearnings enforces cap
+PASS runLearningAction list filters by kind
+PASS metrics file starts empty
+PASS bumpMetric accumulates counters and categories
+PASS resetMetrics clears counters
+PASS defaultMetricsFile respects DSH_HOME
+PASS buildPrompt injects learnings section
+PASS buildPrompt respects learningEnabled=false
+PASS wakeOnce passes learningProvider text into prompt
+
+103 checks passed
+== [3/3] reports ==
+checkstyle: /d/JAVA项目/拼好整合包/mod/build/reports/checkstyle/main.html
+spotbugs:   /d/JAVA项目/拼好整合包/mod/build/reports/spotbugs/main.html
+OK: all checks passed.
+EXIT=0

@@ -439,11 +439,11 @@ public final class BridgeServer {
         return runOnServer(fn);
     }
 
-    private static double round2(double v) {
+    static double round2(double v) {
         return Math.round(v * 100.0) / 100.0;
     }
 
-    private static String stringField(JsonObject o, String name) {
+    static String stringField(JsonObject o, String name) {
         JsonElement e = o.get(name);
         if (e == null || e.isJsonNull()) {
             return null;
@@ -454,7 +454,7 @@ public final class BridgeServer {
         return e.getAsString();
     }
 
-    private static int intField(JsonObject o, String name, int def, int min, int max) {
+    static int intField(JsonObject o, String name, int def, int min, int max) {
         JsonElement e = o.get(name);
         if (e == null || e.isJsonNull()) {
             return def;
@@ -469,7 +469,7 @@ public final class BridgeServer {
         return value;
     }
 
-    private static long parseLong(String s, long def) {
+    static long parseLong(String s, long def) {
         if (s == null || s.isBlank()) {
             return def;
         }
@@ -480,7 +480,7 @@ public final class BridgeServer {
         }
     }
 
-    private static Long parseId(String s) {
+    static Long parseId(String s) {
         if (s == null || s.isBlank()) {
             return null;
         }
@@ -491,7 +491,7 @@ public final class BridgeServer {
         }
     }
 
-    private static Map<String, String> parseQuery(String raw) {
+    static Map<String, String> parseQuery(String raw) {
         Map<String, String> out = new java.util.HashMap<>();
         if (raw == null || raw.isEmpty()) {
             return out;

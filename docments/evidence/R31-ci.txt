@@ -1,0 +1,11 @@
+CI 验证记录（2026-12-28）
+仓库：私有 LCMasterSpark/StoryWeaver；本机无 gh CLI / GITHUB_TOKEN。
+未认证 GitHub API 请求：
+HTTP 404
+{
+  "message": "Not Found",
+  "documentation_url": "https://docs.github.com/rest/actions/workflow-runs#list-workflow-runs-for-a-repository",
+  "status": "404"
+}
+
+结论：workflow 已提交并将在 push 后由 GitHub 触发；运行结果待验证（需在有凭据时查看 Actions 页面）。
