@@ -87,9 +87,9 @@ jobs:
         working-directory: mod
         run: |
           if [ -f gradle-ci.log ]; then
-            ERR=$(grep -E '^> Task|FAILED|FAILURE|What went wrong|Could not|Could not resolve|error:|Caused by|Exception|Unable|Cannot|not found|No such' gradle-ci.log | tail -40 || true)
-            ERR=$(printf '%s' "$ERR" | sed -e 's/%/%25/g' -e 's/\r//g' | tr '\n' ' ')
-            echo "::error title=Gradle failure::${ERR:0:4000}"
+            ERR=$(awk '/^FAILURE: Build/{flag=1} flag{print}' gradle-ci.log | tail -c 7000 || true)
+            ENC=$(printf '%s' "$ERR" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=Gradle failure::${ENC:0:7000}"
           fi
 
       - name: Plugin self-test
