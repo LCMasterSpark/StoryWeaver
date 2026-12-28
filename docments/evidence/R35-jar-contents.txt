@@ -1,0 +1,59 @@
+entries=51
+META-INF/
+META-INF/MANIFEST.MF
+META-INF/mods.toml
+assets/
+assets/storyweaver/
+assets/storyweaver/lang/
+assets/storyweaver/lang/en_us.json
+assets/storyweaver/lang/zh_cn.json
+assets/storyweaver/textures/
+assets/storyweaver/textures/gui/
+assets/storyweaver/textures/gui/stone_bg.png
+com/
+com/storyweaver/
+com/storyweaver/StoryWeaverCommand.class
+com/storyweaver/StoryWeaverConfig.class
+com/storyweaver/StoryWeaverMod.class
+com/storyweaver/bridge/
+com/storyweaver/bridge/BridgeServer$BadRequest.class
+com/storyweaver/bridge/BridgeServer$StoryWeaverModEvents.class
+com/storyweaver/bridge/BridgeServer.class
+com/storyweaver/client/
+com/storyweaver/client/ClientSetup.class
+com/storyweaver/client/StoryWeaverConfigScreen$Tile.class
+com/storyweaver/client/StoryWeaverConfigScreen.class
+com/storyweaver/core/
+com/storyweaver/core/Auth.class
+com/storyweaver/core/ChatPolicy.class
+com/storyweaver/core/ChatTrigger.class
+com/storyweaver/core/EventSampler.class
+com/storyweaver/core/EventStore.class
+com/storyweaver/core/NarrationLimiter.class
+com/storyweaver/core/StoryEvent.class
+com/storyweaver/ftb/
+com/storyweaver/ftb/ChapterGroups$Group.class
+com/storyweaver/ftb/ChapterGroups.class
+com/storyweaver/ftb/FtbQuests$BadQuery.class
+com/storyweaver/ftb/FtbQuests$Unavailable.class
+com/storyweaver/ftb/FtbQuests.class
+com/storyweaver/ftb/FtbWriteStore.class
+com/storyweaver/ftb/ItemCatalog.class
+com/storyweaver/ftb/QuestGraphValidator$Quest.class
+com/storyweaver/ftb/QuestGraphValidator$Result.class
+com/storyweaver/ftb/QuestGraphValidator.class
+com/storyweaver/ftb/RewardRules$Limits.class
+com/storyweaver/ftb/RewardRules.class
+com/storyweaver/game/
+com/storyweaver/game/GameEvents.class
+com/storyweaver/story/
+com/storyweaver/story/StoryBook$Invalid.class
+com/storyweaver/story/StoryBook.class
+pack.mcmeta
+--- mods.toml version lines ---
+# A version range to match for said mod loader - for regular FML @Mod it will be the forge version
+loaderVersion="[47,)" #mandatory This is typically bumped every Minecraft version by Forge. See our download page for lists of versions.
+# The version number of the mod
+version="0.2.0-beta" #mandatory
+# MATCH_VERSION means that your mod will cause a red X if the versions on client and server differ. This is the default behaviour and should be what you choose if you have server and client elements to your mod.
+# IGNORE_SERVER_VERSION means that your mod will not cause a red X if it's present on the server but not on the client. This is what you should use if you're a server only mod.

@@ -4,6 +4,42 @@
 
 ---
 
+## R35 — GitHub 主页 + beta release + 块 7 收口（2026-12-28）
+
+**目标**（用户 m11957 ② / m10506 留言）：GitHub 主页修缮（README/主页：简介/特性/安装/截图/配置/兼容性/已知问题/许可证/致谢/路线/Beta 说明）、CHANGELOG、版本号与打包产物、GitHub tag/Release（凭据不足则记录受限说明）、打包产物校验（jar 可加载）、S1–S7 核对更新、块 7 汇报。
+
+**不做**：不做 S7 1.21.1 NeoForge（m11996 移入 beta 后 backlog）；不做 AI ADD MODS；不改既有 HTTP 契约语义；不公开旧凭据历史。
+
+**验收标准**：GitHub 主页/文档实际更新并推送；tag/Release 或受限说明；打包产物校验（jar 可加载）；块 7 汇报（完成/证据/偏差/遗留/下一块建议）；证据 `evidence/R35-*`；等用户确认后 complete 块 7 goal。
+
+**改动**：
+- 主页：新增根 `README.md`（简介/特性/截图/安装/配置/兼容性/已知问题/路线图/许可证/致谢/开发文档/Beta 说明，内嵌 evidence 截图）；`LICENSE`（MIT，2026 LCMasterSpark）；`docments/RELEASE_v0.2.0-beta.md` 发布说明（产物校验和、安装、亮点、已知问题、Release 受限创建步骤）。
+- 版本：`mod/build.gradle` version 0.1.0 → **0.2.0-beta**（此前只改 gradle.properties 而 build.gradle 硬编码 0.1.0，产物名仍是 0.1.0，已修）；`mod/gradle.properties` `mod_version=0.2.0-beta`；`StoryWeaverMod.VERSION = "0.2.0-beta"`；插件 `package.json` version **0.2.0-beta**；`CHANGELOG.md` 改为 `## [0.2.0-beta] - 2026-12-28`。
+- 产物：`dist/storyweaver-0.2.0-beta.jar`（139337 B，sha256 `b41e61b8…`，jar 内 `META-INF/mods.toml` version=0.2.0-beta）；`dist/storyweaver-dsh-0.2.0-beta.tar.gz`（66404 B，sha256 `cd4b772c…`，解压即 `storyweaver-dsh/` 目录）；`.gitignore` 增 `!dist/` `!dist/*.jar` 以纳入 release 产物。
+- 门禁：`bash gradlew test compileJava checkstyleMain spotbugsMain --no-configuration-cache --no-daemon` → BUILD SUCCESSFUL 32s（JUnit **59 tests, 0 failures**；Checkstyle 0；SpotBugs 0）；插件 `node test/test.mjs` → **120 checks passed**。
+- 实机校验：删除样本旧 `storyweaver-0.1.0.jar`，装入 `dist/storyweaver-0.2.0-beta.jar` 后启动样本；latest.log 16:07:43 `StoryWeaver 0.2.0-beta loaded`、`StoryWeaver hooked FTB Quests quest_completed events`、桥接 `127.0.0.1:25585` 就绪；`/state` world=新的世界、latestSeq 2。
+- git：提交本条目后打 tag `v0.2.0-beta` 并推送；GitHub Release 页面未自动创建（本机无 GitHub API 凭据：无 gh CLI / GH_TOKEN / 未认证 REST 对私有仓库 404；只有 SSH key 可 push），手动创建步骤见 `RELEASE_v0.2.0-beta.md`（选 tag `v0.2.0-beta`，上传 dist 两个产物）。
+
+**S1–S7 核对更新**
+
+| 里程碑 | 结论 | 轮次与证据 |
+|---|---|---|
+| S1 地基 | 通过 | R1–R3（`R1-*`…`R3-*`） |
+| S2 模组骨架与通信层 | 通过 | R4 + R26（`/config`、事件开关）、R28（`/ftb/items`、`/ftb/entities` 后续 R34）、R32/R34（`/state` mods/dimensions/rewardRules/eventSampling） |
+| S3 DSH 桥与预设 | 通过 | R5/R18（韧性+TROUBLESHOOTING）→ R21/R22（原生插件化，16→19 工具 + 进程内 waker，无独立进程/端口）→ R32（DSH 工作区会话分组） |
+| S4 FTB 接入（插件/MCP） | 通过 | R6–R8/R10（读写/reload/完成事件/闭环）+ R17（快照）+ R27（写安全/语汇）+ R28（奖励/时机）+ R33（大章/任务线组）；`R27-*`/`R28-*`/`R33-*` |
+| S5 剧情、播报与设置 | 通过 | R9/R10/R14 剧情播报；R16/R19/R26（F9 6 页签、节奏、对话、事件、预设、严格语言校验、say/title 限流）；`R16-*`…`R26-*` |
+| S6 稳定性与联机验收 | 通过（beta 范围） | R17/R18（快照/韧性）、R24/R25（FTB Teams 双人）、R30（样本全链路）、R34（样本 ~40 分钟无崩溃、crash-reports 空、高频采样）；偏差：世界存档不做在线快照、LAN 端口随机、旧会话未迁移（m12393） |
+| S7 1.21.1 NeoForge 适配 | 未开始（backlog） | 用户 m11996 移入 beta 后 backlog（触发条件：1.21.1 NeoForge 有 FTB Quests 实际需求或要面向 1.21 发布）；不占轮次预算 |
+
+**验收证据**（`docments/evidence/R35-*`）：`R35-gradle.txt`（门禁 compile/test/checkstyle/spotbugs EXIT 0）、`R35-plugin-tests.txt`（120 checks passed）、`R35-junit.txt`（59 tests 0 failures）、`R35-artifacts.txt`（dist 产物大小/sha256/jar 内容与 mods.toml 版本）、`R35-jar-loaded.txt`（样本 latest.log `StoryWeaver 0.2.0-beta loaded` 等 + `/state`）、`R35-release-notes.md`（发布说明副本）、`R35-readme.txt`（主页标题结构/大小）、`R35-tag.txt`（tag `v0.2.0-beta` 与 push 记录）、`R35-ci.txt`（CI 远端无凭据 404 说明）。
+
+**块 7 汇报（R31–R35 完成 / 证据 / 偏差 / 遗留 / 下一块）**：
+- 完成：R31 工程质量专题（Checkstyle+SpotBugs 0、`scripts/check.sh`、CI 工作流、JUnit 35→59、`docments/QUALITY.md` 调研 FTB Quests/Create/mineflayer/Architectury）；R32 奖励幅度增强 + 模组物品目录 `GET /ftb/items` + `ftb_list_items` + 学习提示；同时完成 DSH 工作区会话分组（`lib/workspace.js`，StoryWeaver 工作区）与 `quest_completed` NPE 修复；R33 FTB 大章/任务线组读写（ChapterGroups + writeChapter group/groupTitle + 快照回滚）；R34 逆转未来兼容性（~40 分钟无崩溃）+ LLM 模组内容感知（`/ftb/entities` + 引用 mod 实体/物品/维度）+ DSH 侧栏分组确认；R35 GitHub 主页 README + LICENSE + 发布说明 + 版本 0.2.0-beta + dist 产物 + tag。
+- 证据：`docments/evidence/R31-*`…`R35-*`；提交 `0d20d5e`（R31）、`73f4ada`（R32）、`0f6402f`（R33）、`fedcf1c`（R34）、本 R35 提交。
+- 偏差：1）GitHub Actions CI 远端未验证（无 API 凭据 → 404；本地门禁全绿）；2）GitHub Release 页面未自动创建（无凭据，仅 tag 已推；需维护者按发布说明手动创建并上传 dist 产物）；3）样本稳定性验证基于 ~40 分钟运行而非长时 soak；4）兼容性测试只围绕逆转未来 2.3.3；5）renamer 工具因 JDK8/CJK 路径问题仍需 JDK17 手动执行（既有已知）。
+- 遗留 / 下一块建议：等用户确认后 `update_goal complete` 块 7 goal；beta 后 backlog：S7 1.21.1 NeoForge（触发条件触发再立项）、AI ADD MODS（块 8+ 待用户定）、更多整合包兼容性测试、CI 远端跑通 + Release 页面手动创建、旧 DSH 会话迁移（若需要）。
+
 ## R34 — 逆转未来样本兼容性 + 模组内容感知实测（2026-12-28）
 
 **目标**（用户 m11957）：以「逆转未来 2.3.3」样本验证：1）稳定/兼容——加载、长时运行、高频事件、waker/工具调用不崩溃、无致命异常；2）LLM 模组内容感知——能读 mods/dimensions/物品/实体/任务书，并在 AI 章节中引用模组专属内容；3）补齐感知缺口（实体目录端点/工具）；4）确认 DSH 侧栏 StoryWeaver 分组在真实界面可见。
@@ -1238,3 +1274,4 @@
 - 2026-12-28 用户 m12247：插件会话分组=DSH 侧栏有自己的分组（工作区），不是「未分组」。
 - 2026-12-28 R33：FTB 大章支持——groups 读写（排除默认组全 0）、writeChapter `group`/`groupTitle`（互斥、新组追加到 chapter_groups.snbt 保留原文、重名/空白/未知拒绝）、SNBT `group: "<HEX>"`、diff/out 含 group、质量门/schema/guide 同步；编辑期发现 FTB 关服 saveNow 会把内存章节写回磁盘，清理样本测试数据必须先强杀进程。
 - 2026-12-28 R34：逆转未来样本约 40 分钟运行无崩溃、无 StoryWeaver 日志异常（crash-reports 空）；LLM 模组内容感知实测通过（`r34_mod_echo` 引用 `cataclysm:abyss_blast`、`apotheosis:gem`、`bf_dimension:arctic_base`）；新增 `GET /ftb/entities` + `ftb_list_entities`；DSH 侧栏 StoryWeaver 分组确认为真实界面可见（此前为滚动位置+折叠组；旧 25 会话按 m12393 暂不迁移）。
+- 2026-12-28 R35：版本 0.2.0-beta（mod/插件/README/LICENSE MIT）；`dist/storyweaver-0.2.0-beta.jar` + `dist/storyweaver-dsh-0.2.0-beta.tar.gz`（含校验和）；tag `v0.2.0-beta` 推送；GitHub Release 页面因无 API 凭据未自动创建（记录受限说明+手动步骤）；CI 远端私有仓库无凭据 404 未验证；S1–S6 beta 范围通过、S7 backlog；等用户确认后 complete 块 7 goal。

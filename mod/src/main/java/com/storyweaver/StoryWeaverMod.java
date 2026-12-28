@@ -23,7 +23,7 @@ import java.util.Map;
 @Mod(StoryWeaverMod.MOD_ID)
 public class StoryWeaverMod {
     public static final String MOD_ID = "storyweaver";
-    public static final String VERSION = "0.1.0";
+    public static final String VERSION = "0.2.0-beta";
     public static final int EVENT_CAPACITY = 512;
     public static final EventStore EVENTS = new EventStore(EVENT_CAPACITY);
     private static final Logger LOGGER = LogManager.getLogger(MOD_ID);

@@ -1,0 +1,9 @@
+latest.log StoryWeaver lines:
+[2812月2026 16:07:43.139] [modloading-worker-0/INFO] [storyweaver/]: StoryWeaver 0.2.0-beta loaded
+[2812月2026 16:08:37.640] [Server thread/INFO] [storyweaver/]: StoryWeaver hooked FTB Quests quest_completed events
+[2812月2026 16:08:37.642] [Server thread/INFO] [storyweaver-story/]: StoryWeaver loaded story book from D:\PCL\.minecraft\versions\逆转未来2.3.3\saves\新的世界\.\storyweaver\story.json
+[2812月2026 16:08:37.663] [Server thread/INFO] [storyweaver-bridge/]: StoryWeaver bridge bound to http://127.0.0.1:25585
+[2812月2026 16:08:37.664] [Server thread/INFO] [storyweaver/]: StoryWeaver bridge listening on http://127.0.0.1:25585
+
+/state (sample, token from sample config):
+{"world":"新的世界","difficulty":"normal","dayTime":527677,"gameTime":527677,"ticks":3602,"playerCount":1,"latestSeq":3,"bufferedEvents":3,"narration":true,"language":"zh_cn","channels":["chat","title"],"narrationCooldownSeconds":0,"narrationMaxPerMinute":0,"chatTriggerPrefix":"!","chatResponseMode":"prefix","chatIgnoredPlayers":["ClaudeBot"],"eventSwitches":{"player_join":true,"player_leave":true,"player_death":true,"advancement":true,"mob_kill":true,"chat":true,"player_message":true,"quest_complet

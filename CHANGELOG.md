@@ -2,9 +2,10 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)；版本号与正式 release 说明见 R35。
 
-## [Unreleased]
+## [0.2.0-beta] - 2026-12-28
 
 ### Added
+- Beta 发布打包：`dist/storyweaver-0.2.0-beta.jar` + `dist/storyweaver-dsh-0.2.0-beta.tar.gz`，根目录 GitHub 主页 README、MIT LICENSE、Beta 说明与发布说明（`docments/RELEASE_v0.2.0-beta.md`）。
 - R34：`GET /ftb/entities` 模组实体目录与 `ftb_list_entities`（MOD_TOOLS 16）、样本兼容性/高频事件实测、DSH 侧栏 StoryWeaver 分组确认。
 - R33：FTB 大章/任务线组（`groups` 读、`group`/`groupTitle` 写、`chapter_groups.snbt` 追加、质量门/guide/schema 同步、快照回滚含分组）。
 - R32：奖励幅度增强（默认上限上调 + tier 提示）、`GET /ftb/items` 模组物品目录与奖励用量排序、`ftb_list_items`、插件会话归入 DSH 工作区 StoryWeaver、`quest_completed` NPE 修复。

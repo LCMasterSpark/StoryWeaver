@@ -5,6 +5,8 @@ out/
 *.class
 *.jar
 !**/gradle/wrapper/gradle-wrapper.jar
+!dist/
+!dist/*.jar
 
 # Node
 node_modules/
