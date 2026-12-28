@@ -4,6 +4,34 @@
 
 ---
 
+## R41 — 剧透/文风门 + 7 角色卡 + 试听（2026-12-28）
+
+**目标**（块 8 第 5 轮，goal rev5）：新增播报/章节的剧透门与文风门；按用户 m14819 口径交付 7 张角色卡（新增「网文系统风」「空角色（自定义起点）」；删除「安静低打扰」「抽象派」；「长线史诗」并入「守夜人」不再单列；保留「炉边陪伴」「硬核挑战」「DEV（调试）」；默认「防火女」，按《黑暗之魂3》防火女设定与气质做、不并抽象派：炉边陪伴、守夜人（并长线史诗）、硬核挑战、防火女（默认）、网文系统风、DEV、空角色）；每张卡含完整卡片、正反例与试听 3 句，设置页可看卡片并试听；角色切换在后续唤醒提示词中可感知。
+
+**不做**：不改写/删除作者原文；不引向量/新依赖；不改历史 DEVLOG；不改 DSH 逻辑进 mod；不触碰 R40 appendTo 语义；不提前做 R42 设置重构与文案清扫。
+
+**验收标准**：违规播报/章节（泄漏未解锁世界书/剧情书内容、文风不合）被拒并提示重写；角色切换可感知；试听可用；`node test/test.mjs` 全过 + 实机证据 `docments/evidence/R41-*`。
+
+**改动**：
+- 插件 `dsh-plugin/storyweaver-dsh`：
+  - 新增 `lib/roles.js`：7 张角色卡（`firekeeper` 默认·按《黑暗之魂3》防火女、`hearth` 炉边陪伴、`watcher` 守夜人并长线史诗、`hardcore` 硬核挑战、`webnovel` 网文系统风、`dev` DEV 调试、`blank` 空角色），每卡含 description / persona / 正例 3 / 反例 3 / 试听 3 句 / 文风上限（字数、感叹号、模板腔禁语、每唤醒 say/title 次数、章节与任务字段上限）；`DEFAULT_ROLE='firekeeper'`、`roleSummaries()`、`findRole()`。
+  - 新增 `lib/stylegate.js`：`TEMPLATE_CLICHES`（26 条模板腔）、`validateStyleText(text,{roleId,kind,recent})`（空、字数、感叹号、禁语、同文重复句、近期复述）、`validateChapterStyle(chapter)`（标题/副标题/任务标题/描述上限与禁语）、`chapterText()`、`buildSpoilerTerms(codex,unlocked)`（锁定世界书条目 name+keys、全锁剧情书卷标题，剔除已解锁已知词）、`validateSpoilers(text,{codex,unlocked})`（基于 `codex.entryVisible`）；`dev` / `blank` 跳过文风门但语言/剧透门仍生效。
+  - `lib/presets.js`：8 → 7 预设（`firekeeper/hearth/watcher/hardcore/webnovel/dev/blank`；删除 `quiet`/`epic`/`abstract`；长线史诗并入守夜人），全部写 `styleRole` 且 `persona=''`；统一 MOD_BASE（chat+title、prefix、事件全开、writePermission ai_only）；`dev` 保留标签/不限速/不限写；`PRESET_PLUGIN_KEYS` 增 `styleRole`，`presetSummaries()` 带 `roleId`。
+  - `lib/index.js`：配置 `styleRole`（默认 `firekeeper`，校验 7 个角色 id）; `/api/storyweaver/presets list` 增 `roles: roleSummaries()`；`makeTool` 对 `storyweaver_say/title` 增加文风格检查（按角色 `maxSayPerWake/maxTitlePerWake` 计数，计数按 `wakeMs` 或角色切换重置）→ `validateStyleText` → `validateSpoilers`（`loadGateContext` 读当前 world codex + `/ftb/progress` → `computeUnlockedSet`），失败抛 ``style gate rejected ...`` / ``spoiler gate rejected ...`` 要求重写，成功后记入 `narrationRecent`；`ftb_write_chapter` 质量门合并 `validateChapterStyle` + `validateSpoilers(chapterText)`；`startWakerLoop` 向 policy 透传 `styleRole` / `persona`。
+  - `lib/waker.js`：`buildPrompt` 增【角色卡（R41）】段（角色名/来源/描述/口吻、正反例、`policy.persona`、文风上限、可沉默规则、剧透门说明）；`startWakerLoop` 透传 `styleRole`。
+  - `lib/client.js`：设置页增「角色卡（R41）」卡（角色下拉、描述、自定义 persona 留空提示、正例/反例、3 个「▶ 试听句」按钮显示试听气泡）；预设默认 `firekeeper`；保存校验 `styleRole`。
+  - `cordis.patch.yml`：默认 `styleRole: firekeeper`；persona 改 7 角色卡与清洗/文风门/剧透门说明。
+  - `test/test.mjs`：R26 预设断言改为 7 卡；新增 R41 测试（7 卡/默认魂三防火女/试听非空、文风格与章节风格拒绝/放行、复述、剧透词构建与已解锁放行、唤醒 prompt 含角色卡与角色名/persona）→ **206 checks passed**。
+
+**验收证据**（`docments/evidence/R41-*`）：
+- `R41-plugin-tests.txt`：`node test/test.mjs` → 206 checks passed（含 buildPrompt 角色卡/persona 注入）。
+- `R41-presets-roles.txt`：实机 `POST /api/storyweaver/presets {"action":"list"}` → 7 个预设（每个 `roleId==id`）+ 7 张角色卡，每张 `audition` 3 句（`firekeeper` 防火女 默认、`hearth` 炉边陪伴、`watcher` 守夜人（并长线史诗）、`hardcore` 硬核挑战、`webnovel` 网文系统风、`dev` DEV（调试）、`blank` 空角色（自定义起点））。
+- `R41-describe-firekeeper.txt` / `R41-describe-webnovel.txt` / `R41-mutate-webnovel.txt`：实机 `describe` 默认 `styleRole:"firekeeper"`；`mutate set styleRole webnovel` → ok revision 7、`styleRole:"webnovel"`；测后回切 `firekeeper` 验证。
+- `R41-ai-gate.txt`（实机会话 `session-f574c812-…`，`deepseek/deepseek-v4.1-flash`，防火女）：`say「作为AI，我将带你冒险。」` → 拒 `style gate rejected say (role 防火女) ... cliches: template phrase is forbidden: 「作为AI」... rewrite`；`say「前面就是港口，阿拉克涅在那里等着你。」` → 拒 `spoiler gate rejected say ... leaks locked worldbook content 「港口」(unlock requires quest 07B29775AA5E78EC) / 「阿拉克涅」(unlock requires quest 0FB85E994517743D)`；`say「您回来了。……火还亮着，要不要先歇息片刻？」` → `{"ok":true,"delivered":1}`；紧接再 say「前路很长，请仍带着这簇火走。」→ 拒 `style gate rejected say (per-wake limit reached: 1/1 for role 防火女); stay silent until the next wake`。
+- `R41-ai-role-switch.txt`（实机会话 `session-6f4eb1fb-…`，网文系统风）：`say「叮——任务面板更新：点亮第一簇火！！」`（2 个感叹号，防火女会拒）→ `{"ok":true,"delivered":1}`；`ftb_write_chapter {"filename":"r41_gate_probe","title":"作为AI的第一夜！！",...}` → 拒 `quality gate rejected chapter (attempt 1/3 ...): - title: template phrase is forbidden: 「作为AI」 - spoilers: leaks locked worldbook content 「港口」 ... 「阿拉克涅」 ...`；核验 `chapters/` 无 `r41_gate_probe`、audit 仍 19 行（拒绝未落盘）。
+
+**偏差与遗留**：① 角色切换在 waker 实机唤醒提示词中的表现仅由 `test.mjs` 的 `wakeOnce` buildPrompt 断言覆盖（含【角色卡（R41）】/「网文系统风」/persona 行）；样本 MC 窗口被 DSH 遮挡，`posttype` 聊天注入未命中 `player_message`，未补跑实机唤醒；② 设置页「试听」实机截图未取到（DSH 窗口 CUA 需授权/超时），已由 `/presets list` 返回试听 3 句 + `client.js` 渲染逻辑 + 测试覆盖，待用户在 DSH 设置页目验；③ 角色切换时按 `wakeMs`/`roleId` 重置每唤醒计数；④ 样本作者章与进度未受影响（本次门拒绝均未落盘）。
+
 ## R40 — 四层内容模型 + 追加节点（2026-12-28）
 
 **目标**（块 8 第 4 轮，goal rev5）：把任务书四层内容模型（作者主线/作者支线只读；AI 自写支线；AI 追加节点）的规则贯通 prompt / guide / schema / 质量门 / 工具；向作者章末尾追加可选子节点：锚点必须是在该章已完成 或 依赖已满足+任务可见可开始；只增不改原文、锚点完成前隐藏、强制 optional、追加奖励有配置开关；快照 / diff / 审计 / 回滚一致；样本实机 + 单测证据。
@@ -1402,3 +1430,4 @@
 - 2026-12-28 用户 m13811：块 8 不强行卡 5 轮；m13814：默认值确认并附加 LLM 效果声明任务；m13815：开工。
 - 2026-12-28 R38：记忆神殿落盘 `runDir/saves/<world>/storyweaver/memory.json`（AI 可写、三层 + 历史回滚），作者 codex.json 保持只读；旧 learnings/story 摘要以幂等 migrate 复制导入，旧经验库文件不删；R39 检索注入将从 memory+codex 统一取。
 - 2026-12-28 R39：检索注入采用关键词 + 常驻 + 近期 + 预算（世界书 60%/记忆 40%，默认 4000 字符，不引向量/新依赖）；世界书条目按 `entryVisible` 只注入已解锁（无前置或前置均解锁，过滤计入 lockedWorldbook）；记忆仅 long active、中期命中/最近、短期最近 3 条；新增 storyweaver_recall 与 waker recallProvider，作者 codex.json 保持只读。
+- 2026-12-29 用户 m15034/m15052：0.3Beta（块 8）未完成前不更新 GitHub Release，保持 v0.2.0-beta 仅含两个产物（mod jar + DSH 插件包）；核对 release 资产确为 `storyweaver-0.2.0-beta.jar` + `storyweaver-dsh-0.2.0-beta.tar.gz`（sha256 与 `dist/` 一致）。另按用户 m15088 要求在桌面生成最终压缩包 `StoryWeaver-0.2.0-beta.zip`（jar + 解压后的 storyweaver-dsh 插件目录 + tar.gz + SHA256SUMS + 超详细安装教程 `安装教程.md`/`安装教程.txt`），桌面仅保留该压缩包；不更新 GitHub Release。

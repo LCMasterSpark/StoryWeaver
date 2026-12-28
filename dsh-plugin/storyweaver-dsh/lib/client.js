@@ -76,6 +76,7 @@ window.__ModuleLoader__.load({
         rewardRulePreset: String(v.rewardRulePreset == null ? "standard" : v.rewardRulePreset),
         learningEnabled: v.learningEnabled !== false,
         keepSpecialTags: !!v.keepSpecialTags,
+        styleRole: String(v.styleRole == null ? "firekeeper" : v.styleRole),
       };
     }
 
@@ -106,7 +107,9 @@ window.__ModuleLoader__.load({
       var _open = useState(pageMode); var open = _open[0]; var setOpen = _open[1];
       var _busy = useState(false); var busy = _busy[0]; var setBusy = _busy[1];
       var _presets = useState([]); var presets = _presets[0]; var setPresets = _presets[1];
-      var _presetId = useState("watcher"); var presetId = _presetId[0]; var setPresetId = _presetId[1];
+      var _presetId = useState("firekeeper"); var presetId = _presetId[0]; var setPresetId = _presetId[1];
+      var _roles = useState([]); var roles = _roles[0]; var setRoles = _roles[1];
+      var _audition = useState(null); var audition = _audition[0]; var setAudition = _audition[1];
       var _pinfo = useState(null); var pinfo = _pinfo[0]; var setPinfo = _pinfo[1];
       var _pstatus = useState({ kind: "idle", text: "" }); var pstatus = _pstatus[0]; var setPstatus = _pstatus[1];
       var _undo = useState(false); var undoAvailable = _undo[0]; var setUndoAvailable = _undo[1];
@@ -129,7 +132,7 @@ window.__ModuleLoader__.load({
         });
         api("presets", { action: "list" }).then(function (r) {
           if (!mountedRef.current) return;
-          if (r && r.ok) { setPresets(r.presets || []); setUndoAvailable(!!r.undoAvailable); }
+          if (r && r.ok) { setPresets(r.presets || []); setRoles(r.roles || []); setUndoAvailable(!!r.undoAvailable); }
         }).catch(function () {});
       }, []);
 
@@ -156,6 +159,9 @@ window.__ModuleLoader__.load({
           addSet("modUrl", modUrl, String(loaded.modUrl == null ? MOD_URL_DEFAULT : loaded.modUrl));
           addSet("runDir", String(form.runDir || "").trim(), String(loaded.runDir == null ? "" : loaded.runDir));
           addSet("wakerEnabled", !!form.wakerEnabled, loaded.wakerEnabled !== false);
+          var roleId = String(form.styleRole || "firekeeper");
+          if (roles.length && !roles.some(function (r) { return r.id === roleId; })) throw new Error("角色卡非法");
+          addSet("styleRole", roleId, String(loaded.styleRole == null ? "firekeeper" : loaded.styleRole));
           var wakeTypes = parseWakeTypes(form.wakeTypes);
           if (wakeTypes.length === 0) throw new Error("唤醒类型不能为空");
           addSet("wakeTypes", wakeTypes, Array.isArray(loaded.wakeTypes) ? loaded.wakeTypes : WAKE_TYPES_DEFAULT);
@@ -220,6 +226,7 @@ window.__ModuleLoader__.load({
           if (!mountedRef.current) return;
           if (!r.ok) { setPstatus({ kind: "err", text: "套用失败：" + (r.error || "未知错误") }); return; }
           if (r.value) { loadedRef.current = r.value; setForm(toForm(r.value)); }
+          setAudition(null);
           setUndoAvailable(!!r.undoAvailable);
           setPinfo(null);
           setPstatus({ kind: "ok", text: "已套用「" + (presetId || "") + "」：插件 " + (r.applied ? r.applied.pluginOps : 0) + " 项 · mod " + (r.applied ? r.applied.modPatch : 0) + " 项（可撤销）" });
@@ -336,6 +343,39 @@ window.__ModuleLoader__.load({
               h("button", { type: "button", style: S.btn, disabled: busy, onClick: test }, "测试连接"),
               h("span", { style: status.kind === "ok" ? S.ok : status.kind === "err" ? S.err : S.muted }, status.text)
             )
+          ),
+          h("div", { style: Object.assign({}, S.card, { marginTop: 12 }) },
+            h("div", { style: { marginBottom: 6, fontWeight: 600 } }, "角色卡（R41）"),
+            (function () {
+              if (!roles.length) return h("div", { style: S.hint }, "角色卡加载中…");
+              var cur = null;
+              for (var i = 0; i < roles.length; i++) if (roles[i].id === form.styleRole) cur = roles[i];
+              if (!cur) cur = roles[0];
+              return h("div", null,
+                h("div", { style: S.grid },
+                  h("label", { style: S.label }, "当前角色"),
+                  h("div", null,
+                    h("select", { style: Object.assign({}, S.input, { maxWidth: 340 }), value: form.styleRole, disabled: busy, onChange: function (e) { patch("styleRole", e.target.value); setAudition(null); } },
+                      roles.map(function (r) { return h("option", { key: r.id, value: r.id }, r.name); })
+                    ),
+                    h("div", { style: S.hint }, cur.description)
+                  )
+                ),
+                h("div", { style: { marginTop: 8, fontSize: 12.5, whiteSpace: "pre-wrap" } }, cur.persona || "（空角色：不预设口吻，留白给「附加人格 / 偏好」自填。）"),
+                h("div", { style: { marginTop: 8, fontSize: 12.5 } }, h("span", { style: { opacity: 0.75 } }, "正例："), cur.positive.join("  ｜  ")),
+                h("div", { style: { marginTop: 4, fontSize: 12.5 } }, h("span", { style: { opacity: 0.75 } }, "反例（禁止）："), cur.negative.join("  ｜  ")),
+                h("div", { style: Object.assign({}, S.actions, { marginTop: 10 }) },
+                  h("span", { style: { opacity: 0.75 } }, "试听："),
+                  cur.audition.map(function (line, idx) {
+                    return h("button", { key: idx, type: "button", style: S.btn, onClick: function () { setAudition({ name: cur.name, line: line }); } }, "▶ " + line);
+                  })
+                ),
+                audition ? h("div", { style: { marginTop: 8, padding: "8px 10px", border: "1px solid #c9974e", borderRadius: 8, background: "rgba(201,151,78,0.12)" } },
+                  h("span", { style: { opacity: 0.75, fontSize: 12 } }, audition.name + " · 试听  "),
+                  h("span", null, audition.line)
+                ) : null
+              );
+            })()
           ),
           h("div", { style: Object.assign({}, S.card, { marginTop: 12 }) },
             h("div", { style: { marginBottom: 6, fontWeight: 600 } }, "一键风格预设"),

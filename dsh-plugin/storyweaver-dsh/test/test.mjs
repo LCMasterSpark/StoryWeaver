@@ -385,15 +385,15 @@ function makeClient() {
   check('sanitizeNarrationArgs title falls back to subtitle', titleArgs.title === '[DS] 新的早晨' && titleArgs.subtitle === '[DS] 新的早晨', titleArgs);
 
   const ids = PRESETS.map((p) => p.id);
-  check('8 presets with expected ids', ids.length === 8 && ['watcher', 'hearth', 'epic', 'hardcore', 'quiet', 'firekeeper', 'abstract', 'dev'].every((x) => ids.includes(x)), ids);
+  check('7 role presets with expected ids', ids.length === 7 && ['firekeeper', 'hearth', 'watcher', 'hardcore', 'webnovel', 'dev', 'blank'].every((x) => ids.includes(x)) && !ids.includes('quiet') && !ids.includes('abstract') && !ids.includes('epic'), ids);
   const dev = findPreset('dev');
-  const quiet = findPreset('quiet');
-  check('dev preset keeps special tags, others strip', dev.plugin.keepSpecialTags === true && quiet.plugin.keepSpecialTags === false, { dev: dev.plugin.keepSpecialTags, quiet: quiet.plugin.keepSpecialTags });
+  const fk = findPreset('firekeeper');
+  check('dev preset keeps special tags, others strip', dev.plugin.keepSpecialTags === true && fk.plugin.keepSpecialTags === false, { dev: dev.plugin.keepSpecialTags, firekeeper: fk.plugin.keepSpecialTags });
   const flat = PRESETS.map((p) => JSON.stringify(p));
   check('presets never contain connection fields', flat.every((s) => !/"modUrl"|"token"|bridge\.|"host"|"port"/.test(s)));
   check('plugin preset keys are whitelisted', PRESETS.every((p) => Object.keys(p.plugin).every((k) => PRESET_PLUGIN_KEYS.has(k))));
-  check('preset summaries list', presetSummaries().length === 8 && presetSummaries().every((x) => x.id && x.name && x.description !== undefined));
-  check('abstract preset carries a warning', typeof findPreset('abstract').warning === 'string' && findPreset('abstract').warning.length > 0, findPreset('abstract').warning);
+  check('preset summaries list', presetSummaries().length === 7 && presetSummaries().every((x) => x.id && x.name && x.description !== undefined && x.roleId));
+  check('each preset maps to its role card', PRESETS.every((p) => p.plugin.styleRole === p.id) && fk.plugin.styleRole === 'firekeeper');
 
   check('language zh_cn rejects pure English', validateNarrationLanguage('Go mine some iron now', 'zh_cn').ok === false);
   check('language zh_cn accepts Chinese with names', validateNarrationLanguage('Dev，去挖点铁吧，ClaudeBot 在等你。', 'zh_cn').ok === true);
@@ -732,6 +732,53 @@ function makeClient() {
   const cR = makeClient();
   const rR = await wakeOnce({ state: stR, modUrl, token: mod.token, client: cR, wakeTypes: ['player_join'], log: false, now: 9_000_000, minWakeIntervalMs: 0, policy: { learningEnabled: true }, recallProvider: () => 'RECALL-PROVIDER-TEXT' });
   check('wakeOnce passes recallProvider text into prompt', rR.woke === true && cR.prompts[0].text.includes('RECALL-PROVIDER-TEXT'), cR.prompts[0]?.text?.slice(0, 300));
+}
+
+// R41 seven role cards, style gate + spoiler gate + prompt role section
+{
+  const { ROLES, DEFAULT_ROLE, findRole, roleSummaries } = await import('../lib/roles.js');
+  const { validateStyleText, validateChapterStyle, validateSpoilers, buildSpoilerTerms } = await import('../lib/stylegate.js');
+  check('R41 7 role cards with expected ids', ROLES.length === 7 && ['firekeeper', 'hearth', 'watcher', 'hardcore', 'webnovel', 'dev', 'blank'].every((id) => findRole(id)), ROLES.map((r) => r.id));
+  check('default role is dark-souls-3 firekeeper, not abstract', DEFAULT_ROLE === 'firekeeper' && /黑暗之魂3/.test(findRole('firekeeper').source || '') && !/抽象派/.test(findRole('firekeeper').persona), findRole('firekeeper').source);
+  check('role cards carry 3 examples and 3 audition lines', ROLES.every((r) => r.audition.length === 3 && r.positive.length === 3 && r.negative.length === 3 && r.description));
+  check('role summaries expose public fields', roleSummaries().length === 7 && roleSummaries().every((x) => x.id && x.name && x.audition.length === 3));
+  const fs = validateStyleText('您回来了。……火还亮着，要不要歇息片刻？', { roleId: 'firekeeper', kind: 'say' });
+  check('firekeeper style accepts quiet line', fs.ok === true, fs.issues);
+  const long = validateStyleText('这'.repeat(130) + '。', { roleId: 'firekeeper', kind: 'say' });
+  check('firekeeper style rejects line over limit', long.ok === false && long.issues.some((i) => i.rule === 'length'), long.issues);
+  const ex = validateStyleText('火亮了！', { roleId: 'hardcore', kind: 'say' });
+  check('hardcore style rejects exclamation mark', ex.ok === false && ex.issues.some((i) => i.rule === 'exclamation'), ex.issues);
+  const cl = validateStyleText('作为AI，我将带你冒险。', { roleId: 'hearth', kind: 'say' });
+  check('style gate rejects template cliches', cl.ok === false && cl.issues.some((i) => i.rule === 'cliches'), cl.issues);
+  const rep = validateStyleText('火还亮着。……火还亮着。', { roleId: 'firekeeper', kind: 'say' });
+  check('style gate rejects repeated sentences and recent lines', rep.ok === false && rep.issues.some((i) => i.rule === 'repetition') && validateStyleText('晚上好。', { roleId: 'firekeeper', kind: 'say', recent: ['晚上好。'] }).ok === false, rep.issues);
+  check('dev role bypasses style gate', validateStyleText('作为AI ' + 'x'.repeat(100), { roleId: 'dev', kind: 'say' }).ok === true);
+  check('blank role accepts any quiet line', validateStyleText('你来了。', { roleId: 'blank', kind: 'say' }).ok === true);
+  const ch = validateChapterStyle({ title: '第一夜', quests: [{ title: '拾柴', description: '去林子里拾些柴。', tasks: [{ title: '木柴' }] }] }, { roleId: 'watcher' });
+  check('chapter style accepts valid watcher chapter', ch.ok === true, ch.issues);
+  const chBad = validateChapterStyle({ title: '作为AI的第一夜！', quests: [] }, { roleId: 'hardcore' });
+  check('chapter style rejects cliche and exclamation', chBad.ok === false && chBad.issues.some((i) => i.rule === 'exclamation') && chBad.issues.some((i) => i.rule === 'cliches'), chBad.issues);
+  const codexR = {
+    worldbook: { entries: [
+      { name: '拉普拉斯', type: 'character', keys: ['拉普拉斯', '锚点'], enabled: true, constant: true, spoiler: { requires: [] } },
+      { name: '地底实验室', type: 'place', keys: ['地底'], enabled: true, constant: false, spoiler: { requires: ['Q2'] } },
+    ] },
+    storybook: { mainline: [{ title: '终局之门', keyNodes: ['Q3'] }], sideline: [], tutorial: [] },
+  };
+  const unlockedR = new Set(['Q1']);
+  const terms = buildSpoilerTerms(codexR, unlockedR);
+  check('spoiler terms include locked names/keys and storybook titles', terms.some((t) => t.term === '地底实验室') && terms.some((t) => t.term === '终局之门') && !terms.some((t) => t.term === '拉普拉斯'), terms.map((t) => t.term));
+  const sp = validateSpoilers('你将进入地底实验室。', { codex: codexR, unlocked: unlockedR });
+  check('spoiler gate rejects locked worldbook mention', sp.ok === false && sp.issues.some((i) => i.rule === 'spoiler') && sp.issues[0].reason.includes('地底实验室'), sp.issues);
+  const sp2 = validateSpoilers('我们正前往终局之门。', { codex: codexR, unlocked: unlockedR });
+  check('spoiler gate rejects locked storybook title', sp2.ok === false && sp2.issues[0].reason.includes('终局之门'), sp2.issues);
+  check('spoiler gate allows unlocked known terms', validateSpoilers('拉普拉斯在等我们。', { codex: codexR, unlocked: unlockedR }).ok === true);
+  const stG = { lastSeq: 0, sessionId: null, world: 'R41World', wokenQuestKeys: [], lastWakeMs: 0 };
+  mod.state.world = 'R41World'; mod.state.latestSeq = 3;
+  mod.events = [{ seq: 3, type: 'player_join', data: { player: 'R' } }]; mod.nextSeq = 4;
+  const cG = makeClient();
+  const rG = await wakeOnce({ state: stG, modUrl, token: mod.token, client: cG, wakeTypes: ['player_join'], log: false, now: 10_000_000, minWakeIntervalMs: 0, policy: { learningEnabled: true, styleRole: 'webnovel', persona: '少用语气词' } });
+  check('buildPrompt includes role card and persona for selected role', rG.woke === true && cG.prompts[0].text.includes('【角色卡（R41）】') && cG.prompts[0].text.includes('网文系统风') && cG.prompts[0].text.includes('少用语气词') && cG.prompts[0].text.includes('剧透门'), cG.prompts[0]?.text?.slice(0, 400));
 }
 
 server.close();

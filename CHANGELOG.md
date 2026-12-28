@@ -5,6 +5,7 @@
 ## [0.2.0-beta] - 2026-12-28
 
 ### Added
+- R41（块 8 第 5 轮）：剧透/文风门 + 7 角色卡 + 试听——插件 `lib/roles.js`（炉边陪伴、守夜人并长线史诗、硬核挑战、防火女默认按《黑暗之魂3》防火女不并抽象派、网文系统风、DEV、空角色；正反例、试听 3 句、文风上限）；`lib/stylegate.js`（模板腔 26、字数/感叹号/复述检测、章节字段上限、锁定世界书/全锁剧情卷词表剧透门）；`presets.js` 8→7；`say/title` 每唤醒上限 + 文风/剧透门（违规拒绝并要求重写），`ftb_write_chapter` 章节文风+剧透门；waker prompt【角色卡（R41）】；client 角色卡与试听按钮；实测 206 checks + 防火女/网文系统风角色门禁实机证据。
 - R40（块 8 第 4 轮）：四层内容模型 + 追加节点——mod `SnbtAppender` 与 `FtbQuests.writeChapter` `appendTo`（仅向作者/AI 章追加可选节点、锚点需 completed 或 visible+startable、强制 optional+hide_until_deps_complete、只增不改原文、layer `ai_appended`、`appendedNodeCount`/`appendedNodes`）、`FtbWriteStore.recordAppended`（manifest `appendedChapters` + audit `append-node`）；插件质量门 append 分支、`ftb_write_chapter` schema `appendTo`、`appendRewardsEnabled` 配置、guide/waker/cordis 四层模型、快照备份/恢复 `storyweaver-manifest.json`、legacy 快照 reconcile + audit `restore-snapshot`；实机 HTTP 43/43 + AI 工具流 append→reload→snapshot_restore 回滚一致；JUnit 64、插件测试 188 checks、Checkstyle/SpotBugs 0。
 - R39（块 8 第 3 轮）：世界书式检索注入（`lib/recall.js`：关键词 + 常驻 + 近期 + 预算，解锁过滤、仅 active 记忆、来源/归属/剧透标签；`storyweaver_recall` 工具；waker `recallProvider` 与【检索注入（R39）】提示段；插件测试 177 checks）
 - R38（块 8 第 2 轮）：记忆神殿——插件 `lib/memory.js`（`runDir/saves/<world>/storyweaver/memory.json`；短期事件/对话缓冲、中期剧情摘要时间线、长期实体卡/事实/偏好/踩坑，archive/history 回滚）、`storyweaver_memory` 工具（15 个 action，含幂等 migrate 导入旧 learnings/story 摘要）、waker 事件缓冲与【记忆神殿（R38）】prompt 注入、cordis persona；作者 codex.json 保持只读分离；插件测试 160 checks。

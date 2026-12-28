@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { findRole, DEFAULT_ROLE } from './roles.js';
 
 export const WAKE_TYPES = ['player_join', 'player_leave', 'player_death', 'advancement', 'quest_completed', 'player_message'];
 export const MIN_WAKE_INTERVAL_MS = 30000;
@@ -109,6 +110,28 @@ export function buildPrompt(events, state = {}, policy = {}, learnings = '', cod
   } else {
     extra.push('复盘与学习：在完成本轮回应前，依据校验错误、任务进度差、玩家消息（player_message）与剧情结果，用 storyweaver_learn 沉淀 0–2 条经验（kind: player_preference / world_fact / pitfall / pattern，附简短证据与置信度）；高影响或低置信条目会进入待审。');
   }
+  // R41: role card + style/spoiler gate instructions.
+  const role = findRole(policy && policy.styleRole) || findRole(DEFAULT_ROLE);
+  const style = role.style || {};
+  const roleLines = [
+    '【角色卡（R41）】',
+    `当前角色：${role.name}${role.source ? '（' + role.source + '）' : ''}。${role.description}`,
+    role.persona ? '口吻与写作准则：' + role.persona : '（空角色：未预设口吻，请按「附加人格 / 偏好」与基本规则书写，不套角色外皮。）',
+    '正例：' + role.positive.map((x) => '「' + x + '」').join(' '),
+    '反例（禁止）：' + role.negative.map((x) => '「' + x + '」').join(' '),
+  ];
+  if (policy && typeof policy.persona === 'string' && policy.persona.trim()) {
+    roleLines.push('玩家附加人格 / 偏好（优先遵守）：' + policy.persona.trim());
+  }
+  if (style.gate === false) {
+    roleLines.push(`文风门：本角色不启用文风限制（单句建议 ≤ ${style.maxChars || 600} 字）；剧透门与语言严格仍生效。`);
+  } else {
+    roleLines.push(
+      `文风门：say 单句 ≤ ${style.maxChars} 字、感叹号 ≤ ${style.maxExclamations}，禁止模板腔（如「作为AI」「在这个充满」「让我们一起」「命运的齿轮」等）与复述（同一句或与最近播报重复）；` +
+      `每唤醒最多 say ${style.maxSayPerWake} 次、title ${style.maxTitlePerWake} 次（超出会被拒绝）；章节标题 ≤ ${style.maxChapterTitle} 字、任务标题 ≤ ${style.maxQuestTitle} 字、任务描述 ≤ ${style.maxQuestDescription} 字。无话可说时可保持沉默，不强制播报。`,
+    );
+  }
+  roleLines.push('剧透门：不得在播报或任务文本中提及未解锁的世界书条目（名称/关键词）或前置未解锁的剧情书卷标题；违规播报会被拒并要求重写，违规章节会被质量门拒绝。');
   return [
     '【StoryWeaver 事件】',
     ...events.map((e) => '- [seq ' + e.seq + '] ' + e.type + ': ' + JSON.stringify(e.data)),
@@ -119,6 +142,8 @@ export function buildPrompt(events, state = {}, policy = {}, learnings = '', cod
     ...(codex ? ['【世界书与剧情书（R37）】', codex, ''] : []),
     ...(memory ? [memory, ''] : []),
     ...(recall ? [recall, ''] : []),
+    ...roleLines,
+    '',
     '检索注入（R39）：上方【检索注入（R39）】是世界书/剧情书与 AI 记忆按关键词+常驻+预算检索的结果（只含已解锁世界书条目与 active 记忆）；如需更多上下文可调用 storyweaver_recall（参数 query、limit、budget）。',
     '语言设置：' + language + '。严格语言校验：所有输出（storyweaver_say / storyweaver_title / 剧情书 / 任务文本）必须只用该语言书写；设为中文（zh_cn）时不得整段英文，设为英文（en_us）时不得出现中文字符（专有名词、玩家名、ID 可保留原文）；say/title 不符合语言设定会被拒绝并提示重写。' + channelText,
     '四层内容模型（R40）：任务书四层——作者主线/作者支线（origin=author，只读，禁止改写原节点）、AI 自写支线（origin=ai，可 overwrite=true 改写）、AI 追加节点（layer=ai_appended，用 appendTo 模式向已有章节追加可选子节点）。追加时只传 appendTo（目标章节 filename，可用 storyweaver_ftb_list_chapters 查）+ quests（不要传 filename/title/subtitle/overwrite/group 等章节级字段）；每个新节点必须带 dependencies 且至少一个为目标章节现有任务的 16-hex code（锚点），系统强制 optional=true、hideUntilDepsComplete=true，锚点对某队伍已完成或可见可开始时才允许；写前自动快照，diff 只增不改原文，可 storyweaver_snapshot_restore 回滚。',
@@ -300,6 +325,8 @@ export function startWakerLoop(opts) {
           minWakeIntervalMs: cfg.minWakeIntervalMs,
           dialogueMinIntervalMs: Math.max(0, Number(cfg.dialogueMinIntervalSeconds) || 0) * 1000,
           policy: {
+            styleRole: cfg.styleRole,
+            persona: cfg.persona,
             rewardRulePreset: cfg.rewardRulePreset,
             maxNewTasksPerWake: cfg.maxNewTasksPerWake,
             newTaskCooldownSeconds: cfg.newTaskCooldownSeconds,

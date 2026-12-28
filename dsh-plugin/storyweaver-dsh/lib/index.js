@@ -15,6 +15,8 @@ import { WORKSPACE_TITLE, ensureWorkspace, attachProjectSessions, sessionsRoot, 
 import { loadCodex, mergeCodex, queryCodex, codexSummary, codexPromptSummary, computeUnlockedSet } from './codex.js';
 import { memoryFileFor, emptyMemory, loadMemory, saveMemory, mergeShortEvents, memoryPromptSummary, runMemoryAction } from './memory.js';
 import { recall, RECALL_DEFAULT_BUDGET } from './recall.js';
+import { roleSummaries, findRole, DEFAULT_ROLE } from './roles.js';
+import { validateStyleText, validateChapterStyle, chapterText, validateSpoilers } from './stylegate.js';
 
 /** Row id in cordis.patch.yml; also the settings namespace of this plugin's config. */
 export const name = 'storyweaver';
@@ -50,6 +52,7 @@ const DEFAULTS = {
   runDir: '',
   codexAutoBuild: true,
   appendRewardsEnabled: true,
+  styleRole: DEFAULT_ROLE,
 };
 
 export const Config = z.object({
@@ -73,6 +76,7 @@ export const Config = z.object({
   runDir: z.string().default(DEFAULTS.runDir).volatile(),
   codexAutoBuild: z.boolean().default(DEFAULTS.codexAutoBuild).volatile(),
   appendRewardsEnabled: z.boolean().default(DEFAULTS.appendRewardsEnabled).volatile(),
+  styleRole: z.string().default(DEFAULTS.styleRole).volatile(),
 });
 
 function log(...args) {
@@ -369,6 +373,9 @@ export function apply(ctx) {
     };
     // R29 quality-gate retry budget: resets on success or whenever the waker starts a new wake.
     let gateState = { wakeMs: null, failures: 0 };
+    // R41 per-wake narration budget + recent narration lines for repetition checks.
+    let styleState = { wakeMs: null, roleId: null, say: 0, title: 0 };
+    const narrationRecent = [];
     // Build a preset preview without applying anything: the plugin ops and the mod /config patch,
     // both reduced to fields whose current value actually differs. Connection fields are never touched.
     const buildPreview = async (presetId) => {
@@ -410,6 +417,7 @@ export function apply(ctx) {
       'modUrl', 'token', 'wakerEnabled', 'wakeTypes', 'pollMs', 'minWakeIntervalMs', 'persona',
       'dialogueMinIntervalSeconds', 'newTaskCooldownSeconds', 'maxNewTasksPerWake', 'maxNewTasksPerHour',
       'rewardRulePreset', 'learningEnabled', 'keepSpecialTags', 'qualityGateRetries', 'learningMaxEntries', 'learningInjectLimit', 'runDir', 'codexAutoBuild', 'appendRewardsEnabled',
+      'styleRole',
     ]);
     const VALIDATORS = {
       modUrl: (v) => {
@@ -484,6 +492,11 @@ export function apply(ctx) {
         return n;
       },
       codexAutoBuild: (v) => v === true,
+      styleRole: (v) => {
+        const id = String(v ?? '').trim();
+        if (!findRole(id)) throw new Error('styleRole must be one of: ' + roleSummaries().map((r) => r.id).join(', '));
+        return id;
+      },
     };
 
     const routeDefs = [
@@ -570,7 +583,7 @@ export function apply(ctx) {
           const action = body && body.action;
           try {
             if (action === 'list') {
-              writeJson(res, 200, { ok: true, presets: presetSummaries(), undoAvailable: lastUndo !== null });
+              writeJson(res, 200, { ok: true, presets: presetSummaries(), roles: roleSummaries(), undoAvailable: lastUndo !== null });
               return;
             }
             if (action === 'preview') {
@@ -637,6 +650,26 @@ export function apply(ctx) {
         if (ws && typeof ws.world === 'string' && ws.world) return ws.world;
       } catch { /* ignore */ }
       throw new Error('world unknown: start the game (or wait for a waker wake) before using storyweaver_learn');
+    };
+    // R41 spoiler gate context: codex + unlocked quest codes for the current world/player.
+    const loadGateContext = async (mctx, value) => {
+      const roleId = currentValue().styleRole || DEFAULT_ROLE;
+      let codex = null;
+      let unlocked = null;
+      try {
+        const world = await resolveCurrentWorld(mctx);
+        const runDir = resolveRunDir(currentValue());
+        try { const c = loadCodex(runDir, world); if (c && c.built) codex = c; } catch { codex = null; }
+        try {
+          const st = await modGetState(value);
+          const p = st && Array.isArray(st.players) && st.players[0] ? st.players[0] : null;
+          const player = typeof p === 'string' ? p : (p && (p.name || p.player || p.username)) || null;
+          const qs = player ? ('?player=' + encodeURIComponent(player)) : '';
+          const prog = await modJson(value, 'GET', '/ftb/progress' + qs);
+          unlocked = computeUnlockedSet(prog);
+        } catch { unlocked = null; }
+      } catch { codex = null; unlocked = null; }
+      return { roleId, codex, unlocked };
     };
     const PLUGIN_TOOLS = [
       {
@@ -846,6 +879,7 @@ export function apply(ctx) {
       async execute(args) {
         const mctx = modCtx();
         const value = currentValue();
+        let pendingNarration = null;
         let a = args && typeof args === 'object' ? args : {};
         if ((def.name === 'say' || def.name === 'title') && !value.keepSpecialTags) {
           a = sanitizeNarrationArgs(def.name, a);
@@ -860,6 +894,39 @@ export function apply(ctx) {
           }
           const langCheck = validateNarrationArgsLanguage(def.name, a, language);
           if (!langCheck.ok) throw new Error(langCheck.reason);
+          // R41: style gate (role card limits + cliches + repetition) and per-wake narration budget.
+          const roleId = value.styleRole || DEFAULT_ROLE;
+          const role = findRole(roleId) || findRole(DEFAULT_ROLE);
+          const text = def.name === 'say'
+            ? String(a.message || '')
+            : [a.title, a.subtitle].filter((x) => typeof x === 'string' && x.trim()).join(' ');
+          const wakeMs = (() => {
+            try { return loadWakerState(defaultStateFile()).lastWakeMs || 0; } catch { return 0; }
+          })();
+          if (styleState.wakeMs !== wakeMs || styleState.roleId !== roleId) styleState = { wakeMs, roleId, say: 0, title: 0 };
+          const perWake = def.name === 'say' ? Number(role.style.maxSayPerWake) : Number(role.style.maxTitlePerWake);
+          const used = def.name === 'say' ? styleState.say : styleState.title;
+          if (Number.isFinite(perWake) && perWake >= 0 && used >= perWake) {
+            safeBump('styleGateRejected', 1, 'style');
+            throw new Error(`style gate rejected ${def.name} (per-wake limit reached: ${used}/${perWake} for role ${role.name}); stay silent until the next wake`);
+          }
+          const styleVerdict = validateStyleText(text, { roleId, kind: def.name, recent: narrationRecent });
+          if (!styleVerdict.ok) {
+            safeBump('styleGateRejected', 1, 'style');
+            const lines = styleVerdict.issues.map((it) => `- ${it.rule}: ${it.reason}`).join('\n');
+            throw new Error(`style gate rejected ${def.name} (role ${role.name}); rewrite it and call storyweaver_${def.name} again:\n${lines}`);
+          }
+          let gateCtx = null;
+          try { gateCtx = await loadGateContext(mctx, value); } catch { gateCtx = null; }
+          if (gateCtx && gateCtx.codex && gateCtx.unlocked) {
+            const sp = validateSpoilers(text, { codex: gateCtx.codex, unlocked: gateCtx.unlocked, roleId });
+            if (!sp.ok) {
+              safeBump('spoilerGateRejected', 1, 'spoiler');
+              const lines = sp.issues.map((it) => `- ${it.rule}: ${it.reason}`).join('\n');
+              throw new Error(`spoiler gate rejected ${def.name} (role ${role.name}); rewrite without unlocking-progress leaks:\n${lines}`);
+            }
+          }
+          pendingNarration = { kind: def.name, text };
         }
         let quota = null;
         let gatePassedFirst = false;
@@ -873,6 +940,24 @@ export function apply(ctx) {
           }
           if (modState && modState.rewardRules) {
             const gate = validateChapter(a, { ...modState.rewardRules, appendRewardsEnabled: value.appendRewardsEnabled !== false });
+            const styleIssues = [];
+            try {
+              const roleId = value.styleRole || DEFAULT_ROLE;
+              const styleVerdict = validateChapterStyle(a, { roleId });
+              for (const it of styleVerdict.issues || []) styleIssues.push({ path: it.path || 'style', rule: it.rule || 'style', reason: it.reason || 'style violation' });
+              const gateCtx = await loadGateContext(mctx, value);
+              if (gateCtx && gateCtx.codex && gateCtx.unlocked) {
+                const sp = validateSpoilers(chapterText(a), { codex: gateCtx.codex, unlocked: gateCtx.unlocked, roleId });
+                for (const it of sp.issues || []) styleIssues.push({ path: 'spoilers', rule: 'spoiler', reason: it.reason });
+              }
+            } catch (e) {
+              log('style/spoiler gate failed: ' + (e && e.message ? e.message : e));
+            }
+            if (styleIssues.length) {
+              const seen = new Set(gate.issues.map((it) => it.path));
+              gate.issues = [...gate.issues, ...styleIssues.filter((it) => !seen.has(it.path))];
+              gate.ok = false;
+            }
             const wakeMs = (() => {
               try { return loadWakerState(defaultStateFile()).lastWakeMs || 0; } catch { return 0; }
             })();
@@ -932,6 +1017,13 @@ export function apply(ctx) {
           safeBump('writeSuccess', 1);
           if (gatePassedFirst) safeBump('writeFirstTrySuccess', 1);
           gateState.failures = 0;
+        }
+        if (pendingNarration) {
+          narrationRecent.unshift(pendingNarration.text);
+          if (narrationRecent.length > 12) narrationRecent.length = 12;
+          if (pendingNarration.kind === 'say') styleState.say += 1;
+          else styleState.title += 1;
+          pendingNarration = null;
         }
         return result;
       },
@@ -1028,6 +1120,8 @@ export function apply(ctx) {
                 minWakeIntervalMs: v.minWakeIntervalMs,
                 dialogueMinIntervalSeconds: v.dialogueMinIntervalSeconds,
                 keepSpecialTags: v.keepSpecialTags,
+                styleRole: v.styleRole,
+                persona: v.persona,
                 rewardRulePreset: v.rewardRulePreset,
                 maxNewTasksPerWake: v.maxNewTasksPerWake,
                 newTaskCooldownSeconds: v.newTaskCooldownSeconds,
