@@ -1,0 +1,14 @@
+JUnit (mod) total 54 tests 0 failures 0 errors
+com.storyweaver.bridge.BridgeServerParseTest: tests=6 skipped=0 failures=0 errors=0
+com.storyweaver.core.AuthTest: tests=4 skipped=0 failures=0 errors=0
+com.storyweaver.core.ChatPolicyTest: tests=4 skipped=0 failures=0 errors=0
+com.storyweaver.core.EventSamplerTest: tests=3 skipped=0 failures=0 errors=0
+com.storyweaver.core.EventStoreTest: tests=4 skipped=0 failures=0 errors=0
+com.storyweaver.core.NarrationLimiterTest: tests=4 skipped=0 failures=0 errors=0
+com.storyweaver.ftb.FtbQuestsHelpersTest: tests=4 skipped=0 failures=0 errors=0
+com.storyweaver.ftb.FtbWriteStoreTest: tests=2 skipped=0 failures=0 errors=0
+com.storyweaver.ftb.ItemCatalogTest: tests=3 skipped=0 failures=0 errors=0
+com.storyweaver.ftb.QuestGraphValidatorTest: tests=7 skipped=0 failures=0 errors=0
+com.storyweaver.ftb.RewardRulesTest: tests=4 skipped=0 failures=0 errors=0
+com.storyweaver.story.StoryBookReloadTest: tests=3 skipped=0 failures=0 errors=0
+com.storyweaver.story.StoryBookTest: tests=6 skipped=0 failures=0 errors=0

@@ -87,8 +87,10 @@ R30 已完成（样本整合包「逆转未来2.3.3」全链路复验 + S1–S7 
 
 R31 已完成（代码质量与工程规范保障专题 + 大型开源项目调研）：接入 Checkstyle 10.21.4 与 SpotBugs 6.5.15（`mod/config/checkstyle/checkstyle.xml`、`mod/config/spotbugs/exclude.xml`，规则收敛 + 3 条有理由排除），首轮 164 errors/7 files + 13 findings 收敛到 0；补强测试 JUnit 35→51（+16：`BridgeServerParseTest` 6、`FtbQuestsHelpersTest` 4、`StoryBookTest` 6），插件 103 checks passed；新增 `scripts/check.sh` 一键门禁（真机 EXIT=0）与 `.github/workflows/ci.yml`（远端运行待验证）、`.editorconfig`、`CHANGELOG.md`；调研笔记 `docments/QUALITY.md`（FTB Quests / Create / Mineflayer / Architectury 做法与落地项）。
 
+R32 已完成（奖励增强 + 模组物品奖励学习 + 插件会话分组）：mod 新增 `GET /ftb/items`（`ItemCatalog`：已加载 mod 物品命名空间/查询过滤 + 原任务与奖励表 `rewardItems` 用量排序）与 `ItemCatalogTest`（JUnit 54 tests）；奖励默认上限上调 `maxItemCount` 128、`maxXp` 1000、`maxXpLevels` 50、`maxRandomBonus` 16（质量门默认同步）；插件新增 `ftb_list_items`（MOD_TOOLS 15），`ftbguide`/`waker`/persona 给出奖励幅度 tier 数值并引导用模组奖励物品；`lib/workspace.js` + `workspaceRegistry` 注入：waker 以 `workspaceId` 建会话并自动归入 DSH 工作区「StoryWeaver」（目录 `<runDir>/storyweaver`，仿 tacz/光影包），既有同 cwd 会话 attach（旧 cwd 会话暂搁置）；修 `quest_completed` 钩子 NPE（`ServerPlayer.getGameProfile().getName()` 直取 + 反射链判空）。实机：样本 AI 查 `apotheosis:gem` 写章 `r32_gem_vow`（gem 物品 + xp/xp_levels 奖励、自动快照、reload 51 章 2196 题），`/give bread` 领奖 xp 等级 0→4；真实 quest_completed 事件带 players 入 `/events` 并唤醒 waker（不再 NPE）；插件 113 checks、Checkstyle/SpotBugs 0。证据 `docments/evidence/R32-*`。S7 backlog。
+
 块 7（R31–R35，用户 m11957 开工）方向：R31 代码质量与工程规范保障专题（静态检查/check.sh/测试补强/CI + 上网学习大型开源项目，结论写 `docments/QUALITY.md`）；R32 奖励增强 + 模组物品奖励学习；R33 FTB 大章/任务线组（chapter groups）；R34 逆转未来样本兼容性（不崩溃）+ LLM 模组内容感知；R35 GitHub 主页修缮 + beta release + 收口汇报。
 
-下一步：**块 7 进行中：R31 ✅，R32 进行中**（奖励增强 + 模组物品奖励学习）；随后 R33 FTB 大章/任务线组；R34 逆转未来样本兼容性（不崩溃）+ LLM 模组内容感知；R35 GitHub 主页修缮 + beta release + 块 7 汇报。S7 1.21.1 NeoForge 按 m11996 列为 beta 后 backlog（不占轮次）；AI ADD MODS 块 9+ 不排期。块 6 已完成（goal complete）。
+下一步：**块 7 进行中：R31 ✅，R32 ✅，R33 进行中**（FTB 大章 / 任务线组 chapter groups）；随后 R33 FTB 大章/任务线组；R34 逆转未来样本兼容性（不崩溃）+ LLM 模组内容感知；R35 GitHub 主页修缮 + beta release + 块 7 汇报。S7 1.21.1 NeoForge 按 m11996 列为 beta 后 backlog（不占轮次）；AI ADD MODS 块 9+ 不排期。块 6 已完成（goal complete）。
 
 中远期规划（见 [PLAN.md](PLAN.md)）：块 7 之后，S7（1.21.1 NeoForge 迁移）按 m11996 列为 beta 后 backlog（不占轮次，触发条件：1.21.1 NeoForge 出现 FTB Quests 实际需求）；AI ADD MODS 块 9+ 不排期。

@@ -133,6 +133,27 @@ export const MOD_TOOLS = [
     },
   },
   {
+    name: 'ftb_list_items',
+    description: 'List item ids registered in the loaded modpack, grouped by namespace (mod), and the items already used as quest rewards (rewardItems, with uses) collected from the existing FTB book. Use this to pick valid modded item rewards/inspiration before writing a chapter. Read-only.',
+    parameters: {
+      type: 'object',
+      properties: {
+        namespace: { type: 'string', description: 'Mod/namespace to list items for, e.g. "minecraft" or a namespace from rewardItems / namespaces.' },
+        q: { type: 'string', description: 'Substring filter on the item id (e.g. "ingot", "shard").' },
+        limit: { type: 'integer', minimum: 1, maximum: 200, description: 'Max item ids returned (default 60).' },
+      },
+      additionalProperties: false,
+    },
+    call: async (mctx, a) => {
+      const q = new URLSearchParams();
+      if (typeof a.namespace === 'string' && a.namespace.trim()) q.set('namespace', a.namespace.trim());
+      if (typeof a.q === 'string' && a.q.trim()) q.set('q', a.q.trim());
+      if (Number.isInteger(a.limit)) q.set('limit', String(a.limit));
+      const qs = q.toString();
+      return await modCall(mctx, 'GET', '/ftb/items' + (qs ? '?' + qs : ''));
+    },
+  },
+  {
     name: 'ftb_guide',
     description: 'FTB Quests 1.20.1 vocabulary guide (Chinese): supported chapter timing fields, quest fields (dependencies, dependencyRequirement, minRequiredDependencies, maxCompletableDeps, invisibleUntilTasks, optional, canRepeat, repeatCooldown, requireSequentialTasks, progressionMode, hideUntil* / hideDetailsUntilStartable / hideTextUntilComplete / hideDependencyLines, questLinks), explicit rewards (item/xp/xp_levels/choice/loot/random/all_table/toast/advancement with autoclaim and limits), event/mod awareness, validation rules and a full JSON example. Read this before writing a chapter. No arguments.',
     parameters: EMPTY,

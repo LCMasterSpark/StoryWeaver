@@ -11,6 +11,7 @@ import { sanitizeNarrationText, sanitizeNarrationArgs, validateNarrationArgsLang
 import { validateChapter, categoryForIssues } from './qualitygate.js';
 import { learningFileFor, loadLearningStore, injectLearnings, runLearningAction } from './learning.js';
 import { defaultMetricsFile, bumpMetric, getMetrics, resetMetrics } from './metrics.js';
+import { WORKSPACE_TITLE, ensureWorkspace, attachProjectSessions, sessionsRoot, workspaceDirFor, ensureDir } from './workspace.js';
 
 /** Row id in cordis.patch.yml; also the settings namespace of this plugin's config. */
 export const name = 'storyweaver';
@@ -796,10 +797,40 @@ export function apply(ctx) {
     // In-process waker: available once the desktop runtime exposes session control services.
     try {
       sctx.inject(['sessionController', 'agentDefaultModel'], (wctx) => {
+        let groupRegistry;
+        wctx.inject(['workspaceRegistry'], (wsctx) => {
+          groupRegistry = wsctx.workspaceRegistry;
+          wsctx.effect(() => {
+            let stopped = false;
+            (async () => {
+              try {
+                const dir = ensureDir(workspaceDirFor(resolveRunDir(currentValue())));
+                const ws = await ensureWorkspace(wsctx.workspaceRegistry, dir, WORKSPACE_TITLE);
+                if (stopped || !ws) return;
+                const r = await attachProjectSessions(ws, dir, sessionsRoot(), (m) => log(m));
+                log('workspace group "' + ws.title + '" (' + ws.id + ') ready at ' + dir + ': attached ' + r.attached + ', skipped ' + r.skipped + ' of ' + r.total);
+              } catch (e) {
+                log('workspace group setup failed: ' + (e && e.message ? e.message : e));
+              }
+            })();
+            return () => { stopped = true; };
+          }, 'storyweaver: workspace group');
+        });
         const stateFile = defaultStateFile();
         const client = {
           async createSession({ cwd, agentPreset }) {
-            const value = await wctx.sessionController.create({ cwd, agentPreset });
+            let group;
+            if (groupRegistry) {
+              try {
+                const dir = ensureDir(workspaceDirFor(resolveRunDir(currentValue())));
+                group = await ensureWorkspace(groupRegistry, dir, WORKSPACE_TITLE);
+              } catch (e) {
+                log('workspace group resolve failed, falling back to cwd: ' + (e && e.message ? e.message : e));
+              }
+            }
+            const value = group
+              ? await wctx.sessionController.create({ workspaceId: group.id, agentPreset })
+              : await wctx.sessionController.create({ cwd, agentPreset });
             if (!value || !value.sessionId) throw new Error('sessionController.create returned no sessionId');
             return value.sessionId;
           },

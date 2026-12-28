@@ -1,0 +1,21 @@
+== waker-state ==
+{"lastSeq": 3, "world": "新的世界", "sessionId": "session-9dfc0bf6-d995-471e-a907-29393e95c210", "lastWakeMs": 1798438121689, "lastDialogueMs": 1798435621442}
+
+== metrics ==
+{"learningAdded": 8, "writeAttempts": 7, "writeGateRejected": 2, "writeSuccess": 4, "learningInjected": 11, "wakeSucceeded": 13, "learningUpdated": 1, "wakeFailed": 3017, "writeFirstTrySuccess": 3, "wakeDeferred": 2}
+
+== snapshots (样本 .snapshots/新的世界) ==
+auto-arctic_echo-20261228-042247
+auto-echo_beneath_ice-20261228-043351
+auto-r32_gem_vow-20261228-135006
+r30_fault_snap
+
+== latest.log 摘录 ==
+[2812月2026 14:05:17.816] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [DS] 门又开了一回，LCMasterSpark。风雪未变，宝石的光未灭，我还在门这边等你——这次打算往哪儿走？
+[2812月2026 14:08:02.579] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [LCMasterSpark: 已将1个[面包]给予LCMasterSpark]
+[2812月2026 14:08:34.961] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: 任务数据已从文件重载！
+[2812月2026 14:08:36.786] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [LCMasterSpark: 已将1个[面包]给予LCMasterSpark]
+[2812月2026 14:09:01.905] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [DS] 「二次探针面包」出炉了，LCMasterSpark。北极基地的空气里第一次有了麦香——风雪再冷，炉火和面包总能顶一会儿。看来这片冰原不只是要走得快，还得吃得暖。
+
+== 日志中 could not record quest_completed 次数 ==
+0

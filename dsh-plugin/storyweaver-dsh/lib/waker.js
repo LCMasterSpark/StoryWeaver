@@ -96,9 +96,9 @@ export function buildPrompt(events, state = {}, policy = {}, learnings = '') {
   }
   const rewardText = {
     none: '本轮奖励规则：不发奖励，只写剧情与任务。',
-    standard: '本轮奖励规则：标准奖励，普通物品/经验，数量与任务难度相称。',
-    generous: '本轮奖励规则：慷慨，更丰厚的物品与经验。',
-    strict: '本轮奖励规则：严格，只给恰好够用的少量奖励，绝不超配。',
+    standard: '本轮奖励规则：标准奖励——普通任务给 8–24 个物品或 1–2 个关键物品，经验 50–150（或 2–4 级经验等级），短互动取下限、主线节点取上限。',
+    generous: '本轮奖励规则：慷慨——16–48 个物品或 2–4 个关键物品，经验 120–400（或 4–10 级经验等级）；主线节点可再加一份 choice/loot 多选一或随机奖励。',
+    strict: '本轮奖励规则：严格——只给恰好够用的少量奖励：2–6 个物品或 1 个关键物品，经验 10–40。',
   }[policy && policy.rewardRulePreset];
   if (rewardText) extra.push(rewardText);
   if (policy && policy.keepSpecialTags === false) {
@@ -117,7 +117,7 @@ export function buildPrompt(events, state = {}, policy = {}, learnings = '') {
       ? ['【经验库（按相关性注入，供参考；过时或错误的内容可用 storyweaver_learn 更新或停用）】', learnings, '']
       : (policy && policy.learningEnabled !== false ? ['【经验库】暂无活跃经验条目。', ''] : [])),
     '语言设置：' + language + '。严格语言校验：所有输出（storyweaver_say / storyweaver_title / 剧情书 / 任务文本）必须只用该语言书写；设为中文（zh_cn）时不得整段英文，设为英文（en_us）时不得出现中文字符（专有名词、玩家名、ID 可保留原文）；say/title 不符合语言设定会被拒绝并提示重写。' + channelText,
-    '你是 StoryWeaver 剧情主持人。先用 storyweaver_get_state（含 mods 已加载模组列表、dimensions、eventSwitches 与 rewardRules）和 storyweaver_get_events 看看当前世界和玩家（必要时 storyweaver_ftb_list_chapters / storyweaver_ftb_get_progress 看任务书），再用 storyweaver_story_get 读剧情书并按预设维护 story.json（storyweaver_story_set_worldview / storyweaver_story_open_chapter / storyweaver_story_add_summary），然后为上面的事件续写剧情或派发任务；需要写任务章节时先看 storyweaver_ftb_guide（可写显式 rewards 与章节级时机字段；写前自动快照；只能写新建或 AI 归属章节，覆盖原章会被拒绝），再 storyweaver_ftb_write_chapter + storyweaver_ftb_reload；需要时用 storyweaver_say / storyweaver_title 播报给玩家。只回一句简短总结，不要长文。',
+    '你是 StoryWeaver 剧情主持人。先用 storyweaver_get_state（含 mods 已加载模组列表、dimensions、eventSwitches 与 rewardRules）和 storyweaver_get_events 看看当前世界和玩家（必要时 storyweaver_ftb_list_chapters / storyweaver_ftb_list_quests / storyweaver_ftb_get_progress 看任务书），再用 storyweaver_story_get 读当前剧情书并按预设维护 story.json（storyweaver_story_set_worldview / storyweaver_story_open_chapter / storyweaver_story_add_summary），然后为上面的事件续写剧情或派发任务；需要写任务章节时先看 storyweaver_ftb_guide（可写显式 rewards 与章节级时机字段；写前自动快照；只能写新建或 AI 归属章节，覆盖原章会被拒绝），写奖励时用 storyweaver_ftb_list_items 查现有奖励物品与模组物品（namespaces / rewardItems / q），再 storyweaver_ftb_write_chapter + storyweaver_ftb_reload；需要时用 storyweaver_say / storyweaver_title 播报给玩家。只回一句简短总结，不要长文。',
     '事件列表可能包含新事件（dimension_change/craft/smelt/item_pickup/mob_kill/sleep/night_start/dawn_start/new_day/block_place/block_break 及高频事件汇总 event_summary）；只有上面实际出现的事件才需要回应。',
     'player_message 是玩家直接对你说话（聊天前缀开头或 /storyweaver ask），优先回应。若 storyweaver_say / storyweaver_title 返回 narration rate limited，不要重试，等下一条事件再播报。',
     '质量门：storyweaver_ftb_write_chapter 写入前会先做统一校验（任务非空、奖励合规、依赖与字段合法、无重复、文案不过长）；若返回「quality gate rejected」，严格按列出的 path 逐条修正后再调一次（每轮重试次数有限，用尽则停止写入并等下一轮唤醒）；通过后才会自动快照并真正写入。',

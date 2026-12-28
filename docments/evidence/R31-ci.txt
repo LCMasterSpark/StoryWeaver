@@ -9,3 +9,5 @@ HTTP 404
 }
 
 结论：workflow 已提交并将在 push 后由 GitHub 触发；运行结果待验证（需在有凭据时查看 Actions 页面）。
+
+push 后（commit 0d20d5e, 2026-12-28）复查 GitHub Actions API：仍为 HTTP 404 Not Found（私有仓库未认证）；CI 运行结果保持待验证。

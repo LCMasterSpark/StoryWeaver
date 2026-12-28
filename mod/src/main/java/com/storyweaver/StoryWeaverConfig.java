@@ -152,13 +152,13 @@ public final class StoryWeaverConfig {
         REWARDS_MAX_PER_QUEST = b.comment("Maximum rewards per quest written by the story host.")
                 .defineInRange("maxPerQuest", 8, 1, 32);
         REWARDS_MAX_ITEM_COUNT = b.comment("Maximum stack count for an item reward.")
-                .defineInRange("maxItemCount", 64, 1, 9999);
+                .defineInRange("maxItemCount", 128, 1, 9999);
         REWARDS_MAX_XP = b.comment("Maximum xp points for an xp reward.")
-                .defineInRange("maxXp", 500, 1, 100000);
+                .defineInRange("maxXp", 1000, 1, 100000);
         REWARDS_MAX_XP_LEVELS = b.comment("Maximum levels for an xp_levels reward.")
-                .defineInRange("maxXpLevels", 20, 1, 10000);
+                .defineInRange("maxXpLevels", 50, 1, 10000);
         REWARDS_MAX_RANDOM_BONUS = b.comment("Maximum random_bonus for an item reward.")
-                .defineInRange("maxRandomBonus", 8, 0, 9999);
+                .defineInRange("maxRandomBonus", 16, 0, 9999);
         REWARDS_AUTOCLAIM_DEFAULT = b.comment("Default autoclaim for rewards without an explicit autoclaim: default, disabled, enabled, no_toast, invisible.")
                 .defineInList("autoclaimDefault", "default", java.util.List.of("default", "disabled", "enabled", "no_toast", "invisible"));
         REWARDS_ITEM_WHITELIST = b.comment("Item rewards must match this whitelist when non-empty. Entries are <namespace>:<item> or <namespace>:* .")

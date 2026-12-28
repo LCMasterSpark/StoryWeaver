@@ -154,6 +154,21 @@ public final class BridgeServer {
                 Map<String, String> query = parseQuery(ex.getRequestURI().getRawQuery());
                 String player = query.get("player");
                 send(ex, 200, onServer(() -> FtbQuests.progress(server, player)));
+            } else if ("GET".equals(method) && "/ftb/items".equals(path)) {
+                Map<String, String> query = parseQuery(ex.getRequestURI().getRawQuery());
+                String namespace = query.get("namespace");
+                String q = query.get("q");
+                int limit = 0;
+                try {
+                    String raw = query.get("limit");
+                    if (raw != null && !raw.isBlank()) {
+                        limit = Integer.parseInt(raw.trim());
+                    }
+                } catch (NumberFormatException ignored) {
+                    limit = 0;
+                }
+                final int itemLimit = limit;
+                send(ex, 200, onServer(() -> FtbQuests.items(namespace, q, itemLimit)));
             } else if ("POST".equals(method) && "/ftb/chapters".equals(path)) {
                 JsonObject request = readJsonBody(ex);
                 send(ex, 200, onServer(() -> FtbQuests.writeChapter(server, request)));

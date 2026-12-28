@@ -4,6 +4,22 @@
 
 ---
 
+## R32 — 奖励幅度增强 + 模组物品奖励学习 + 会话分组（2026-12-28）
+
+**目标**（用户 m11957、m12232/m12247、m12379/m12393）：1）插件创建的 AI/waker 会话在 DSH 侧栏归入自己的分组（「StoryWeaver」工作区，不再落「未分组」），工作区目录放 MC 版本目录内 `<runDir>/storyweaver`（仿 tacz/光影包）；2）增强基础奖励幅度（mod 上限默认 + 插件提示/预设/手册具体数值 tier），AI 可查询已加载模组的物品与常见奖励物品，用模组物品写任务奖励并实机领取。
+
+**不做**：不改既有 mod HTTP 端点语义（只新增 `/ftb/items`）；不破坏原任务书；不公开旧凭据；旧错 cwd 会话按用户 m12393 先搁置；S7 NeoForge backlog 不排期。
+
+**验收标准**：`/ftb/items` 返回注册表与奖励物品（namespaces/items/rewardItems 过滤）；新上限生效且质量门同步；样本整合包 AI 写含模组物品奖励 + 时机任务的章节（质量门通过 + 自动快照 + manifest/audit），完成并领取奖励；真实 `quest_completed` 事件不再 NPE（含 players 名字）并触发 waker 唤醒；分组工作区记录 + 会话目录 + 新会话自动进入 StoryWeaver 工作区；插件 113 checks + JUnit 54 tests + Checkstyle/SpotBugs 全过；`docments/evidence/R32-*`。
+
+**改动**：
+- mod：新增 `ftb/ItemCatalog.java`（纯逻辑过滤/分页/namespace 汇总/rewardItems 排序）+ `ItemCatalogTest`（3 tests）；`StoryWeaverConfig` 奖励默认 `rewards.maxItemCount` 64→128、`rewards.maxXp` 500→1000、`rewards.maxXpLevels` 20→50、`rewards.maxRandomBonus` 8→16（`maxPerQuest` 8/黑名单不变）；`FtbQuests.items(namespace,query,limit)` 从 `ForgeRegistries.ITEMS` + 原任务/奖励表 `ItemReward` 用量收集；`BridgeServer` 新增 `GET /ftb/items`；修 `quest_completed` NPE——`questCompletedData` 对 `getOnlineMembers` 元素直接 `ServerPlayer` instanceof 取 `getGameProfile().getName()`、反射链全判空、`invokeWithTypes` target 为空改抛 Unavailable、warn 带堆栈。
+- 插件：`lib/workspace.js`（projectKey/sessionsRoot/workspaceDirFor/ensureDir/ensureWorkspace/attachProjectSessions；`WORKSPACE_TITLE=StoryWeaver`）；`lib/index.js` 注入 `workspaceRegistry`：waker 启动/配置变更时确保 `<runDir>/storyweaver` 工作区并把既有同 cwd 会话 attach（旧 cwd 会话暂不迁移），`client.createSession` 改传 `workspaceId`（失败退回 cwd）；`lib/modtools.js` 新增 `ftb_list_items`（MOD_TOOLS 15）；`lib/ftbguide.js` 奖励幅度 tier 具体数值与 `storyweaver_ftb_list_items` 用法；`lib/waker.js` rewardText 数值化 + 提示用 list_items/rewardItems；`cordis.patch.yml` persona 同步；`lib/qualitygate.js` 默认上限同步 128/1000/50/16；`test/test.mjs` 111→113 checks（workspace/grouping + R32 项）。
+- 构建：mod 新 jar `storyweaver-0.1.0.jar`（133486 bytes，sha `ddf7b9c6…`）已替换样本 `mods`。
+
+**验收证据**（`docments/evidence/`）：`R32-gradle.txt`（`test compileJava checkstyleMain spotbugsMain --no-daemon` EXIT=0，BUILD SUCCESSFUL 34s）、`R32-junit.txt`（54 tests 0 failures）、`R32-plugin-tests.txt`（113 checks passed）；`R32-items-state.json`（registeredTotal 5965、namespaces/rewardItems）、`R32-items-apotheosis.json`（`namespace=apotheosis&q=gem` matched 4）、`R32-state.json`（rewardRules 8/128/1000/50/16）；`R32-r32_gem_vow.snbt`（chapter code 33F8FCA0812E6DB5；warm 奖励 apotheosis:gem×2 + xp 200 + xp_levels 4 autoclaim enabled；gift 支线 optional 奖励 apotheosis:gem_dust×4）；`R32-manifest.json`/`R32-audit.jsonl`（origin ai、snapshot `auto-r32_gem_vow-20261228-135006`）；`R32-progress.json`（warm completed）、`R32-ai-session.txt`（AI 查 items→写章→reload 51 章 2196 题）；`/give LCMasterSpark minecraft:bread 1` → `/state` xpLevel 0→4（`R32-ingame.png` 游戏内截图）；`R32-events.json`（seq3 quest_completed code 545A0B4097A91952 players ["LCMasterSpark"]）、`R32-quest-completed.txt`（waker-state lastSeq 3、metrics、快照列表、latest.log 摘录含 `[DS]` 回应且 `could not record quest_completed`=0）；`R32-workspace.json`（workspace `88039506-…` title StoryWeaver path `D:\PCL\.minecraft\versions\逆转未来2.3.3\storyweaver` sessionIds [session-9dfc0bf6-…]）、`R32-group-session.txt`（分组会话唤醒流程）。
+
+**偏差与遗留**：旧 cwd=`D:\JAVA项目\拼好整合包` 的 25 个历史会话未迁移（用户 m12393 先搁置；工作区目录改到版本目录 `storyweaver` 后 cwd 不匹配）；样本世界留下探针章节 `r32_probe_npe`/`r32_probe_npe2` 与 `r32_gem_vow`；样本 config 奖励上限是旧值，本次以 `POST /config` 升级为新默认（重启新样本或新装会写默认 128/1000/50/16）；未在 dev 客户端复测（以样本为准）。
 ## R31 — 代码质量与工程规范保障专题（含大型开源项目调研）（2026-12-28）
 
 **目标**（用户 m09894 + m11957）：补工程化保障短板并上网学习大型开源项目经验落地——静态检查接入（ErrorProne/SpotBugs + Checkstyle，经阿里云/镜像可达则用，不可达记偏差）、`scripts/check.sh` 一键门禁（mod Gradle test/compile + 插件 `node test/test.mjs` + 静态检查）、补强自动化测试（BridgeServer/FtbQuests 等难测层的可测化或启动自检）、如可行加 CI（GitHub Actions）、写调研笔记 `docments/QUALITY.md`（FTB Quests / Architectury / Forge / Mineflayer 等典范项目做法 + 可落地项），仓库卫生（CHANGELOG/贡献/格式规范/文档入口）。
@@ -1169,3 +1185,7 @@
 - 2026-12-28 块 7（R31–R35）编排：R31 工程质量与规范专题（含开源项目调研）；R32 奖励增强 + 模组物品奖励学习；R33 FTB 大章/任务线组（chapter groups）读写支持；R34 逆转未来样本兼容性（不崩溃）+ LLM 模组内容感知实测；R35 GitHub 主页修缮 + beta release + 块 7 收口汇报。S7 1.21.1 NeoForge 顺延至块 8（R36–R40）；AI ADD MODS 块 9+ 不排期。
 - 2026-12-28 用户 m11988/m11996：NeoForge（S7）与 1.21.1 暂缓——移出块 8 排期，列为 beta 后 backlog（触发条件：1.21.1 NeoForge 有 FTB Quests 实际需求），不占轮次预算；1.20.1 Forge 仍为主战场，迁移逻辑核心与版本无关、缓做不会更难。
 - 2026-12-28 用户 m11996：块 7 预算精简——R31 只上 Checkstyle/SpotBugs + 关键单测 + check.sh + CI（不做无谓格式化大重构）；R34 继续围绕逆转未来不扩样本；R35 合并 GitHub 主页/beta/收口；省下预算给 R32/R33 与 beta 打磨。
+
+- 2026-12-28 用户 m12232/m12247：把 StoryWeaver 插件创建的会话在 DSH 侧栏归入自己的分组（不是「未分组」，仿图二工作区分组）——设计：插件注入 workspaceRegistry，自动为仓库目录确保 Workspace（标题 StoryWeaver），waker 建会话改传 workspaceId 自动 attach，并把 sessions 目录下同 cwd 的既有会话一次性 attach；旧错误 cwd 会话无法按仓库路径挂靠，记遗留。用户 m12379/m12386 指定工作区目录放在 MC 版本文件夹内、与 tacz/shaderpacks 并列的 mod 自有文件夹：`<runDir>/storyweaver`（样本为 `D:\PCL\.minecraft\versions\逆转未来2.3.3\storyweaver`，dev 为 `mod/run/storyweaver`）；waker 新会话 cwd 取该目录并带 workspaceId。既有 cwd=仓库目录的 25 个旧会话无法挂到新路径（DSH 校验 header cwd=workspace path），按 m12393「拿不准的先搁置」暂不建旧会话分组。
+- 2026-12-28 用户 m12379/m12386/m12393：分组工作区目录放在 MC 版本文件夹内 `<runDir>/storyweaver`（仿 tacz/光影包文件夹）；旧会话迁移拿不准先搁置。
+- 2026-12-28 用户 m12247：插件会话分组=DSH 侧栏有自己的分组（工作区），不是「未分组」。

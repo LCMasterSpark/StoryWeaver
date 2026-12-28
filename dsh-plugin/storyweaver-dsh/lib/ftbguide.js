@@ -4,6 +4,7 @@ export const FTB_GUIDE = `StoryWeaver FTB Quests 任务语汇手册（Minecraft 
 
 【写入流程】
 1. 先读任务图：storyweaver_ftb_list_chapters → storyweaver_ftb_list_quests（chapter 用 16 位 hex code，不要用长数字 id）。需要按模组/维度/物品构思剧情时，先看 storyweaver_get_state 里的 mods 与 dimensions。
+   找模组物品或常见奖励物品用 storyweaver_ftb_list_items（可带 namespace / q / limit）：返回已注册物品总数、namespaces（各命名空间物品数）、rewardItems（现有任务书/奖励表里已用作奖励的物品及使用次数）、以及筛选出的物品 id。挑一个确认存在且未被黑名单拒绝的物品作奖励；用过后可用 storyweaver_learn 记一条经验（例如某模组物品适合当哪类任务的奖励）。
 2. 记下要依赖的原有任务 code（16 位大写 hex，如 "0F3A…"），或给本章新任务起 key（[A-Za-z0-9_-]{1,32}）来互相引用。
 3. 调用 storyweaver_ftb_write_chapter 写新章节（filename 只含字母、数字、_、-，≤64；插件会在写入前自动创建快照，并在失败时报错中止）。
 4. 再调用 storyweaver_ftb_reload，让任务书加载新章。若未 reload，玩家看不到新任务。
@@ -58,6 +59,14 @@ quests: [ 任务… ]（1–100 个）。
 - hideDependencyLines / hideDependentLines：布尔，隐藏依赖连线/被依赖连线。
 - ignoreRewardBlocking：布尔，忽略奖励阻塞。
 （布尔字段可省略；写 false 表示显式覆盖章节默认。）
+
+【奖励幅度建议（R32）】
+按当前 rewardRulePreset 选择幅度；数值为单次任务奖励总量参考，仍需符合 rewardRules 上限与物品白名单/黑名单：
+- standard（标准）：普通任务给 8–24 个物品或 1–2 个关键物品，经验 50–150 或 2–4 级经验；短小互动给下限，主线节点给上限。
+- generous（慷慨）：16–48 个物品或 2–4 个关键物品，经验 120–400 或 4–10 级经验；可在主线节点加一份多选一（choice）或随机（loot）奖励。
+- strict（严格）：2–6 个物品或 1 个关键物品，经验 10–40；只给正好够用的。
+- none：不写 rewards。
+奖励物品优先从 storyweaver_ftb_list_items 的 rewardItems / 对应模组 namespace 中挑模组物品（比全用原版物品更有整合包风味），并确保该物品在注册表中存在（软考：用 q 查一下）。
 
 【事件与模组感知】
 - /events 现在还会记录（可配置开关/采样）：dimension_change、craft、smelt、item_pickup、mob_kill（含 entity、name、boss 标记）、sleep、night_start、dawn_start、new_day、block_place、block_break；高频事件受采样阈值限制，超限部分在窗口结束后汇总为 event_summary。

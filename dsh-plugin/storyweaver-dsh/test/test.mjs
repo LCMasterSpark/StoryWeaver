@@ -11,6 +11,7 @@ import { SNAPSHOT_TOOLS, SNAPSHOT_NAME_RE, autoSnapshotName } from '../lib/snaps
 import {
   WAKE_TYPES, loadState, saveState, syncEpoch, questKey, buildPrompt, wakeOnce, startWakerLoop, defaultStateFile, MAX_QUEST_KEYS,
 } from '../lib/waker.js';
+import { projectKey, ensureWorkspace, attachProjectSessions, sessionsRoot, WORKSPACE_TITLE, workspaceDirFor, ensureDir } from '../lib/workspace.js';
 
 let passed = 0;
 function check(name, cond, detail) {
@@ -58,6 +59,7 @@ function handler(req, res) {
     if (u.pathname === '/ftb/chapters') return json({ ok: true, chapters: [] });
     if (u.pathname === '/ftb/quests') return json({ ok: true, quests: [] });
     if (u.pathname === '/ftb/progress') return json({ ok: true, quests: [] });
+    if (u.pathname === '/ftb/items') return json({ ok: true, registeredTotal: 2, namespace: u.searchParams.get('namespace'), query: u.searchParams.get('q'), limit: 60, matched: 1, namespaces: [{ id: 'minecraft', count: 1 }, { id: 'modpack', count: 1 }], rewardItems: [{ item: 'modpack:mana_shard', uses: 3 }], items: ['modpack:mana_shard'] });
     if (u.pathname === '/ftb/chapters' && req.method === 'POST') return json({ ok: true });
     if (u.pathname === '/ftb/reload') { mod.ftbReloads++; return json({ ok: true, command: 'ftbquests reload', result: 1, chapters: 6, quests: 16 }); }
     if (u.pathname === '/story') return json(mod.story);
@@ -75,7 +77,7 @@ const modUrl = 'http://127.0.0.1:' + server.address().port;
   assert.throws(() => normalizeModUrl('ftp://x'), /modUrl must be an http/);
   check('normalizeModUrl strips trailing slash', normalizeModUrl('http://127.0.0.1:25585/') === 'http://127.0.0.1:25585');
   const mctx = { modUrl, token: mod.token, runDir: 'x', snapshotRoot: 'y' };
-  check('14 mod tools exported', MOD_TOOLS.length === 14, MOD_TOOLS.length);
+  check('15 mod tools exported', MOD_TOOLS.length === 15, MOD_TOOLS.length);
   check('3 snapshot tools exported', SNAPSHOT_TOOLS.length === 3, SNAPSHOT_TOOLS.length);
   {
     const one = autoSnapshotName('r27_forest_echo', 1);
@@ -86,6 +88,11 @@ const modUrl = 'http://127.0.0.1:' + server.address().port;
     check('autoSnapshotName truncates long filename', SNAPSHOT_NAME_RE.test(long) && long.length <= 64, long);
     const guide = await callModTool(mctx, 'ftb_guide', {});
     check('ftb_guide returns vocabulary manual', guide.includes('dependencyRequirement') && guide.includes('questLinks') && guide.includes('confirmOverwriteOriginal') && guide.includes('hideUntilDepsComplete') && guide.includes('rewards') && guide.includes('autoclaim'), guide.slice(0, 60));
+    check('ftb_guide covers R32 reward magnitude and item catalog', guide.includes('奖励幅度建议') && guide.includes('storyweaver_ftb_list_items') && guide.includes('rewardItems') && guide.includes('standard（标准）') && guide.includes('generous（慷慨）'), guide.length);
+    const litems = await callModTool(mctx, 'ftb_list_items', { namespace: 'modpack', q: 'shard', limit: 5 });
+    const litemsJson = JSON.parse(litems);
+    const litemsCall = mod.calls.filter((c) => c.path === '/ftb/items').pop();
+    check('ftb_list_items forwards namespace/q/limit and returns catalog', litemsCall.method === 'GET' && litemsCall.query.includes('namespace=modpack') && litemsCall.query.includes('q=shard') && litemsCall.query.includes('limit=5') && litemsJson.rewardItems[0].item === 'modpack:mana_shard', litemsCall.query);
     const wspec = MOD_TOOLS.find((t) => t.name === 'ftb_write_chapter');
     const qprops = wspec.parameters.properties.quests.items.properties;
     check('ftb_write_chapter schema exposes R27 fields', ['key', 'dependencies', 'dependencyRequirement', 'minRequiredDependencies', 'maxCompletableDeps', 'invisibleUntilTasks', 'optional', 'canRepeat', 'repeatCooldown', 'requireSequentialTasks', 'progressionMode', 'hideUntilDepsComplete', 'hideUntilDepsVisible', 'hideDetailsUntilStartable', 'questLinks'].every((k) => k in qprops || k === 'questLinks') && 'questLinks' in wspec.parameters.properties && 'confirmOverwriteOriginal' in wspec.parameters.properties, Object.keys(qprops));
@@ -204,7 +211,7 @@ const modUrl = 'http://127.0.0.1:' + server.address().port;
   check('syncEpoch epoch reset', notes2.length === 1 && st.lastSeq === 0 && notes2[0].startsWith('seq epoch reset'), notes2);
 
   const prompt = buildPrompt([{ seq: 1, type: 'player_message', data: { message: 'hi' } }], { language: 'zh_cn', channels: ['chat'] });
-  check('buildPrompt names native tools', prompt.includes('storyweaver_get_state') && prompt.includes('storyweaver_ftb_write_chapter') && prompt.includes('storyweaver_ftb_guide') && prompt.includes('[seq 1] player_message') && prompt.includes('narration rate limited'), prompt.slice(0, 200));
+  check('buildPrompt names native tools', prompt.includes('storyweaver_get_state') && prompt.includes('storyweaver_ftb_write_chapter') && prompt.includes('storyweaver_ftb_guide') && prompt.includes('storyweaver_ftb_list_items') && prompt.includes('rewardItems') && prompt.includes('[seq 1] player_message') && prompt.includes('narration rate limited'), prompt.slice(0, 200));
   check('buildPrompt no channels', buildPrompt([], { language: 'en_us', channels: [] }).includes('没有启用的播报频道'));
 }
 
@@ -393,7 +400,7 @@ function makeClient() {
   check('quality gate rejects command rewards', bad2.ok === false && /not supported/.test(bad2.issues[0].reason) && categoryForIssues(bad2.issues) === 'rewards', bad2.issues);
   const bad3 = validateChapter({ filename: 'x', title: 'X', quests: [{ title: 'A', tasks: [{ type: 'checkmark' }], rewards: [{ type: 'item', item: 'minecraft:command_block' }] }] }, DEFAULT_RULES);
   check('quality gate rejects blacklisted items', bad3.ok === false && /blacklisted/.test(bad3.issues[0].reason), bad3.issues);
-  const bad4 = validateChapter({ filename: 'x', title: 'X', quests: [{ title: 'A', tasks: [{ type: 'checkmark' }], rewards: [{ type: 'xp', xp: 9999 }, { type: 'item', item: 'minecraft:bread', count: 100 }] }] }, DEFAULT_RULES);
+  const bad4 = validateChapter({ filename: 'x', title: 'X', quests: [{ title: 'A', tasks: [{ type: 'checkmark' }], rewards: [{ type: 'xp', xp: 9999 }, { type: 'item', item: 'minecraft:bread', count: 200 }] }] }, DEFAULT_RULES);
   check('quality gate rejects over-limit reward amounts', bad4.ok === false && bad4.issues.length === 2, bad4.issues);
   const bad5 = validateChapter({ filename: 'x', title: 'X', quests: [{ title: 'A', tasks: [{ type: 'checkmark' }], dependencies: ['NOKEY'] }, { title: 'A', tasks: [{ type: 'checkmark' }] }] }, DEFAULT_RULES);
   check('quality gate rejects unknown dependency + duplicate title', bad5.ok === false && bad5.issues.some((i) => /neither a 16-hex/.test(i.reason)) && bad5.issues.some((i) => /duplicate quest title/.test(i.reason)), bad5.issues);
@@ -461,6 +468,41 @@ function makeClient() {
   const cL = makeClient();
   const rL = await wakeOnce({ state: stL, ...mctx, client: cL, wakeTypes: ['player_join'], log: false, now: 7_000_000, minWakeIntervalMs: 0, policy: { learningEnabled: true }, learningProvider: () => '- [pattern 0.80] Wake injects learnings' });
   check('wakeOnce passes learningProvider text into prompt', rL.woke === true && cL.prompts[0].text.includes('Wake injects learnings'), cL.prompts[0]?.text?.slice(0, 300));
+
+  // workspace grouping (lib/workspace.js)
+  check('projectKey matches DSH directory key', projectKey('D:\\JAVA项目\\拼好整合包') === '--D-JAVA~9879~76EE-~62FC~597D~6574~5408~5305--', projectKey('D:\\JAVA项目\\拼好整合包'));
+  check('projectKey encodes plain posix path', projectKey('/home/me/proj') === '--home-me-proj--', projectKey('/home/me/proj'));
+  const wsTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sw-dsh-ws-'));
+  const cwdProject = path.join(wsTmp, 'proj');
+  fs.mkdirSync(cwdProject);
+  const sroot = path.join(wsTmp, 'sessions');
+  const sessDir = path.join(sroot, projectKey(cwdProject));
+  fs.mkdirSync(sessDir, { recursive: true });
+  const wsAttached = [];
+  let createdTitle = '';
+  const fakeWs = {
+    id: 'ws-1', title: 'x', path: cwdProject, sessionIds: ['session-a'],
+    attachSession: async (id) => {
+      if (id === 'session-bad') throw new Error('mismatch');
+      wsAttached.push(id);
+    },
+  };
+  let createdWith = null;
+  const fakeReg = { resolveByPath: async () => undefined, create: async (p, t) => { createdTitle = t; createdWith = p; return fakeWs; } };
+  check('ensureWorkspace creates missing workspace with title', (await ensureWorkspace(fakeReg, cwdProject)) === fakeWs && createdTitle === WORKSPACE_TITLE && createdWith === cwdProject, createdTitle);
+  const fakeReg2 = { resolveByPath: async () => fakeWs, create: async () => { throw new Error('should not create'); } };
+  check('ensureWorkspace reuses existing workspace', (await ensureWorkspace(fakeReg2, cwdProject)) === fakeWs);
+  fs.mkdirSync(path.join(sessDir, 'session-a'));
+  fs.mkdirSync(path.join(sessDir, 'session-b'));
+  fs.mkdirSync(path.join(sessDir, 'session-bad'));
+  fs.writeFileSync(path.join(sessDir, 'not-a-session'), 'x');
+  const wsRes = await attachProjectSessions(fakeWs, cwdProject, sroot, () => {});
+  check('attachProjectSessions attaches new sessions and skips failures', wsRes.total === 3 && wsRes.attached === 1 && wsRes.skipped === 1 && wsAttached.length === 1 && wsAttached[0] === 'session-b', wsRes);
+  check('sessionsRoot respects DSH_HOME', sessionsRoot({ DSH_HOME: '/x/dsh' }, '/home/u') === path.join('/x/dsh', 'sessions'));
+  check('workspaceDirFor puts storyweaver beside tacz inside instance dir', workspaceDirFor('/mc/versions/pack') === path.join('/mc/versions/pack', 'storyweaver'));
+  const madeDir = ensureDir(path.join(wsTmp, 'inst', 'storyweaver'));
+  check('ensureDir creates the workspace directory', fs.statSync(madeDir).isDirectory());
+  fs.rmSync(wsTmp, { recursive: true, force: true });
 }
 
 server.close();

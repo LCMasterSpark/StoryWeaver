@@ -14,6 +14,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.ItemStack;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -75,6 +76,50 @@ public final class FtbQuests {
         out.addProperty("ok", true);
         out.add("chapters", arr);
         return out;
+    }
+
+    /** R32: registered item catalog plus item ids already used as rewards in the loaded book. */
+    public static JsonObject items(String namespace, String query, int limit) {
+        Object file = file();
+        List<String> ids = new ArrayList<>();
+        for (ResourceLocation id : ForgeRegistries.ITEMS.getKeys()) {
+            ids.add(id.toString());
+        }
+        Map<String, Integer> usage = new HashMap<>();
+        try {
+            for (Object chapter : (List<?>) invoke(file, "getAllChapters")) {
+                for (Object quest : (Iterable<?>) invoke(chapter, "getQuests")) {
+                    for (Object reward : (Iterable<?>) invoke(quest, "getRewards")) {
+                        collectRewardItem(reward, usage);
+                    }
+                }
+            }
+            for (Object table : (Iterable<?>) invoke(file, "getRewardTables")) {
+                for (Object weighted : (Iterable<?>) invoke(table, "getWeightedRewards")) {
+                    Object reward = invoke(weighted, "getReward");
+                    if (reward != null) {
+                        collectRewardItem(reward, usage);
+                    }
+                }
+            }
+        } catch (RuntimeException e) {
+            LOGGER.warn("could not collect existing reward items: {}", e.toString());
+        }
+        return ItemCatalog.build(ids, usage, namespace, query, limit);
+    }
+
+    private static void collectRewardItem(Object reward, Map<String, Integer> usage) {
+        if (reward == null || !reward.getClass().getName().endsWith("ItemReward")) {
+            return;
+        }
+        Object stack = invoke(reward, "getItem");
+        if (!(stack instanceof ItemStack itemStack) || itemStack.isEmpty()) {
+            return;
+        }
+        ResourceLocation key = ForgeRegistries.ITEMS.getKey(itemStack.getItem());
+        if (key != null) {
+            usage.merge(key.toString(), 1, Integer::sum);
+        }
     }
 
     public static JsonObject quests(Long chapterId) {
@@ -282,7 +327,7 @@ public final class FtbQuests {
                         events.add("quest_completed", questCompletedData(args[0]));
                     }
                 } catch (Throwable t) {
-                    LOGGER.warn("StoryWeaver could not record quest_completed: {}", t.toString());
+                    LOGGER.warn("StoryWeaver could not record quest_completed", t);
                 }
                 return pass.invoke(null);
             });
@@ -355,11 +400,18 @@ public final class FtbQuests {
         if (members instanceof Collection<?> c) {
             List<String> names = new ArrayList<>();
             for (Object p : c) {
+                if (p instanceof ServerPlayer sp) {
+                    names.add(sp.getGameProfile().getName());
+                    continue;
+                }
+                if (p == null) {
+                    continue;
+                }
                 Object name = safeInvoke(p, "getName");
                 Object str = name instanceof Component comp ? comp.getString() : (name instanceof String s ? s : null);
                 if (str == null) {
                     Object profile = safeInvoke(p, "getGameProfile");
-                    str = safeInvoke(profile, "getName");
+                    str = profile == null ? null : safeInvoke(profile, "getName");
                 }
                 if (str != null) {
                     names.add(String.valueOf(str));
@@ -432,6 +484,9 @@ public final class FtbQuests {
     }
 
     private static Object invokeWithTypes(Object target, String name, Class<?>[] paramTypes, Object... args) {
+        if (target == null) {
+            throw new Unavailable("FTB Quests call failed: " + name + ": target is null");
+        }
         Class<?> type = target.getClass();
         try {
             Method method = paramTypes != null ? type.getMethod(name, paramTypes) : resolve(type, name, args);

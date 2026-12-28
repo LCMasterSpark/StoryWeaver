@@ -1,0 +1,74 @@
+{
+	default_hide_dependency_lines: false
+	default_quest_shape: ""
+	filename: "r32_gem_vow"
+	group: ""
+	id: "33F8FCA0812E6DB5"
+	order_index: 2
+	quest_links: [ ]
+	quests: [
+		{
+			entity_vis_size: 1.0f
+			id: "452DE75F44501AEC"
+			rewards: [
+				{
+					auto: "enabled"
+					count: 2
+					id: "03C8C6FE7D31415E"
+					item: "apotheosis:gem"
+					random_bonus: 1
+					type: "item"
+				}
+				{
+					id: "226CD9BBCA98A421"
+					type: "xp"
+					xp: 200
+				}
+				{
+					auto: "enabled"
+					id: "40E7AF4F5731B210"
+					type: "xp_levels"
+					xp_levels: 4
+				}
+			]
+			tasks: [{
+				id: "44E0AC09FCA86A2D"
+				item: "minecraft:bread"
+				title: "烤一点面包"
+				type: "item"
+			}]
+			title: "雪地里的第一口热气"
+			x: 0.0d
+			y: 0.0d
+		}
+		{
+			entity_vis_size: 1.0f
+			id: "2B2838FAF579D99E"
+			optional: true
+			rewards: [
+				{
+					auto: "enabled"
+					count: 4
+					id: "41BCB404066AD12E"
+					item: "apotheosis:gem_dust"
+					type: "item"
+				}
+				{
+					id: "78F66F05CF1151DD"
+					type: "xp"
+					xp: 100
+				}
+			]
+			tasks: [{
+				id: "02452B6857CD44AE"
+				title: "收下匠人的回礼"
+				type: "checkmark"
+			}]
+			title: "匠人的回礼"
+			x: 2.0d
+			y: 0.0d
+		}
+	]
+	subtitle: ["模组物品的誓约"]
+	title: "霜原匠契"
+}

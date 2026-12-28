@@ -14,10 +14,10 @@ const PROGRESSION_MODES = ['default', 'linear', 'flexible'];
 
 export const DEFAULT_RULES = {
   maxPerQuest: 8,
-  maxItemCount: 64,
-  maxXp: 500,
-  maxXpLevels: 20,
-  maxRandomBonus: 8,
+  maxItemCount: 128,
+  maxXp: 1000,
+  maxXpLevels: 50,
+  maxRandomBonus: 16,
   autoclaimDefault: 'default',
   itemWhitelist: [],
   itemBlacklist: ['minecraft:command_block', 'minecraft:barrier', 'minecraft:structure_block', 'minecraft:jigsaw', 'minecraft:bedrock'],
