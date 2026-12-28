@@ -186,6 +186,8 @@ window.__ModuleLoader__.load({
       var _manage = useState(null); var manage = _manage[0]; var setManage = _manage[1];
       var _mstatus = useState({ kind: "idle", text: "" }); var mstatus = _mstatus[0]; var setMstatus = _mstatus[1];
       var _editData = useState(null); var editData = _editData[0]; var setEditData = _editData[1];
+      var _setup = useState(null); var setup = _setup[0]; var setSetup = _setup[1];
+      var _setupStatus = useState({ kind: "idle", text: "" }); var setupStatus = _setupStatus[0]; var setSetupStatus = _setupStatus[1];
 
       useEffect(function () {
         mountedRef.current = true;
@@ -351,6 +353,10 @@ window.__ModuleLoader__.load({
         } finally { if (mountedRef.current) setBusy(false); }
       }, []);
 
+      function friendly(e) { var t = String(e && e.message ? e.message : e || ""); if (/fetch failed|ECONNREFUSED|EHOSTUNREACH|ENOTFOUND|socket hang up|connect/i.test(t)) return "游戏里暂时连不上。请先启动 Minecraft 并进入一个世界，再试一次。"; if (/timeout|timed out/i.test(t)) return "响应太慢，请稍后再试。"; return t || "操作没有成功"; }
+      var loadSetup = useCallback(async function () { setBusy(true); try { var r = await api("setup", { action: "scan" }); if (!r.ok) throw new Error(r.error || "扫描失败"); if (mountedRef.current) setSetup(r); } catch (e) { if (mountedRef.current) setSetupStatus({ kind: "err", text: friendly(e) }); } finally { if (mountedRef.current) setBusy(false); } }, []);
+      useEffect(function () { if (open && tab === "setup") loadSetup(); }, [open, tab, loadSetup]);
+      async function setupCall(body, note) { if (busy) return; setBusy(true); setSetupStatus({ kind: "idle", text: "正在处理…" }); try { var r = await api("setup", body); if (!r.ok) throw new Error(r.error || "操作失败"); if (mountedRef.current) { var ex = (body.action === "diagnose" && r.path) ? "（" + r.path + "）" : (body.action === "cleanup" && r.backup ? "；清理前数据已备份到 " + r.backup : ""); setSetupStatus({ kind: "ok", text: (note || "完成") + ex }); } await loadSetup(); await load(); } catch (e) { if (mountedRef.current) setSetupStatus({ kind: "err", text: friendly(e) }); } finally { if (mountedRef.current) setBusy(false); } }
       useEffect(function () { if (open && tab === "manage") loadManage(); }, [open, tab, loadManage]);
 
       async function manageCall(body, note) {
@@ -428,6 +434,24 @@ window.__ModuleLoader__.load({
 
       var body = null;
       if (!open && !pageMode) {
+        var setupView = null;
+        if (tab === "setup") {
+          var st = setup;
+          setupView = h("div", null, h("div", { style: S.card },
+            h("div", { style: S.cardTitle }, "安装向导"),
+            h("div", { style: S.hint }, "选择整合包实例，一键复制模组 jar 并记下运行目录；安装之前先创建「安装前基准备份」，以后一键清理可以回到安装前。清理前的世界书与记忆会先备份。"),
+            h("div", { style: S.actions },
+              h("button", { type: "button", style: S.btn, disabled: busy, onClick: function () { setupCall({ action: "scan" }, "已重新扫描整合包实例"); } }, "重新扫描实例"),
+              h("button", { type: "button", style: S.btn, disabled: busy, onClick: function () { setupCall({ action: "baseline" }, "已创建安装前基准备份"); } }, "创建安装前基准备份"),
+              h("button", { type: "button", style: S.btn, disabled: busy, onClick: function () { setupCall({ action: "cleanup" }, "已回到安装前状态"); } }, "一键清理回安装前"),
+              h("button", { type: "button", style: S.btn, disabled: busy, onClick: function () { setupCall({ action: "diagnose" }, "诊断报告已导出"); } }, "导出诊断报告")),
+            h("div", { style: setupStatus.kind === "ok" ? S.ok : setupStatus.kind === "err" ? S.err : S.muted }, setupStatus.text || "正在扫描…"),
+            st ? h("div", null, h("div", { style: S.hint }, "检测到的整合包实例（含 mods 的目录）："),
+              (st.instances || []).length === 0 ? h("div", { style: S.hint }, "没有扫描到。请确认整合包在常见位置，或先在高级诊断里填好运行目录。") : null,
+              (st.instances || []).map(function (inst) { return h("div", { key: inst.runDir, style: S.row }, h("span", null, inst.name + " · 模组 " + inst.jarCount + " 个" + (inst.hasFtbQuests ? " · 含 FTB Quests" : "") + (inst.hasStoryWeaver ? " · 已安装 StoryWeaver" : "") + (inst.forge ? " · Forge " + (inst.forgeVersion || inst.mcVersion || "") : "")), h("button", { type: "button", style: S.btnPrimary, disabled: busy, onClick: function () { setupCall({ action: "install", runDir: inst.runDir, baseline: false }, "已安装到：" + inst.name); } }, "一键安装到这里")); }),
+              h("div", { style: S.hint }, "模组 jar 来源：" + ((st.jar) || "没找到（请把 storyweaver-*.jar 放到插件目录旁）")),
+              h("div", { style: S.hint }, "跳过首次通读：去「管理」页签点「跳过首次通读」；之后随时可以重建通读。")) : null), h("div", { style: S.hint }, "首次进入世界时的问好与通读会在后台唤醒时自动发生；也可以先在管理面板跳过或重建。"));
+        }
         body = h("div", { style: S.root },
           h("div", { style: S.checkRow },
             h("button", { type: "button", style: S.btn, onClick: function () { setOpen(true); } }, "打开设置"),
@@ -442,7 +466,7 @@ window.__ModuleLoader__.load({
       } else {
         var active = null;
         for (var i = 0; i < categories.length; i++) if (categories[i].id === tab) active = categories[i];
-        if (!active && tab !== "manage" && categories.length) active = categories[0];
+        if (!active && tab !== "manage" && tab !== "setup" && categories.length) active = categories[0];
         var items = active ? (active.items || []) : [];
         var hasModItems = items.some(function (it) { return it.surface === "mod"; });
         var roleView = null;
@@ -545,7 +569,7 @@ window.__ModuleLoader__.load({
               h("div", { style: S.cardTitle }, "世界书与剧情书"),
               mcx ? h("div", { style: S.hint }, "词条 " + (mcx.summary ? mcx.summary.entryCount : (mcx.entries || []).length) + " · 启用 " + (mcx.summary ? mcx.summary.enabledEntryCount : "?") + " · 剧情卷 " + volumesCount + " · 状态：" + (mcx.summary && mcx.summary.built ? "已建立" : "待通读")) : null,
               h("div", { style: Object.assign({}, S.actions, { marginTop: 10 }) },
-                h("button", { type: "button", style: S.btn, disabled: busy, onClick: function () { manageCall({ action: "codex_rebuild" }, "已备份当前世界书，并安排重建通读：下次唤醒会重新通读任务书"); } }, "重建通读"),
+                h("button", { type: "button", style: S.btn, disabled: busy, onClick: function () { manageCall({ action: "codex_rebuild" }, "已备份当前世界书，并安排重建通读：下次唤醒会重新通读任务书"); } }, "重建通读"), h("button", { type: "button", style: S.btn, disabled: busy, onClick: function () { manageCall({ action: "codex_skip" }, "已跳过首次通读（之后可随时重建通读）"); } }, "跳过首次通读"),
                 h("button", { type: "button", style: S.btn, disabled: busy, onClick: function () { manageCall({ action: "codex_clear", what: "storybook" }, "已清空剧情书（世界书词条保留，备份可恢复）"); } }, "清空剧情书"),
                 h("button", { type: "button", style: S.btn, disabled: busy, onClick: function () { manageCall({ action: "codex_clear", what: "all" }, "已清空世界书与剧情书（备份可恢复）"); } }, "清空全部"),
                 h("button", { type: "button", style: S.btn, disabled: busy || !(ms.legacy && ms.legacy.codexBackup), onClick: function () { manageCall({ action: "codex_restore" }, "已从备份恢复"); } }, "从备份恢复"),
@@ -633,9 +657,10 @@ window.__ModuleLoader__.load({
           h("div", { style: S.tabs }, categories.map(function (c) {
             return h("button", { key: c.id, type: "button", style: c.id === (active && active.id) ? S.tabActive : S.tab, onClick: function () { setTab(c.id); } }, c.title);
           }).concat([
-            h("button", { key: "manage", type: "button", style: tab === "manage" ? S.tabActive : S.tab, onClick: function () { setTab("manage"); } }, "管理")
+            h("button", { key: "setup", type: "button", style: tab === "setup" ? S.tabActive : S.tab, onClick: function () { setTab("setup"); } }, "向导"), h("button", { key: "manage", type: "button", style: tab === "manage" ? S.tabActive : S.tab, onClick: function () { setTab("manage"); } }, "管理")
           ])),
           active ? h("div", { style: S.tabHint }, active.hint || active.subtitle || "") : null,
+          setupView,
           hasModItems && !modOk ? h("div", { style: S.banner }, "游戏里还没有运行 StoryWeaver，所以「游戏内」的几项暂时只能看默认值；等游戏开起来再回来改。") : null,
           active ? h("div", { style: S.card },
             items.map(function (it, idx) {
@@ -655,7 +680,7 @@ window.__ModuleLoader__.load({
           roleView,
           diagView,
           manageView,
-          tab === "manage" ? null : h("div", { style: Object.assign({}, S.actions, { marginTop: 14 }) },
+          (tab === "manage" || tab === "setup") ? null : h("div", { style: Object.assign({}, S.actions, { marginTop: 14 }) },
             h("button", { type: "button", style: S.btnPrimary, disabled: busy, onClick: save }, busy ? "…" : "保存并生效"),
             h("button", { type: "button", style: S.btn, disabled: busy, onClick: resetDefaults }, "恢复推荐默认值"),
             h("button", { type: "button", style: S.btn, disabled: busy, onClick: test }, "测试游戏连接"),

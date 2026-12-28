@@ -4,6 +4,15 @@
 
 ---
 
+## R44 — 首启安装向导 + 一键善后（2026-12-29）
+
+- **目标**：首启向导（扫描 PCL/官方启动器实例→依赖检查→一键复制 mod jar/自动 runDir/token/预设会话→状态卡）；首次进世界欢迎提示、首次通读自动触发（可跳过可重建）；一键清理 AI 内容/记忆/地图并备份；人话报错 + 诊断导出。
+- **不做**：不替玩家自动下载/安装 Forge 或 FTB Quests 模组本体；不删除玩家整合包原始任务；不改写历史日志；不动用户未保存的世界；不在真实样本上做破坏性清理（R45 走查覆盖）。
+- **验收标准**：零命令行/TOML 从安装到第一句播报（模拟干净环境）；清理后回到安装前状态；人话报错与诊断导出可用；证据 `R44-*`。
+- **改动**：插件新增 `lib/r44.js`（`scanInstances` 扫描 APPDATA/.minecraft 与各盘 PCL/MC 等实例并识别 FTB Quests/StoryWeaver/Forge/mc 版本；`findModJar` 从插件目录旁、repo dist、mod/build/libs 找 jar；`parseModToml` 读取 host/port/token；`installToInstance` 删旧 storyweaver jar 并复制新 jar、返回 modUrl/token；`createBaseline` 把安装前 ftb quests、saves/<world>/storyweaver、toml、saves/<world>/ftbquests 复制到 `<runDir>/.storyweaver-baseline/`；`cleanupToBaseline` 先把当前 storyweaver 世界数据与 FTB 数据备份到 `saves/<world>/storyweaver-cleanup-backup-<时间戳>/`，再删除 AI 数据并还原基线三域，尝试 `/ftb/reload`、`/story/reload`；`exportDiagnostics` 写 `storyweaver-diagnostics-<时间戳>.txt`；`humanizeError` 把 fetch failed/超时/401/404/400/5xx 转为玩家能看懂的提示）；`lib/index.js` 新增 `POST /api/storyweaver/setup`（actions: scan / install（并写 runDir，可顺手创建基线）/ baseline / cleanup / diagnose / status；诊断导出返回路径）与 manage 新增 `codex_skip`（emptyCodex built=true、notes 已跳过首次通读），`firstReadProvider`（世界首次进入且 codex 未建/未跳过/未开始通读时产生 `first_read` 事件，唤醒后记 `autoFirstReadKey`；codexProvider 对「尚未建立 / 已跳过」给玩家向提示）；`lib/waker.js` 状态新增 `autoFirstReadKey`、首次进入世界时 prompt 增加「先简短欢迎→分页通读建立世界书/剧情书，可跳过」指引、wakeOnce 支持 firstReadProvider（defer 不记 key）、startWakerLoop 传齐 R42 scope 字段与 firstReadProvider；`lib/client.js` 新增「向导」页签（重新扫描实例、每实例一键安装、创建安装前基准备份、一键清理回安装前、导出诊断报告；失败转人话）与「管理 → 跳过首次通读」按钮；`lib/presets.js` 不变。
+- **验收证据**：`node test/test.mjs` → 225 checks passed（`R44-plugin-tests.txt`）；R44 自检脚本（临时目录验证 baseline/cleanup/备份/install/humanize/diagnostics 全部通过，输出 `R44_SELFCHECK_OK`，见 `tools/tmp/r44_selfcheck.txt`）；实机 `POST /api/storyweaver/setup` scan 返回实例「逆转未来2.3.3」（238 个 jar、含 FTB Quests、已安装 StoryWeaver、runDir 正确）与 jar 来源；diagnose 导出报告文件写入成功并返回路径（`R44-setup-scan.txt`、`R44-diagnose-export.txt`）；插件 bundle false→true 重载 applied。
+- **偏差与遗留（R45 走查覆盖）**：①「干净环境从安装到第一句播报」全链路实机未完成——scan/install/diagnose 已验证，但模拟干净实例、首次进世界自动欢迎与首次通读触发/跳过/重建未在实机世界走完（样本世界 codex 已建立且已解锁，避免破坏样本仅做临时目录自检）；②「一键清理回安装前」只在临时目录自检，未对真实样本执行；③向导页截图未补（DSH 页面重拍需 headless Edge，已在 R43 验证可做）；④人话报错仅覆盖接口层显示，游戏内 F9 界面错误仍用原有校验文案。
+
 ## R43 — 管理面板 + 状态卡（2026-12-29）
 
 **目标**（块 8 第 7 轮，goal rev5）：给玩家一个看得见、改得动的管理入口：状态卡（世界/角色/唤醒/记忆统计 + 暂停/静音/停止写作）；世界书 / 剧情书 / 记忆神殿管理面板（查看、编辑、停用、清空、回滚、重建通读）；旧世界数据兼容迁移（旧 learnings.json / story.json 摘要 / 旧版 codex 记录）。

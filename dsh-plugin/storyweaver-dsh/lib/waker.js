@@ -35,9 +35,10 @@ export function loadState(file) {
       wokenQuestKeys: Array.isArray(s.wokenQuestKeys) ? s.wokenQuestKeys.filter((k) => typeof k === 'string') : [],
       lastWakeMs: Number.isFinite(s.lastWakeMs) ? s.lastWakeMs : 0,
       lastDialogueMs: Number.isFinite(s.lastDialogueMs) ? s.lastDialogueMs : 0,
+      autoFirstReadKey: typeof s.autoFirstReadKey === 'string' ? s.autoFirstReadKey : '',
     };
   } catch {
-    return { lastSeq: 0, sessionId: null, world: null, wokenQuestKeys: [], lastWakeMs: 0, lastDialogueMs: 0 };
+    return { lastSeq: 0, sessionId: null, world: null, wokenQuestKeys: [], lastWakeMs: 0, lastDialogueMs: 0, autoFirstReadKey: '' };
   }
 }
 
@@ -162,6 +163,7 @@ export function buildPrompt(events, state = {}, policy = {}, learnings = '', cod
     '【StoryWeaver 事件】',
     ...events.map((e) => '- [seq ' + e.seq + '] ' + e.type + ': ' + JSON.stringify(e.data)),
     '',
+    ...(events.some((e) => e.type === 'first_read') ? ['【首次进入世界】先用 storyweaver_say 向玩家做一句简短欢迎（一两句，不要长文），然后开始第一次通读：调用 storyweaver_ftb_book 分页读完全部章节并建立世界书/剧情书；若玩家不想现在通读，可在管理面板跳过或之后重建。', ''] : []),
     ...((policy && policy.learningEnabled !== false) && learnings
       ? ['【经验库（按相关性注入，供参考；过时或错误的内容可用 storyweaver_learn 更新或停用）】', learnings, '']
       : (policy && policy.learningEnabled !== false ? ['【经验库】暂无活跃经验条目。', ''] : [])),
@@ -244,6 +246,13 @@ export async function wakeOnce(opts) {
     }
     hits.push(e);
   }
+  let firstRead = null;
+  if (!hits.length && typeof opts.firstReadProvider === 'function') {
+    try {
+      firstRead = await opts.firstReadProvider(stateInfo, state);
+      if (firstRead && firstRead.event) hits.push(firstRead.event);
+    } catch (e) { sayLog('first read provider failed: ' + (e?.message ?? e)); }
+  }
   if (!hits.length) { state.lastSeq = latest; return { woke: false, events: [], notes }; }
   const now = opts.now ?? Date.now();
   const hasDialogue = hits.some((e) => e.type === 'player_message');
@@ -312,6 +321,7 @@ export async function wakeOnce(opts) {
     }
   }
   state.lastSeq = latest;
+  if (firstRead && firstRead.key) state.autoFirstReadKey = firstRead.key;
   state.lastWakeMs = now;
   if (hasDialogue) state.lastDialogueMs = now;
   for (const e of hits) {
@@ -360,7 +370,14 @@ export function startWakerLoop(opts) {
             maxNewTasksPerHour: cfg.maxNewTasksPerHour,
             keepSpecialTags: cfg.keepSpecialTags,
             learningEnabled: cfg.learningEnabled,
+            writeAiChapters: cfg.writeAiChapters,
+            appendAuthorMain: cfg.appendAuthorMain,
+            appendAuthorSide: cfg.appendAuthorSide,
+            mapViewEnabled: cfg.mapViewEnabled,
+            loreStrictness: cfg.loreStrictness,
+            appendRewardsEnabled: cfg.appendRewardsEnabled,
           },
+          firstReadProvider: opts.firstReadProvider,
           cwd,
           preset,
           learningProvider: opts.learningProvider,

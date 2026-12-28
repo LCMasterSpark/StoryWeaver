@@ -18,6 +18,7 @@ import { recall, RECALL_DEFAULT_BUDGET } from './recall.js';
 import { roleSummaries, findRole, DEFAULT_ROLE } from './roles.js';
 import { validateStyleText, validateChapterStyle, chapterText, validateSpoilers } from './stylegate.js';
 import { CATALOG } from './catalog.js';
+import * as r44 from './r44.js';
 
 /** Row id in cordis.patch.yml; also the settings namespace of this plugin's config. */
 export const name = 'storyweaver';
@@ -953,9 +954,93 @@ export function apply(ctx) {
               writeJson(res, 200, Object.assign({ ok: true }, statusView(), { report, memory: memoryView() }));
               return;
             }
+            if (action === 'codex_skip') {
+              if (!world) throw new Error('world unavailable (no world loaded yet)');
+              const next = emptyCodex(world);
+              next.built = true; next.builtAtMs = Date.now();
+              next.notes = '已跳过首次通读（可随时在管理面板「重建通读」）';
+              saveCodex(runDir, world, next);
+              cx = next;
+              writeJson(res, 200, Object.assign({ ok: true, skipped: true, summary: codexSummary(cx) }, statusView()));
+              return;
+            }
             throw new Error('unknown manage action: ' + action);
           } catch (e) {
             writeJson(res, 400, { ok: false, error: e && e.message ? e.message : String(e) });
+          }
+        },
+      },
+      {
+        kind: 'exact',
+        path: `${BRIDGE_PREFIX}/setup`,
+        handler: async (req, res) => {
+          if (!guard(req, res)) return;
+          const body = await readJsonBody(req);
+          const action = body && typeof body.action === 'string' ? body.action : 'scan';
+          const value0 = currentValue();
+          const runDir = resolveRunDir(value0);
+          const pluginDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+          const localWorld = async () => {
+            try { const st = await modGetState(value0); if (st && st.world) return st.world; } catch { /* offline */ }
+            try { return loadWakerState(defaultStateFile()).world || ''; } catch { return ''; }
+          };
+          try {
+            if (action === 'scan') {
+              writeJson(res, 200, { ok: true, pluginDir, runDir, instances: r44.scanInstances(), jar: r44.findModJar(), product: 'StoryWeaver · AI 导演', version: '0.3.0-beta' });
+              return;
+            }
+            if (action === 'install') {
+              const target = String(body.runDir || runDir || '').trim();
+              if (!target) throw new Error('请选择一个整合包实例（或先填好运行目录）');
+              const jar = body.jarPath ? String(body.jarPath) : r44.findModJar();
+              const result = r44.installToInstance(target, jar);
+              sctx.settings.mutate(NS, [{ op: 'set', path: ['runDir'], value: result.runDir }], findDescriptor() ? findDescriptor().revision : undefined);
+              let baseline = null;
+              if (body.baseline) {
+                try { baseline = r44.createBaseline(result.runDir, await localWorld()); } catch (e) { baseline = { ok: false, error: r44.humanizeError(e) }; }
+              }
+              writeJson(res, 200, { ok: true, installed: result, baseline });
+              return;
+            }
+            if (action === 'baseline') {
+              const rd = body.runDir ? String(body.runDir) : runDir;
+              writeJson(res, 200, r44.createBaseline(rd, await localWorld()));
+              return;
+            }
+            if (action === 'cleanup') {
+              const rd = body.runDir ? String(body.runDir) : runDir;
+              const result = await r44.cleanupToBaseline(rd, await localWorld(), async (p) => modJson(value0, 'POST', p, {}));
+              writeJson(res, 200, result);
+              return;
+            }
+            if (action === 'diagnose') {
+              const st = await modGetState(value0).catch((e) => ({ error: r44.humanizeError(e) }));
+              let cx = null; let mem = null;
+              const world = st && st.world ? st.world : await localWorld();
+              if (world) {
+                try { cx = loadCodex(runDir, world); cx = cx ? codexSummary(cx) : null; } catch { cx = null; }
+                try { mem = fs.existsSync(memoryFileFor(runDir, world)) ? memoryStats(loadMemory(memoryFileFor(runDir, world))) : null; } catch { mem = null; }
+              }
+              const val = value0;
+              const info = {
+                product: 'StoryWeaver · AI 导演', version: '0.3.0-beta', pluginDir, runDir,
+                modOk: !!(st && !st.error), modError: st && st.error ? st.error : '', world, players: st ? st.playerCount : 0,
+                role: (findRole(val.styleRole) || findRole(DEFAULT_ROLE)).name,
+                paused: val.wakerEnabled === false, muted: false, writingStopped: val.writeAiChapters === false,
+                codex: cx, memory: mem,
+                settings: { styleRole: val.styleRole, wakerEnabled: val.wakerEnabled, writeAiChapters: val.writeAiChapters, appendAuthorMain: val.appendAuthorMain, appendAuthorSide: val.appendAuthorSide, mapViewEnabled: val.mapViewEnabled, loreStrictness: val.loreStrictness, dialogueMinIntervalSeconds: val.dialogueMinIntervalSeconds, newTaskCooldownSeconds: val.newTaskCooldownSeconds },
+                checks: [], exportDir: body.exportDir ? String(body.exportDir) : '',
+              };
+              writeJson(res, 200, r44.exportDiagnostics(info));
+              return;
+            }
+            if (action === 'status') {
+              writeJson(res, 200, { ok: true, pluginDir, runDir, world: await localWorld(), jar: r44.findModJar(), instances: r44.scanInstances().length });
+              return;
+            }
+            throw new Error('unknown setup action: ' + action);
+          } catch (e) {
+            writeJson(res, 200, { ok: false, error: r44.humanizeError(e, normalizeModUrl(value0.modUrl)) });
           }
         },
       },
@@ -1535,6 +1620,31 @@ export function apply(ctx) {
                 return '';
               }
             },
+            firstReadProvider: async (stateInfo, state) => {
+              const v = currentValue();
+              if (v.codexAutoBuild === false) return null;
+              let world = stateInfo && typeof stateInfo.world === 'string' ? stateInfo.world : '';
+              if (!world) {
+                try { world = loadWakerState(defaultStateFile()).world || ''; } catch { world = ''; }
+              }
+              if (!world) return null;
+              const key = 'world:' + world;
+              if (state && state.autoFirstReadKey === key) return null;
+              try {
+                const cx = loadCodex(resolveRunDir(v), world);
+                if (cx) {
+                  const entries = cx.worldbook && Array.isArray(cx.worldbook.entries) ? cx.worldbook.entries.length : 0;
+                  const sb = cx.storybook || {};
+                  const vols = ['mainline', 'sideline', 'tutorial'].reduce((n, k) => n + (Array.isArray(sb[k]) ? sb[k].length : 0), 0);
+                  const started = (Number(cx.readNextOffset) || 0) > 0 || entries > 0 || vols > 0 || cx.built === true || (typeof cx.notes === 'string' && cx.notes.includes('跳过'));
+                  if (started) return null;
+                }
+                return { key, event: { seq: 0, type: 'first_read', data: { world, note: '首次进入这个世界：先用一两句向玩家问好（storyweaver_say），然后调用 storyweaver_ftb_book 分页阅读全部章节，建立世界书/剧情书；不想现在做可先告知玩家可在管理面板跳过或重建。' } } };
+              } catch (e) {
+                log('first read provider failed: ' + (e && e.message ? e.message : e));
+                return null;
+              }
+            },
             codexProvider: async (stateInfo) => {
               const v = currentValue();
               let world = stateInfo && typeof stateInfo.world === 'string' ? stateInfo.world : '';
@@ -1544,11 +1654,22 @@ export function apply(ctx) {
               if (!world) return '';
               try {
                 const cx = loadCodex(resolveRunDir(currentValue()), world);
-                if (!cx || !cx.built) {
+                if (!cx) {
                   return v.codexAutoBuild === false
                     ? '世界书/剧情书自动建立已关闭；如需引用可用 storyweaver_ftb_book 与 storyweaver_codex_query。'
                     : codexPromptSummary(null);
                 }
+                if (!cx.built) {
+                  const entries0 = cx.worldbook && Array.isArray(cx.worldbook.entries) ? cx.worldbook.entries.length : 0;
+                  const sb0 = cx.storybook || {};
+                  const vols0 = ['mainline', 'sideline', 'tutorial'].reduce((n, k) => n + (Array.isArray(sb0[k]) ? sb0[k].length : 0), 0);
+                  if (entries0 > 0 || vols0 > 0 || (Number(cx.readNextOffset) || 0) > 0) return codexPromptSummary(cx);
+                  return '世界书/剧情书尚未建立；首次进世界会自动通读，也可由玩家在管理面板跳过或重建。';
+                }
+                const entriesB = cx.worldbook && Array.isArray(cx.worldbook.entries) ? cx.worldbook.entries.length : 0;
+                const sbB = cx.storybook || {};
+                const volsB = ['mainline', 'sideline', 'tutorial'].reduce((n, k) => n + (Array.isArray(sbB[k]) ? sbB[k].length : 0), 0);
+                if ((typeof cx.notes === 'string' && cx.notes.includes('跳过')) || entriesB + volsB === 0) return '世界书/剧情书已跳过首次通读（可在管理面板「重建通读」）。';
                 return codexPromptSummary(cx);
               } catch (e) {
                 log('codex provider failed: ' + (e && e.message ? e.message : e));
