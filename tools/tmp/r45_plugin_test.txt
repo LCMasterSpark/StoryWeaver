@@ -1,0 +1,227 @@
+PASS normalizeModUrl strips trailing slash
+PASS 17 mod tools exported
+PASS 3 snapshot tools exported
+PASS autoSnapshotName valid and bounded
+PASS autoSnapshotName collision suffix
+PASS autoSnapshotName truncates long filename
+PASS ftb_book forwards offset/limit pagination
+PASS ftb_guide returns vocabulary manual
+PASS ftb_guide covers R32 reward magnitude and item catalog
+PASS ftb_guide covers R33 chapter groups
+PASS ftb_guide covers R34 entity catalog
+PASS ftb_guide covers R39 recall injection
+PASS ftb_guide covers R40 four-layer append model
+PASS ftb_list_items forwards namespace/q/limit and returns catalog
+PASS ftb_list_entities forwards namespace/q/limit and returns catalog
+PASS ftb_write_chapter schema exposes R27 fields
+PASS ftb_write_chapter schema exposes R28 fields
+PASS ftb_write_chapter schema exposes R33 group fields
+PASS ftb_write_chapter schema exposes R40 append mode
+PASS get_state returns raw text
+PASS get_events passes since/limit
+PASS get_events query
+PASS say posts message
+PASS title posts title/stay
+PASS ftb_list_quests prefers code
+PASS ftb_get_progress passes player
+PASS ftb_reload posted
+PASS ftb_write_chapter forwards body
+PASS story_set_worldview body
+PASS remaining get tools hit mod
+PASS snapshot_create ok
+PASS snapshot_list sees pre-r22
+PASS story-only restore
+PASS story-only leaves quests/config
+PASS full restore ok
+PASS full restore files
+PASS full restore reloads ftb once
+PASS full restore brings back FTB write manifest
+PASS restore appends one audit line
+PASS legacy snapshot manifest reconciled
+PASS broken live create leaves no dir
+PASS loadState defaults
+PASS saveState atomic (no .tmp left)
+PASS defaultStateFile uses DSH_HOME
+PASS questKey sorts players
+PASS WAKE_TYPES default six
+PASS syncEpoch world change resets
+PASS syncEpoch epoch reset
+PASS buildPrompt names native tools
+PASS buildPrompt no channels
+PASS no hits advances lastSeq, no session
+PASS hit wakes session
+PASS prompt mentions event + native tool
+PASS state after wake
+PASS failure rebuilds session + retries once
+PASS double failure does not advance lastSeq
+PASS retry after double failure recovers
+PASS quest dedupe collapses batch duplicate
+PASS quest dedupe across ticks suppresses wake
+PASS new quest key wakes
+PASS min interval defers and keeps lastSeq
+PASS after interval merged wake
+PASS pagination reads all pages
+PASS world change resets epoch + session
+PASS quest key cap constant
+PASS startWakerLoop wakes + saves state
+PASS sanitize strips tags and adds [DS] prefix
+PASS sanitize does not double prefix
+PASS sanitize empty becomes placeholder
+PASS sanitizeNarrationArgs say
+PASS sanitizeNarrationArgs title falls back to subtitle
+PASS 7 role presets with expected ids
+PASS dev preset keeps special tags, others strip
+PASS presets never contain connection fields
+PASS plugin preset keys are whitelisted
+PASS preset summaries list
+PASS each preset maps to its role card
+PASS language zh_cn rejects pure English
+PASS language zh_cn accepts Chinese with names
+PASS language zh_cn rejects mixed mostly-English
+PASS language en_us rejects Chinese
+PASS language en_us accepts English
+PASS validateNarrationArgsLanguage checks subtitle
+PASS player_message wakes and records lastDialogueMs
+PASS dialogue min interval defers player_message
+PASS dialogue wakes again after interval
+PASS prompt mentions sanitizing when keepSpecialTags=false
+PASS prompt omits sanitizing line when keepSpecialTags=true
+PASS quality gate accepts a valid chapter
+PASS quality gate rejects empty tasks
+PASS quality gate rejects command rewards
+PASS quality gate rejects blacklisted items
+PASS quality gate rejects over-limit reward amounts
+PASS quality gate rejects unknown dependency + duplicate title
+PASS quality gate rejects self dependency
+PASS quality gate rejects malformed group code
+PASS quality gate rejects group + groupTitle together
+PASS quality gate accepts groupTitle
+PASS quality gate accepts R40 append payload
+PASS quality gate rejects chapter fields in append mode
+PASS quality gate rejects append nodes without an anchor 16-hex code
+PASS quality gate rejects append node optional/hide false flags
+PASS quality gate rejects append rewards when disabled
+PASS quality gate rejects code/id in append mode
+PASS learningFileFor is world scoped
+PASS learning store defaults empty
+PASS addLearning auto-status: normal kind active, high-impact low confidence pending
+PASS injectLearnings includes active only and ranks relevant first
+PASS setLearningStatus activates pending entry
+PASS updateLearning edits text/confidence
+PASS learning store round-trips through disk
+PASS runLearningAction set_status persists
+PASS rollback restores previous state
+PASS clear archives entries
+PASS rollback after clear restores entries
+PASS maxEntries evicts when over cap
+PASS compactLearnings enforces cap
+PASS runLearningAction list filters by kind
+PASS metrics file starts empty
+PASS bumpMetric accumulates counters and categories
+PASS resetMetrics clears counters
+PASS defaultMetricsFile respects DSH_HOME
+PASS buildPrompt injects learnings section
+PASS buildPrompt respects learningEnabled=false
+PASS wakeOnce passes learningProvider text into prompt
+PASS codexFileFor lives under saves/<world>/storyweaver
+PASS codex merge creates storybook volumes and worldbook entries
+PASS codex source sets derive from volumes and entries
+PASS codex persists atomically and reloads
+PASS codexSummary counts volumes and entries
+PASS computeUnlockedSet collects completed or unlocked quest codes
+PASS codex query matches keyword entry and hides locked spoiler entry
+PASS codex query reveals spoiler entry once required code unlocked
+PASS codex query returns constant entry with empty query
+PASS codex merge upserts existing volume and entry
+PASS codex replace rebuilds from scratch
+PASS buildPrompt renders codex status section
+PASS buildPrompt names R37 tools
+PASS codex tracks readNextOffset for resumable first read
+PASS codex clears readNextOffset when first read is done
+PASS projectKey matches DSH directory key
+PASS projectKey encodes plain posix path
+PASS ensureWorkspace creates missing workspace with title
+PASS ensureWorkspace reuses existing workspace
+PASS attachProjectSessions attaches new sessions and skips failures
+PASS sessionsRoot respects DSH_HOME
+PASS workspaceDirFor puts storyweaver beside tacz inside instance dir
+PASS ensureDir creates the workspace directory
+PASS memoryFileFor lives under saves/<world>/storyweaver
+PASS memory stats on missing store are zero
+PASS migrate imports legacy learnings and story summaries
+PASS migrate is idempotent
+PASS add_long active for high confidence
+PASS add_long low confidence goes pending
+PASS duplicate long entry is rejected
+PASS add_short stores dialogue entry
+PASS mergeShortEvents buffers events and skips chat
+PASS consolidate moves short buffer into medium summary
+PASS consolidate on empty short buffer is rejected
+PASS list_long filters by kind and query
+PASS update modifies long entry
+PASS set_status promotes pending to active
+PASS remove archives long entry
+PASS rollback restores removed entry
+PASS clear medium moves entries to archive
+PASS rollback restores cleared medium layer
+PASS compact trims archive
+PASS memoryPromptSummary renders header and counts
+PASS buildPrompt renders memory section
+PASS corrupt memory store fails loudly
+PASS memory store does not touch codex.json
+PASS wakeOnce passes memoryProvider text into prompt
+PASS recall unlocks visible worldbook and drops locked/disabled
+PASS recall counts locked entries
+PASS recall labels origin and spoiler state
+PASS recall injects active AI memories and excludes pending
+PASS recall labels AI memory origin and layer
+PASS recall text has header, overview and read-only/AI sections
+PASS recall text includes unlocked entry and omits locked text
+PASS recall without query keeps constants and high-importance memories
+PASS recall with nothing unlocked reclaims locked worldbook
+PASS recall trims entries by character budget
+PASS recall can exclude worldbook or memory sections
+PASS recall respects result limit
+PASS recall returns tokens for CJK queries
+PASS recallText returns rendered text
+PASS buildPrompt renders recall section
+PASS wakeOnce passes recallProvider text into prompt
+PASS R41 7 role cards with expected ids
+PASS default role is dark-souls-3 firekeeper, not abstract
+PASS role cards carry 3 examples and 3 audition lines
+PASS role summaries expose public fields
+PASS firekeeper style accepts quiet line
+PASS firekeeper style rejects line over limit
+PASS hardcore style rejects exclamation mark
+PASS style gate rejects template cliches
+PASS style gate rejects repeated sentences and recent lines
+PASS dev role bypasses style gate
+PASS blank role accepts any quiet line
+PASS chapter style accepts valid watcher chapter
+PASS chapter style rejects cliche and exclamation
+PASS spoiler terms include locked names/keys and storybook titles
+PASS spoiler gate rejects locked worldbook mention
+PASS spoiler gate rejects locked storybook title
+PASS spoiler gate allows unlocked known terms
+PASS buildPrompt includes role card and persona for selected role
+PASS R42 catalog has seven player-facing categories
+PASS R42 catalog keys are unique and every item has label/desc
+PASS R42 catalog covers all plugin defaults
+PASS R42 catalog covers mod surface defaults incl. events/rewards/chat
+PASS R42 role catalog options match the seven role cards
+PASS R42 two surfaces keep their own item lists
+PASS R42 prompt renders scope switches
+PASS R42 prompt defaults keep all writing scopes open
+PASS wakeOnce passes R42 scope policy into the prompt
+PASS R43 add_long creates an active long-term memory
+PASS R43 memory update edits long text
+PASS R43 memory set_status disables the entry
+PASS R43 memory rollback restores active status
+PASS R43 memory remove drops the entry
+PASS R43 memory rollback restores removed entry
+PASS R43 memory clear short empties short layer
+PASS R43 memory rollback restores short layer
+PASS R43 memory compact returns stats
+PASS R43 memory migrate is idempotent without legacy files
+
+225 checks passed

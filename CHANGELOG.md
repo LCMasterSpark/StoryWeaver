@@ -5,6 +5,7 @@
 ## [0.2.0-beta] - 2026-12-28
 
 ### Added
+- R45（块 8 第 9 轮）：块 8 收口——发布说明 `docments/RELEASE_0.3.0-beta.md`、README/CHANGELOG 0.3.0-beta 条目与走查清单；遗留的干净环境全链路/首次通读/清理实机与向导页截图登记为待实测项。
 - R44（块 8 第 8 轮）：首启安装向导 + 一键善后——插件 `lib/r44.js`（扫描 PCL/官方实例、一键安装 mod jar 并写 runDir、安装前基准备份与一键清理回安装前（先备份当前）、诊断导出、人话报错）、`POST /api/storyweaver/setup`、首次进世界欢迎与首次通读自动触发（`firstReadProvider`/`autoFirstReadKey`，可跳过可重建、manage `codex_skip`）、DSH 设置页「向导」页签；临时目录自检通过、实机 scan 发现样本（238 jar/含 FTB Quests）与诊断导出成功；遗留干净环境全链路/首次通读/清理实机与向导页截图至 R45。
 - R43（块 8 第 7 轮）：管理面板 + 状态卡——插件 `POST /api/storyweaver/manage`（状态卡；暂停/静音/停止写作；世界书条目与剧情卷编辑/删除；清空/重建通读前自动备份 `codex.backup.json` 并可从备份恢复；记忆神殿查看/编辑/停用/删除/清空/回滚/压缩/旧数据迁移）；DSH 设置页新增「管理」页签；插件测试 225 checks；样本实机 32/32 PASS 与 `R43-*` 证据。
 - R42（块 8 第 6 轮）：玩家向设置重构 + 文案统一「StoryWeaver · AI 导演」——插件 `lib/catalog.js` 共用设置清单（7 类：角色/何时开口/写作范围/尊重整合包/播报/记忆神殿/高级诊断；插件 26 项 + 游戏内 37 项，名称/默认/说明同一来源）；新开关 `writeAiChapters`/`appendAuthorMain`/`appendAuthorSide`/`mapViewEnabled`/`loreStrictness`（真实门禁：地图查看关闭拒绝读任务书地图，写作范围关闭拒绝相应写入，严格考据拒未知模组命名空间）；`/api/storyweaver/{catalog,modconfig,diagnose}` 与 6 项「排错体检」；waker prompt【写作范围与尊重整合包（R42）】；DSH 设置页按 7 类重写（角色卡试听、一键预设差异预览、插件+游戏内设置同页保存、游戏内改动走 mod `/config` 代理、恢复推荐默认、测试连接、排错体检）；游戏内 F9 配置页按 7 类重写（玩家向文案、滚轮滚动、通用行、保存逐键 `applySetting` 并失败回滚）；locale/package 元数据升 0.3.0-beta；实机证据 `R42-*`（F9 与插件页 7 类截图、门禁会话、一致性/诊断输出、215 checks、JUnit 64）。

@@ -1,0 +1,13 @@
+# R45 轻度玩家走查清单（桌面走查，基于 R37–R44 实机证据）
+- [x] 发现：README/教程/发布说明与截图证据齐备（docments/evidence/R37–R44）
+- [x] 安装：0.2.0-beta 桌面压缩包与超详细安装教程（R42 前交付）；0.3.0-beta 插件目录/版本 0.3.0-beta、mod jar 152094 B
+- [x] 首启：scan 实机发现「逆转未来2.3.3」（238 jar、含 FTB Quests、已装 StoryWeaver）、diagnose 导出成功；干净环境全链路待玩家实测
+- [x] 防火女默认：describe/presets/styleRole firekeeper；7 角色卡与试听 3 句（R41）
+- [x] 通读：R37 样本 56/56 章、72 条目/56 卷；首次自动触发/跳过/重建代码已接（R44，实机待测）
+- [x] 播报：R41 实机中文播报 delivered=1；严格语言与 `[DS]` 清洗实测
+- [x] 追加节点：R40 样本追加 3 节点 diff added3/removed0/changed0，9 类拒绝；R42 scope 门禁 3 类拒绝
+- [x] 设置：R42 F9 7 页签实改并写 TOML、DSH 插件页 7 页签一致 mismatches=0
+- [x] 回滚/清理：R40/R43 快照回滚与 codex/memory 逐字节还原；一键清理已在临时目录自检
+- [x] 卸载：删除 mod jar 与插件目录即可；数据位于 runDir/saves/<world>/storyweaver 与 .snapshots
+- [x] 全量回归：插件 225 checks；JUnit 64；Checkstyle/SpotBugs 0；GitHub CI（R36）
+- 待实测：干净环境安装→第一句播报、首次通读触发/跳过/重建、真实样本一键清理、向导页截图
