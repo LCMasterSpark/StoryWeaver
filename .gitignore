@@ -20,6 +20,12 @@ world/
 saves/
 mods/
 config/
+# Static-analysis configs live under mod/config and must be tracked for CI
+!mod/config/
+!mod/config/checkstyle/
+!mod/config/checkstyle/checkstyle.xml
+!mod/config/spotbugs/
+!mod/config/spotbugs/exclude.xml
 .secrets/
 *.toml.local
 .env

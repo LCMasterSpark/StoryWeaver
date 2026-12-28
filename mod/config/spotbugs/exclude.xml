@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FindBugsFilter>
+    <!-- R31: 只放行有意设计/框架误报；其它按报告修代码。 -->
+    <Match>
+        <!-- boolOrNull 的 null 表示「字段缺省」，对应 FTB Tristate 缺省继承章节默认。 -->
+        <Package name="com.storyweaver.ftb"/>
+        <Bug pattern="NP_BOOLEAN_RETURN_NULL"/>
+    </Match>
+    <Match>
+        <!-- EventStore 是进程内共享的有意可变对象（事件环形缓冲），不是防御拷贝对象。 -->
+        <Or>
+            <Class name="com.storyweaver.game.GameEvents"/>
+            <Class name="com.storyweaver.story.StoryBook"/>
+        </Or>
+        <Bug pattern="EI_EXPOSE_REP2"/>
+    </Match>
+    <Match>
+        <!-- 命令/桥共用的 live StoryBook 访问器（组件单例）。 -->
+        <Class name="com.storyweaver.StoryWeaverMod"/>
+        <Bug pattern="MS_EXPOSE_REP"/>
+    </Match>
+</FindBugsFilter>
