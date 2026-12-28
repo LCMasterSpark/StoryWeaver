@@ -60,6 +60,7 @@ function handler(req, res) {
     if (u.pathname === '/ftb/quests') return json({ ok: true, quests: [] });
     if (u.pathname === '/ftb/progress') return json({ ok: true, quests: [] });
     if (u.pathname === '/ftb/items') return json({ ok: true, registeredTotal: 2, namespace: u.searchParams.get('namespace'), query: u.searchParams.get('q'), limit: 60, matched: 1, namespaces: [{ id: 'minecraft', count: 1 }, { id: 'modpack', count: 1 }], rewardItems: [{ item: 'modpack:mana_shard', uses: 3 }], items: ['modpack:mana_shard'] });
+    if (u.pathname === '/ftb/entities') return json({ ok: true, registeredTotal: 3, namespace: u.searchParams.get('namespace'), query: u.searchParams.get('q'), limit: 60, matched: 1, namespaces: [{ id: 'minecraft', count: 1 }, { id: 'modpack', count: 2 }], items: ['modpack:ice_golem'], rewardItems: [{ item: 'modpack:mana_shard', uses: 3 }] });
     if (u.pathname === '/ftb/chapters' && req.method === 'POST') return json({ ok: true });
     if (u.pathname === '/ftb/reload') { mod.ftbReloads++; return json({ ok: true, command: 'ftbquests reload', result: 1, chapters: 6, quests: 16 }); }
     if (u.pathname === '/story') return json(mod.story);
@@ -77,7 +78,7 @@ const modUrl = 'http://127.0.0.1:' + server.address().port;
   assert.throws(() => normalizeModUrl('ftp://x'), /modUrl must be an http/);
   check('normalizeModUrl strips trailing slash', normalizeModUrl('http://127.0.0.1:25585/') === 'http://127.0.0.1:25585');
   const mctx = { modUrl, token: mod.token, runDir: 'x', snapshotRoot: 'y' };
-  check('15 mod tools exported', MOD_TOOLS.length === 15, MOD_TOOLS.length);
+  check('16 mod tools exported', MOD_TOOLS.length === 16, MOD_TOOLS.length);
   check('3 snapshot tools exported', SNAPSHOT_TOOLS.length === 3, SNAPSHOT_TOOLS.length);
   {
     const one = autoSnapshotName('r27_forest_echo', 1);
@@ -90,10 +91,15 @@ const modUrl = 'http://127.0.0.1:' + server.address().port;
     check('ftb_guide returns vocabulary manual', guide.includes('dependencyRequirement') && guide.includes('questLinks') && guide.includes('confirmOverwriteOriginal') && guide.includes('hideUntilDepsComplete') && guide.includes('rewards') && guide.includes('autoclaim'), guide.slice(0, 60));
     check('ftb_guide covers R32 reward magnitude and item catalog', guide.includes('奖励幅度建议') && guide.includes('storyweaver_ftb_list_items') && guide.includes('rewardItems') && guide.includes('standard（标准）') && guide.includes('generous（慷慨）'), guide.length);
     check('ftb_guide covers R33 chapter groups', guide.includes('chapter group') && guide.includes('groupTitle') && guide.includes('大章'), guide.includes('groupTitle'));
+    check('ftb_guide covers R34 entity catalog', guide.includes('storyweaver_ftb_list_entities') && guide.includes('实体') && guide.includes('R34'), guide.slice(0, 80));
     const litems = await callModTool(mctx, 'ftb_list_items', { namespace: 'modpack', q: 'shard', limit: 5 });
     const litemsJson = JSON.parse(litems);
     const litemsCall = mod.calls.filter((c) => c.path === '/ftb/items').pop();
     check('ftb_list_items forwards namespace/q/limit and returns catalog', litemsCall.method === 'GET' && litemsCall.query.includes('namespace=modpack') && litemsCall.query.includes('q=shard') && litemsCall.query.includes('limit=5') && litemsJson.rewardItems[0].item === 'modpack:mana_shard', litemsCall.query);
+    const lent = await callModTool(mctx, 'ftb_list_entities', { namespace: 'modpack', q: 'golem', limit: 5 });
+    const lentJson = JSON.parse(lent);
+    const lentCall = mod.calls.filter((c) => c.path === '/ftb/entities').pop();
+    check('ftb_list_entities forwards namespace/q/limit and returns catalog', lentCall.method === 'GET' && lentCall.query.includes('namespace=modpack') && lentCall.query.includes('q=golem') && lentCall.query.includes('limit=5') && lentJson.items[0] === 'modpack:ice_golem' && lentJson.namespaces[1].id === 'modpack', lentCall.query);
     const wspec = MOD_TOOLS.find((t) => t.name === 'ftb_write_chapter');
     const qprops = wspec.parameters.properties.quests.items.properties;
     check('ftb_write_chapter schema exposes R27 fields', ['key', 'dependencies', 'dependencyRequirement', 'minRequiredDependencies', 'maxCompletableDeps', 'invisibleUntilTasks', 'optional', 'canRepeat', 'repeatCooldown', 'requireSequentialTasks', 'progressionMode', 'hideUntilDepsComplete', 'hideUntilDepsVisible', 'hideDetailsUntilStartable', 'questLinks'].every((k) => k in qprops || k === 'questLinks') && 'questLinks' in wspec.parameters.properties && 'confirmOverwriteOriginal' in wspec.parameters.properties, Object.keys(qprops));
@@ -213,7 +219,7 @@ const modUrl = 'http://127.0.0.1:' + server.address().port;
   check('syncEpoch epoch reset', notes2.length === 1 && st.lastSeq === 0 && notes2[0].startsWith('seq epoch reset'), notes2);
 
   const prompt = buildPrompt([{ seq: 1, type: 'player_message', data: { message: 'hi' } }], { language: 'zh_cn', channels: ['chat'] });
-  check('buildPrompt names native tools', prompt.includes('storyweaver_get_state') && prompt.includes('storyweaver_ftb_write_chapter') && prompt.includes('storyweaver_ftb_guide') && prompt.includes('storyweaver_ftb_list_items') && prompt.includes('rewardItems') && prompt.includes('[seq 1] player_message') && prompt.includes('narration rate limited'), prompt.slice(0, 200));
+  check('buildPrompt names native tools', prompt.includes('storyweaver_get_state') && prompt.includes('storyweaver_ftb_write_chapter') && prompt.includes('storyweaver_ftb_guide') && prompt.includes('storyweaver_ftb_list_items') && prompt.includes('storyweaver_ftb_list_entities') && prompt.includes('rewardItems') && prompt.includes('[seq 1] player_message') && prompt.includes('narration rate limited'), prompt.slice(0, 200));
   check('buildPrompt no channels', buildPrompt([], { language: 'en_us', channels: [] }).includes('没有启用的播报频道'));
 }
 

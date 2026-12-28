@@ -58,6 +58,13 @@ public final class ItemCatalog {
 
     public static JsonObject build(Collection<String> registered, Map<String, Integer> rewardUsage,
                                    String namespace, String query, int limit) {
+        JsonObject out = registry(registered, namespace, query, limit);
+        out.add("rewardItems", rewardItemList(rewardUsage));
+        return out;
+    }
+
+    /** R34: generic registry catalog (entities, etc.) without reward usage. Pure logic. */
+    public static JsonObject registry(Collection<String> registered, String namespace, String query, int limit) {
         JsonObject out = new JsonObject();
         out.addProperty("ok", true);
         out.addProperty("registeredTotal", registered.size());
@@ -66,7 +73,6 @@ public final class ItemCatalog {
         out.addProperty("limit", clampLimit(limit));
         out.addProperty("matched", matchingTotal(registered, namespace, query));
         out.add("namespaces", namespaceSummary(registered));
-        out.add("rewardItems", rewardItemList(rewardUsage));
         JsonArray items = new JsonArray();
         for (String id : filterIds(registered, namespace, query, limit)) {
             items.add(id);

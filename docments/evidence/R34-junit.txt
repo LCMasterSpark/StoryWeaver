@@ -1,0 +1,15 @@
+R34 JUnit summary
+com.storyweaver.bridge.BridgeServerParseTest: 6 tests, 0 failures
+com.storyweaver.core.AuthTest: 4 tests, 0 failures
+com.storyweaver.core.ChatPolicyTest: 4 tests, 0 failures
+com.storyweaver.core.EventSamplerTest: 3 tests, 0 failures
+com.storyweaver.core.EventStoreTest: 4 tests, 0 failures
+com.storyweaver.core.NarrationLimiterTest: 4 tests, 0 failures
+com.storyweaver.ftb.ChapterGroupsTest: 4 tests, 0 failures
+com.storyweaver.ftb.FtbQuestsHelpersTest: 4 tests, 0 failures
+com.storyweaver.ftb.FtbWriteStoreTest: 2 tests, 0 failures
+com.storyweaver.ftb.ItemCatalogTest: 4 tests, 0 failures
+com.storyweaver.ftb.QuestGraphValidatorTest: 7 tests, 0 failures
+com.storyweaver.ftb.RewardRulesTest: 4 tests, 0 failures
+com.storyweaver.story.StoryBookReloadTest: 3 tests, 0 failures
+com.storyweaver.story.StoryBookTest: 6 tests, 0 failures

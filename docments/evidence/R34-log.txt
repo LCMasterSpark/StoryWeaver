@@ -1,0 +1,4 @@
+R34 sample latest.log StoryWeaver lines + crash-reports
+
+StoryWeaver lines:
+StoryWeaver loaded / hooked / bridge listening (15:09:40 - 15:10:38); no StoryWeaver ERROR/WARN lines in latest.log from R34 run window; crash-reports directory empty.

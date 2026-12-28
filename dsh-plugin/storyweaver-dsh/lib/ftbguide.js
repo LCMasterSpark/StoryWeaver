@@ -1,9 +1,10 @@
 // FTB Quests 1.20.1 (Forge, FTB Quests 2001.4.22) vocabulary guide returned by storyweaver_ftb_guide.
 // Every field listed here is actually supported and validated by the mod's writeChapter (R27/R28).
-export const FTB_GUIDE = `StoryWeaver FTB Quests 任务语汇手册（Minecraft 1.20.1 / FTB Quests 2001.4.22，R27/R28/R33）
+export const FTB_GUIDE = `StoryWeaver FTB Quests 任务语汇手册（Minecraft 1.20.1 / FTB Quests 2001.4.22，R27/R28/R33/R34）
 
 【写入流程】
 1. 先读任务图：storyweaver_ftb_list_chapters → storyweaver_ftb_list_quests（chapter 用 16 位 hex code，不要用长数字 id）。需要按模组/维度/物品构思剧情时，先看 storyweaver_get_state 里的 mods 与 dimensions。
+   引用模组实体（怪物、Boss、生物）用 storyweaver_ftb_list_entities（可带 namespace / q / limit），拿实体 id 写进描述或 checkmark 目标；模组维度看 storyweaver_get_state 的 dimensions。
    找模组物品或常见奖励物品用 storyweaver_ftb_list_items（可带 namespace / q / limit）：返回已注册物品总数、namespaces（各命名空间物品数）、rewardItems（现有任务书/奖励表里已用作奖励的物品及使用次数）、以及筛选出的物品 id。挑一个确认存在且未被黑名单拒绝的物品作奖励；用过后可用 storyweaver_learn 记一条经验（例如某模组物品适合当哪类任务的奖励）。
 2. 记下要依赖的原有任务 code（16 位大写 hex，如 "0F3A…"），或给本章新任务起 key（[A-Za-z0-9_-]{1,32}）来互相引用。
 3. 调用 storyweaver_ftb_write_chapter 写新章节（filename 只含字母、数字、_、-，≤64；插件会在写入前自动创建快照，并在失败时报错中止）。
@@ -75,6 +76,7 @@ quests: [ 任务… ]（1–100 个）。
 - /events 现在还会记录（可配置开关/采样）：dimension_change、craft、smelt、item_pickup、mob_kill（含 entity、name、boss 标记）、sleep、night_start、dawn_start、new_day、block_place、block_break；高频事件受采样阈值限制，超限部分在窗口结束后汇总为 event_summary。
 - 默认唤醒类型仍为 player_join/player_leave/player_death/advancement/chat(按配置)/player_message/quest_completed；要响应新事件需加到 waker 的唤醒类型。
 - storyweaver_get_state 返回 mods:[{id,name,version}] 与 dimensions（当前整合包已加载模组与维度），可据此设计相关剧情与任务目标。
+- 实体类型（模组生物/Boss/怪物）：storyweaver_ftb_list_entities（namespace / q / limit）返回已注册实体 id、namespaces 与筛选结果；写章节描述或 checkmark 目标可引用真实实体 id。
 
 【校验（写前拒绝并返回 400 错误，按提示修正）】
 - 依赖引用必须是已有 16 位 hex code 或本章 key；未知依赖 → unknown dependency…

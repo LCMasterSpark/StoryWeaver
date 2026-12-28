@@ -1,0 +1,55 @@
+{
+	default_hide_dependency_lines: false
+	default_quest_shape: ""
+	filename: "r34_mod_echo"
+	group: "3BC58B36F5A6AA73"
+	id: "4E22D171E2542CD7"
+	order_index: 0
+	quest_links: [ ]
+	quests: [
+		{
+			description: ["冰原之下并不寂静。灾变模组的实体 cataclysm:abyss_blast 正在低语，而回声穿过维度 bf_dimension:arctic_base，等待你侧耳倾听。"]
+			entity_vis_size: 1.0f
+			id: "5D1060E15678AAB0"
+			tasks: [{
+				id: "73D5448CA954C18D"
+				title: "静心聆听冰原下的回声"
+				type: "checkmark"
+			}]
+			title: "听见冰原下的模组回声"
+			x: 0.0d
+			y: 0.0d
+		}
+		{
+			dependencies: [
+				"5D1060E15678AAB0"
+				"3B585DE77EC6BEBD"
+			]
+			entity_vis_size: 1.0f
+			id: "25A7EF789E918340"
+			rewards: [
+				{
+					count: 2
+					id: "3230EFA88F342614"
+					item: "apotheosis:gem"
+					type: "item"
+				}
+				{
+					id: "6AD76A2E2A9A6C2A"
+					type: "xp"
+					xp: 200
+				}
+			]
+			tasks: [{
+				id: "2A01B78E6D414D57"
+				item: "apotheosis:gem"
+				type: "item"
+			}]
+			title: "匠神的回礼"
+			x: 2.0d
+			y: 0.0d
+		}
+	]
+	subtitle: ["来自逆转未来的回声"]
+	title: "模组生态的回声"
+}

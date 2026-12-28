@@ -137,6 +137,15 @@ public final class FtbQuests {
         return ItemCatalog.build(ids, usage, namespace, query, limit);
     }
 
+    /** R34: registered entity-type catalog (namespace/query filter) for modded content perception. */
+    public static JsonObject entities(String namespace, String query, int limit) {
+        List<String> ids = new ArrayList<>();
+        for (ResourceLocation id : ForgeRegistries.ENTITY_TYPES.getKeys()) {
+            ids.add(id.toString());
+        }
+        return ItemCatalog.registry(ids, namespace, query, limit);
+    }
+
     private static void collectRewardItem(Object reward, Map<String, Integer> usage) {
         if (reward == null || !reward.getClass().getName().endsWith("ItemReward")) {
             return;

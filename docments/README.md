@@ -91,8 +91,10 @@ R32 已完成（奖励增强 + 模组物品奖励学习 + 插件会话分组）�
 
 R33 已完成（FTB 大章 / 任务线组）：`/ftb/chapters` 增 `groups`（code/title/chapterCount，排除默认组）；`writeChapter` 支持 `group`（已有 16-hex 大章）与 `groupTitle`（新建大章并追加到 `chapter_groups.snbt`，原组与原文不变、并行互斥、空白/重名/未知拒绝）；章节 SNBT 写 `group: "<HEX>"`，响应/审计含 `diff.group`；更新 AI 章节省略 group 时保留原组；默认组全 0 视为不分组。插件 `ftbguide`/`modtools` schema/`qualitygate`/`waker` prompt/persona 同步（MOD_TOOLS 15）。实机样本 31 PASS / 0 FAIL（非 AI 原章不可覆盖/改组、`r33_aurora` 建「R33 任务线组」、`r33_guide` 入《新手指引》、reload 后原章节组不变）；AI 实机创建 `r33_ai_echo`「极光中的回声」入新组「极光任务线」、自动快照含写前 `chapter_groups.snbt`、reload 56 章 2202 题、任务书侧栏截图（`evidence/R33-groups.png`、`R33-questbook.png`）、`snapshot_restore` 回滚（55 章 10 组、新组消失、`r33_aurora` 保留）；JUnit 58 tests、插件 118 checks、Checkstyle/SpotBugs 0。证据 `docments/evidence/R33-*`。
 
+R34 已完成（逆转未来样本兼容性 + 模组内容感知）：新增 `GET /ftb/entities`（`namespace`/`q`/`limit`，命名空间计数排序）与 `ftb_list_entities` 工具（MOD_TOOLS 16），`ItemCatalog.registry` 通用目录复用；`/state` 已含 257 mods / 43 dimensions。样本实机 `r34_test.py` **20 PASS / 0 FAIL**（高频事件采样 cap 5 / window 120s → `event_summary`、开关关闭不采集、`!` 聊天唤醒 `[DS]` 回复、物品/实体过滤）；AI 实测（`R34-ai-flow.txt`）读 guide/entities/items 后写章 `r34_mod_echo`「模组感知·R34」，描述引用 `cataclysm:abyss_blast` 与 `bf_dimension:arctic_base`，奖励 `apotheosis:gem`×2 + xp 200，groupTitle 建大章「模组感知·R34」，reload 56 章 2203 题；任务书截图 `evidence/R34-questbook.png`。约 40 分钟运行无崩溃、无 StoryWeaver 日志异常、crash-reports 空。DSH 侧栏分组确认可见：`evidence/R34-dsh-sidebar.png`（「工作区」下 StoryWeaver 文件夹展开显示 waker 会话；此前「未分组」观感为滚动位置 + 折叠组所致；旧 25 会话按 m12393 暂搁置）。JUnit 59、插件 120 checks、Checkstyle/SpotBugs 0。证据 `docments/evidence/R34-*`。
+
 块 7（R31–R35，用户 m11957 开工）方向：R31 代码质量与工程规范保障专题（静态检查/check.sh/测试补强/CI + 上网学习大型开源项目，结论写 `docments/QUALITY.md`）；R32 奖励增强 + 模组物品奖励学习；R33 FTB 大章/任务线组（chapter groups）；R34 逆转未来样本兼容性（不崩溃）+ LLM 模组内容感知；R35 GitHub 主页修缮 + beta release + 收口汇报。
 
-下一步：**块 7 进行中：R31 ✅，R32 ✅，R33 ✅，R34 进行中**；随后 R34 逆转未来样本兼容性（不崩溃）+ LLM 模组内容感知；R35 GitHub 主页修缮 + beta release + 块 7 汇报。S7 1.21.1 NeoForge 按 m11996 列为 beta 后 backlog（不占轮次）；AI ADD MODS 块 9+ 不排期。块 6 已完成（goal complete）。
+下一步：**块 7 进行中：R31 ✅，R32 ✅，R33 ✅，R34 ✅，R35 进行中**；随后 R35 GitHub 主页修缮 + beta release + 块 7 汇报。S7 1.21.1 NeoForge 按 m11996 列为 beta 后 backlog（不占轮次）；AI ADD MODS 块 9+ 不排期。块 6 已完成（goal complete）。
 
 中远期规划（见 [PLAN.md](PLAN.md)）：块 7 之后，S7（1.21.1 NeoForge 迁移）按 m11996 列为 beta 后 backlog（不占轮次，触发条件：1.21.1 NeoForge 出现 FTB Quests 实际需求）；AI ADD MODS 块 9+ 不排期。

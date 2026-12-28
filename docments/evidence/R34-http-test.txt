@@ -1,0 +1,26 @@
+hwnd 856596 Minecraft* Forge 1.20.1 - 单人游戏
+PASS found Minecraft sample window
+PASS state ok on sample world
+PASS /state exposes loaded mods list (257++)
+PASS /state exposes mod dimensions
+PASS /ftb/entities ok & registers >1000 entity types
+PASS /ftb/entities namespaces include modded ones
+PASS /ftb/entities namespace filter works
+PASS /ftb/entities query filter works
+PASS /ftb/items still works alongside entities
+trigger duration 85.5 s
+within window: item_pickup 5 mob_kill 5 types ['advancement', 'item_pickup', 'mob_kill']
+PASS item_pickup sampled & capped at 5 in window
+PASS mob_kill sampled & capped at 5 in window
+PASS high-frequency events still carry data
+waiting for window rollover 42.5 s
+summaries: [{'windowSeconds': 120, 'type': 'item_pickup', 'sampled': 5, 'suppressed': 11}, {'windowSeconds': 120, 'type': 'mob_kill', 'sampled': 5, 'suppressed': 3}]
+PASS event_summary reports suppressed item_pickup (>0 sampled 5)
+PASS event_summary reports suppressed mob_kill (>0 sampled 5)
+PASS chat message via player_message recorded after stress
+PASS config restored to defaults
+PASS server still responsive & ticking after stress
+PASS no StoryWeaver exceptions in log tail
+PASS no new crash-reports during test
+PASS log shows StoryWeaver loaded + hook this boot
+RESULT 20 PASS / 0 FAIL (trigger 85.5s, hwnd 856596)

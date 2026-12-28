@@ -5,6 +5,7 @@
 ## [Unreleased]
 
 ### Added
+- R34：`GET /ftb/entities` 模组实体目录与 `ftb_list_entities`（MOD_TOOLS 16）、样本兼容性/高频事件实测、DSH 侧栏 StoryWeaver 分组确认。
 - R33：FTB 大章/任务线组（`groups` 读、`group`/`groupTitle` 写、`chapter_groups.snbt` 追加、质量门/guide/schema 同步、快照回滚含分组）。
 - R32：奖励幅度增强（默认上限上调 + tier 提示）、`GET /ftb/items` 模组物品目录与奖励用量排序、`ftb_list_items`、插件会话归入 DSH 工作区 StoryWeaver、`quest_completed` NPE 修复。
 - R31：Checkstyle + SpotBugs 静态检查（`mod/config/{checkstyle,spotbugs}`）、`scripts/check.sh` 一键门禁、GitHub Actions CI（`.github/workflows/ci.yml`）、`docments/QUALITY.md` 开源项目调研笔记、补强单元测试（BridgeServer 参数辅助 / FtbQuests 纯辅助 / StoryBook 行为）、`.editorconfig`。

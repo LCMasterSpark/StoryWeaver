@@ -154,21 +154,16 @@ public final class BridgeServer {
                 Map<String, String> query = parseQuery(ex.getRequestURI().getRawQuery());
                 String player = query.get("player");
                 send(ex, 200, onServer(() -> FtbQuests.progress(server, player)));
-            } else if ("GET".equals(method) && "/ftb/items".equals(path)) {
+            } else if ("GET".equals(method) && ("/ftb/items".equals(path) || "/ftb/entities".equals(path))) {
                 Map<String, String> query = parseQuery(ex.getRequestURI().getRawQuery());
-                String namespace = query.get("namespace");
-                String q = query.get("q");
-                int limit = 0;
-                try {
-                    String raw = query.get("limit");
-                    if (raw != null && !raw.isBlank()) {
-                        limit = Integer.parseInt(raw.trim());
-                    }
-                } catch (NumberFormatException ignored) {
-                    limit = 0;
+                final String namespace = query.get("namespace");
+                final String q = query.get("q");
+                final int catalogLimit = intQuery(query, "limit");
+                if ("/ftb/items".equals(path)) {
+                    send(ex, 200, onServer(() -> FtbQuests.items(namespace, q, catalogLimit)));
+                } else {
+                    send(ex, 200, onServer(() -> FtbQuests.entities(namespace, q, catalogLimit)));
                 }
-                final int itemLimit = limit;
-                send(ex, 200, onServer(() -> FtbQuests.items(namespace, q, itemLimit)));
             } else if ("POST".equals(method) && "/ftb/chapters".equals(path)) {
                 JsonObject request = readJsonBody(ex);
                 send(ex, 200, onServer(() -> FtbQuests.writeChapter(server, request)));
@@ -518,6 +513,18 @@ public final class BridgeServer {
             out.put(java.net.URLDecoder.decode(k, StandardCharsets.UTF_8), java.net.URLDecoder.decode(v, StandardCharsets.UTF_8));
         }
         return out;
+    }
+
+    private static int intQuery(Map<String, String> query, String name) {
+        try {
+            String raw = query.get(name);
+            if (raw != null && !raw.isBlank()) {
+                return Integer.parseInt(raw.trim());
+            }
+        } catch (NumberFormatException ignored) {
+            // fall back to the catalog default when the query param is not a number
+        }
+        return 0;
     }
 
     private static JsonObject error(String message) {

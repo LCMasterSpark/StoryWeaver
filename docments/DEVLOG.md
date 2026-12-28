@@ -4,6 +4,31 @@
 
 ---
 
+## R34 — 逆转未来样本兼容性 + 模组内容感知实测（2026-12-28）
+
+**目标**（用户 m11957）：以「逆转未来 2.3.3」样本验证：1）稳定/兼容——加载、长时运行、高频事件、waker/工具调用不崩溃、无致命异常；2）LLM 模组内容感知——能读 mods/dimensions/物品/实体/任务书，并在 AI 章节中引用模组专属内容；3）补齐感知缺口（实体目录端点/工具）；4）确认 DSH 侧栏 StoryWeaver 分组在真实界面可见。
+
+**不做**：不扩样本（只围绕逆转未来，用户 m11996）；不改既有 HTTP 端点语义（只新增 `/ftb/entities`）；不碰 S7/NeoForge；不删除/重排原整合包任务书。
+
+**验收标准**：样本实机无崩溃/致命错误；`/ftb/entities` 与 `ftb_list_entities` 可用；高频事件采样汇总；AI 章节引用模组实体/物品/维度且可验证（`/ftb/quests`、reload、任务书截图）；感知输出证据；证据 `evidence/R34-*`。
+
+**改动**：
+- mod：`ItemCatalog.registry(registered, namespace, query, limit)` 通用目录（`build` 复用并追加 `rewardItems`）；`FtbQuests.entities(namespace, query, limit)` 从 `ForgeRegistries.ENTITY_TYPES` 取 id；`BridgeServer` 合并 `/ftb/items`、`/ftb/entities` 分支 + `intQuery`；`ItemCatalogTest` 增 `registryBuildsFilteredCatalogWithoutRewards`（59 tests 全过）。
+- 插件：`ftb_list_entities` 工具（MOD_TOOLS 16）；`ftbguide`、`waker` prompt、`cordis.patch.yml` persona 增实体目录/模组感知说明；`test/test.mjs` 120 checks passed。
+- 构建：`storyweaver-0.1.0.jar` 139314 B sha256 `a12098f00ff8…` 同步样本 `mods/`；插件 bundle 重载后样本重启（15:09 进入世界 `新的世界`）。
+- 测试脚本 `tools/tmp/r34_test.py`（20 checks）。
+
+**验收证据**（`docments/evidence/`）：
+- 真实样本运行无崩溃：`R34-log.txt`（15:09:40 loaded → 15:10:38 hooked + bridge；R34 运行窗无 StoryWeaver 异常、crash-reports 空）；`R34-state.json`（world 新的世界、mods 257、dimensions 43、ticks/latestSeq 正常）。
+- 感知输出：`R34-entities.json`（registeredTotal 1174，命名空间 minecraft 124 / alexsmobs 116 / cataclysm 104 / …）、`R34-entities-cataclysm.json`（matched 104）、`R34-entities-golem.json`（matched 15）、`R34-items-apotheosis.json`（matched 4）、`R34-chapters.json`（56 章）。
+- 兼容性/高频：`R34-http-test.txt` **20 PASS / 0 FAIL**——item_pickup、mob_kill 高频采样（cap 5 / window 120s，8 次触发各留 5 条、suppressed 11 / 3）→ `event_summary` 两条；聊天 `!R34 …` → player_message + waker `[DS]` 回复。
+- LLM 模组感知：`R34-ai-flow.txt`（session-5eb53ca8…）——AI 调 `storyweaver_ftb_guide` / `ftb_list_entities(cataclysm,6)` / `ftb_list_items(apotheosis,"gem")` / `ftb_list_chapters` 后写章 `r34_mod_echo`「模组感知·R34」`groupTitle:"模组感知·R34"`，任务描述引用 `cataclysm:abyss_blast` 与 `bf_dimension:arctic_base`，奖励 `apotheosis:gem`×2 + xp 200；`ftb_reload` ok 56 章 2203 题；`R34-quest.json` 验证字段；`R34-r34_mod_echo.snbt`、`R34-chapter_groups.snbt`、`R34-manifest.json`、`R34-audit.jsonl`（auto snapshot `auto-r34_mod_echo-20261228-151816`，diff quests +2 / deps +1 / group created）。
+- 任务书截图：`R34-questbook.png`（任务书侧栏底部出现「模组感知 · R34」大章行，含新任务节点）。
+- DSH 侧栏分组：`R34-dsh-sidebar.png`——DSH 侧栏「工作区」下可见 StoryWeaver 文件夹（展开后 `【StoryWeaver 事件】 - [seq 3]` 会话归属其下）；`R34-workspace.json`（workspace id 88039506… title StoryWeaver path …/逆转未来2.3.3/storyweaver sessionIds [session-9dfc0bf6…]）；此前用户看到「未分组」是因侧栏滚动在下方且 StoryWeaver 组折叠（客户端投影正常：133 会话中 1 归 StoryWeaver、67 无归属仍在未分组，旧 25 个按 m12393 搁置）。
+- 其他：`R34-metrics.json`、`R34-waker-state.json`（lastSeq 21）、`R34-events.json`、`R34-plugin-tests.txt`（120 checks passed）、`R34-gradle.txt`（test/compile/checkstyle/spotbugs EXIT 0）、`R34-junit.txt`（59 tests 0 failures）。
+
+**偏差与遗留**：1）稳定性验证基于约 40 分钟实机运行 + 日志/崩溃报告核查与高频事件压力（未做数小时 soak），记偏差；2）DSH 侧栏分组在 R32 已实现，本次仅确认客户端投影/位置（无代码改动）；3）旧 25 个历史会话仍属未分组（按 m12393 搁置）；4）S7 1.21.1 NeoForge 留 beta 后 backlog；R35 待做（GitHub 主页/beta/收口）。
+
 ## R33 — FTB 大章 / 任务线组（chapter groups）（2026-12-28）
 
 **目标**（用户 m11957 功能新增）：让 AI 能读写 FTB 的大章/任务线组——`chapters` 读列表带 `groups`（code/title/chapterCount，排除默认组）；`writeChapter` 支持 `group`（归入已有 16-hex 组）与 `groupTitle`（新建大章并追加到 `chapter_groups.snbt`，保留原组内容）；写保护/快照/审计/diff 覆盖 group；`storyweaver_ftb_guide`、质量门、schema、waker prompt 同步。验收：样本整合包实机 AI 新建大章并把 AI 章节归入、任务书侧栏可见；原 48 章组不变；非 AI 原章不可改组/覆盖；非法 group/groupTitle 被拒；快照回滚含 chapter_groups；单测+插件检查+证据 `docments/evidence/R33-*`。
@@ -1212,3 +1237,4 @@
 - 2026-12-28 用户 m12379/m12386/m12393：分组工作区目录放在 MC 版本文件夹内 `<runDir>/storyweaver`（仿 tacz/光影包文件夹）；旧会话迁移拿不准先搁置。
 - 2026-12-28 用户 m12247：插件会话分组=DSH 侧栏有自己的分组（工作区），不是「未分组」。
 - 2026-12-28 R33：FTB 大章支持——groups 读写（排除默认组全 0）、writeChapter `group`/`groupTitle`（互斥、新组追加到 chapter_groups.snbt 保留原文、重名/空白/未知拒绝）、SNBT `group: "<HEX>"`、diff/out 含 group、质量门/schema/guide 同步；编辑期发现 FTB 关服 saveNow 会把内存章节写回磁盘，清理样本测试数据必须先强杀进程。
+- 2026-12-28 R34：逆转未来样本约 40 分钟运行无崩溃、无 StoryWeaver 日志异常（crash-reports 空）；LLM 模组内容感知实测通过（`r34_mod_echo` 引用 `cataclysm:abyss_blast`、`apotheosis:gem`、`bf_dimension:arctic_base`）；新增 `GET /ftb/entities` + `ftb_list_entities`；DSH 侧栏 StoryWeaver 分组确认为真实界面可见（此前为滚动位置+折叠组；旧 25 会话按 m12393 暂不迁移）。

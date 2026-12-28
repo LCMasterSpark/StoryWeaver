@@ -52,4 +52,20 @@ public class ItemCatalogTest {
         Assert.assertEquals("minecraft:bread", rewards.get(1).getAsJsonObject().get("item").getAsString());
         Assert.assertEquals("modpack:fox_fur", rewards.get(2).getAsJsonObject().get("item").getAsString());
     }
+
+    @Test
+    public void registryBuildsFilteredCatalogWithoutRewards() {
+        List<String> entities = List.of("minecraft:zombie", "modpack:ice_golem", "modpack:boss_lich", "minecraft:cow");
+        JsonObject out = ItemCatalog.registry(entities, "modpack", "boss", 5);
+        Assert.assertTrue(out.get("ok").getAsBoolean());
+        Assert.assertEquals(4, out.get("registeredTotal").getAsInt());
+        Assert.assertEquals(1, out.get("matched").getAsInt());
+        Assert.assertEquals("modpack:boss_lich", out.getAsJsonArray("items").get(0).getAsString());
+        Assert.assertFalse(out.has("rewardItems"));
+        JsonArray ns = out.getAsJsonArray("namespaces");
+        Assert.assertEquals("minecraft", ns.get(0).getAsJsonObject().get("id").getAsString());
+        Assert.assertEquals(2, ns.get(0).getAsJsonObject().get("count").getAsInt());
+        Assert.assertEquals("modpack", ns.get(1).getAsJsonObject().get("id").getAsString());
+        Assert.assertEquals(2, ns.get(1).getAsJsonObject().get("count").getAsInt());
+    }
 }
