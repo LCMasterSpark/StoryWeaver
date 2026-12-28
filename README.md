@@ -8,6 +8,7 @@
 [![Minecraft](https://img.shields.io/badge/Minecraft-1.20.1%20Forge%2047.x-brightgreen)](#兼容性)
 [![DSH](https://img.shields.io/badge/DeepSeek%20Harness-0.3.x-blue)](#系统介绍)
 [![tests](https://img.shields.io/badge/tests-JUnit%2059%20%7C%20plugin%20120%20checks-success)](.github/workflows/ci.yml)
+[![FTB addon](https://img.shields.io/badge/FTB%20Quests-unofficial%20add--on-orange)](#ftb-附属声明)
 [![license](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
 
 </div>
@@ -15,6 +16,10 @@
 > 你照常玩 Minecraft。AI 在旁边读着你身上发生的事——进出世界、死亡、成就、聊天、完成任务、击杀、入夜……然后续写世界观、在 FTB 任务书里写新章节和任务、用聊天栏与屏幕标题播报剧情，也会接你的话。
 >
 > **不用写提示词，不用离开游戏。** 它的每一次写入都带着安全边界：默认只能改自己写的章节、写前自动快照、返回 diff 摘要、全程审计日志。
+
+> **📢 FTB 附属声明**：StoryWeaver 是 **FTB Quests 的非官方附属（unofficial FTB Quests add-on）**——它依赖 FTB Quests / FTB Library / FTB Teams / Architectury 运行，向任务书写入章节、任务与任务线组。本项目与 **FTB 团队（FTB Team）没有任何关联，亦未获其认可或支持**；FTB Quests、FTB Teams、FTB Library 的版权与商标归各自作者所有。
+>
+> *StoryWeaver is an unofficial add-on to FTB Quests. It is not affiliated with, endorsed by, or supported by the FTB Team.*
 
 **开放试用中：`0.2.0-beta`（2026-12-28）** · Minecraft 1.20.1 Forge · DeepSeek Harness 桌面版 · 已在 257 个 mod 的整合包「逆转未来 2.3.3」上端到端实测。
 
@@ -141,13 +146,22 @@ flowchart LR
 
 ---
 
+## FTB 附属声明
+
+StoryWeaver 是 **FTB Quests 的非官方附属模组（unofficial add-on）**，不是 FTB 团队的官方产品：
+
+- **依赖**：FTB Quests `2001.4.22`、FTB Library `2001.2.13`、FTB Teams `2001.3.2`（以及 Architectury `9.1.12`）；通过其公开 API 与数据文件读写任务书、监听任务完成事件、共享队伍进度。
+- **非官方**：本项目不是 FTB 官方项目，也未被 FTB 团队背书或支持。FTB、FTB Quests、FTB Teams、FTB Library 的商标与版权归 FTB Team 及其各自作者所有。
+- **代码边界**：本仓库以 MIT 许可证发布（见 [LICENSE](LICENSE)），不包含任何 FTB 模组的代码或资源文件；运行时依赖由用户按各自许可证自行安装。
+- 本项目与 FTB 团队无隶属、赞助或合作关系；相关名称仅用于说明兼容目标与依赖关系。
+
 ## 许可证
 
 [MIT](LICENSE)。FTB Quests/Teams/Library、Architectury、DeepSeek Harness、Forge 等第三方组件遵循各自许可证，与本仓库无包含关系。
 
 ## 致谢
 
-- FTB Quests / FTB Teams / FTB Library / Architectury 团队
+- FTB Quests / FTB Teams / FTB Library / Architectury 团队（StoryWeaver 是它们的非官方附属）
 - DeepSeek Harness（DSH）与插件体系
 - Minecraft Forge / Mojang
 - 开源项目调研对象：FTB Quests、Create、mineflayer、Architectury API（见 [QUALITY.md](docments/QUALITY.md)）

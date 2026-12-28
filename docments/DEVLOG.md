@@ -17,6 +17,7 @@
 - `.github/workflows/release.yml`（新增）：on push tag `v*` 或 workflow_dispatch 指定 tag（默认 `v0.2.0-beta`）；checkout tag；跑 mod 门禁 + 插件自测；`jar renameJar` + dist 打包 + SHA256；生成 release notes（取 `docments/RELEASE_<tag>.md`，追加产物校验和）；`softprops/action-gh-release@v2` 创建/更新 Release（tag 含 beta/alpha/rc 自动 prerelease）；`permissions: contents: write`。
 - `README.md`（重写）：顶部居中标题/副标题/静态徽章 + 两段 blockquote + Beta 状态行 → 「它玩起来是什么样」6 张实机截图表格 → 「三步开始玩」→ 「系统介绍」（mermaid 流程图、真实夜晚示例、能力清单、21 工具与 HTTP 端点折叠列表、配置一览、兼容性、已知问题、路线图、开发文档、许可证/致谢/Beta 说明）。
 - `docments/RELEASE_v0.2.0-beta.md` 更新 GitHub Release 说明（release.yml 自动创建/更新；已有 tag 可在 Actions 页面手动 Run workflow）；`CHANGELOG.md`、`docments/README.md`、`docments/PLAN.md` 进度行补 R36。
+- 主页补充 **FTB 附属声明**（用户后续要求）：徽章「FTB Quests — unofficial add-on」、简介下方双语声明 blockquote、文末 `## FTB 附属声明` 小节（非官方、无关联/未背书、依赖版本、MIT 代码边界、不包含 FTB 模组代码/资源）。
 
 **验收证据**：`docments/evidence/R36-yaml-valid.txt`（js-yaml 解析输出）、`R36-readme-links.txt`（README 链接/图片存在性检查）、`R36-ci.yml.txt` / `R36-release.yml.txt`（工作流副本）、`R36-ci-notes.txt`（CI 要点与手动触发说明）。
 
@@ -1296,3 +1297,4 @@
 - 2026-12-28 R34：逆转未来样本约 40 分钟运行无崩溃、无 StoryWeaver 日志异常（crash-reports 空）；LLM 模组内容感知实测通过（`r34_mod_echo` 引用 `cataclysm:abyss_blast`、`apotheosis:gem`、`bf_dimension:arctic_base`）；新增 `GET /ftb/entities` + `ftb_list_entities`；DSH 侧栏 StoryWeaver 分组确认为真实界面可见（此前为滚动位置+折叠组；旧 25 会话按 m12393 暂不迁移）。
 - 2026-12-28 R35：版本 0.2.0-beta（mod/插件/README/LICENSE MIT）；`dist/storyweaver-0.2.0-beta.jar` + `dist/storyweaver-dsh-0.2.0-beta.tar.gz`（含校验和）；tag `v0.2.0-beta` 推送；GitHub Release 页面因无 API 凭据未自动创建（记录受限说明+手动步骤）；CI 远端私有仓库无凭据 404 未验证；S1–S6 beta 范围通过、S7 backlog；等用户确认后 complete 块 7 goal。
 - 2026-12-28 用户 m13583：完善 CI 流程 + 重写 GitHub 主页（README 结构：简介 → 使用与效果截图 → 系统介绍）；不改版本与代码逻辑；ci.yml 增 wrapper 校验/多 JDK/报告上传/package 产物，新增 release.yml 推 tag 自动建 Release（可手动 dispatch）。
+- 2026-12-28 用户要求：主页声明「FTB 附属」——StoryWeaver 是 FTB Quests 的非官方附属（unofficial add-on），与 FTB 团队无关联、未获背书；FTB/FTB Quests/FTB Teams/FTB Library 商标版权归 FTB Team，本仓库仅 MIT 代码与依赖关系说明。
