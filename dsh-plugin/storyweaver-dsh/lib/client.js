@@ -62,6 +62,10 @@ window.__ModuleLoader__.load({
       roleBox: { marginTop: 12, padding: "10px 12px", borderRadius: 8, border: "1px solid rgba(128,128,128,0.25)", background: "rgba(128,128,128,0.04)" },
       audition: { marginTop: 8, padding: "8px 10px", border: "1px solid #c9974e", borderRadius: 8, background: "rgba(201,151,78,0.12)" },
       check: { display: "flex", gap: 8, alignItems: "baseline", padding: "4px 0", fontSize: 12.5 },
+      chip: { display: "inline-flex", alignItems: "center", gap: 4, padding: "2px 4px 2px 8px", borderRadius: 999, border: "1px solid rgba(128,128,128,0.4)", background: "rgba(128,128,128,0.10)", fontSize: 12 },
+      chipX: { border: "none", background: "transparent", color: "inherit", cursor: "pointer", padding: "0 4px", fontSize: 13, lineHeight: 1 },
+      chipRow: { display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", marginBottom: 6 },
+      inlineAdd: { display: "flex", gap: 6, alignItems: "center" },
     };
 
     function parseCsv(text) {
@@ -147,6 +151,38 @@ window.__ModuleLoader__.load({
             h("span", null, o.label)
           );
         }));
+      } else if (it.kind === "list" && (it.key === "commands.blacklist" || it.key === "commands.whitelist")) {
+        var cmdList = parseCsv(value);
+        var cmdAdd = function (raw) {
+          var t = String(raw || "").trim().toLowerCase().replace(/^\/+/, "");
+          if (!t) return;
+          var arr = parseCsv(value).slice();
+          if (arr.indexOf(t) < 0) { arr.push(t); patch(it.key, arr.join(", ")); }
+        };
+        var cmdRemove = function (cmd) {
+          if (it.key === "commands.blacklist" && typeof window !== "undefined"
+              && !window.confirm("确认从黑名单移除「/" + cmd + "」？移除后 AI 就能执行 /" + cmd + " 了。")) return;
+          var arr = parseCsv(value).filter(function (x) { return x !== cmd; });
+          patch(it.key, arr.join(", "));
+        };
+        control = h("div", null,
+          h("div", { style: S.chipRow }, cmdList.map(function (cmd) {
+            return h("span", { key: cmd, style: S.chip }, "/" + cmd,
+              h("button", { type: "button", style: S.chipX, title: "移除", disabled: busy, onClick: function () { cmdRemove(cmd); } }, "×"));
+          })),
+          h("div", { style: S.inlineAdd },
+            h("input", {
+              style: Object.assign({}, S.input, { maxWidth: 260 }), type: "text", spellCheck: false,
+              placeholder: it.key === "commands.blacklist" ? "输入要加入黑名单的指令名，回车添加" : "输入要加入白名单的指令名，回车添加",
+              disabled: busy,
+              onKeyDown: function (e) { if (e.key === "Enter") { e.preventDefault(); cmdAdd(e.target.value); e.target.value = ""; } },
+            }),
+            h("button", { type: "button", style: S.btn, disabled: busy, onClick: function (e) {
+              var inp = e.currentTarget.previousElementSibling;
+              if (inp) { cmdAdd(inp.value); inp.value = ""; }
+            } }, "添加")
+          )
+        );
       } else if (it.kind === "list") {
         control = h("input", { style: S.input, type: "text", value: value == null ? "" : String(value), spellCheck: false, disabled: busy, onChange: function (e) { patch(it.key, e.target.value); } });
       } else if (it.key === "persona") {

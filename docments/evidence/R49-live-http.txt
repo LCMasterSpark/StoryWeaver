@@ -1,0 +1,20 @@
+orig commands: {'enabled': False, 'whitelist': [], 'blacklist': 14, 'alwaysDenied': ['ftbquests', 'ftbteams']} state status 200
+PASS default off refuses command
+PASS denied (disabled) audited
+PASS enable via /config
+PASS say allowed with empty whitelist
+PASS allowed say audited
+PASS op refused by blacklist
+PASS blacklisted op audited as denied
+PASS execute run stop refused by root
+PASS execute run say allowed
+PASS execute without run refused
+PASS weather allowed by whitelist
+PASS say refused when whitelist non-empty
+PASS blacklist wins over whitelist (stop)
+PASS ftbquests always denied
+PASS ftbteams always denied inside execute
+PASS restored default off
+PASS off again refuses
+
+17/17 PASS

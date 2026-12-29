@@ -3,6 +3,7 @@ package com.storyweaver.client;
 import com.storyweaver.StoryWeaverConfig;
 import com.storyweaver.StoryWeaverHost;
 import com.storyweaver.StoryWeaverMod;
+import com.storyweaver.core.CommandPolicy;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
@@ -37,12 +38,13 @@ public class StoryWeaverConfigScreen extends Screen {
     private static final int C_ERR = 0xFFE07A5F;
 
     private static final String PRODUCT = "StoryWeaver · AI 导演";
-    private static final String[] TAB_TITLES = {"角色", "何时开口", "写作范围", "尊重整合包", "播报", "记忆神殿", "高级诊断"};
-    private static final String[] TAB_SUBS = {"ROLE", "VOICE", "WRITING", "PACK", "NARRATION", "MEMORY", "ADVANCED"};
+    private static final String[] TAB_TITLES = {"角色", "何时开口", "写作范围", "指令模式", "尊重整合包", "播报", "记忆神殿", "高级诊断"};
+    private static final String[] TAB_SUBS = {"ROLE", "VOICE", "WRITING", "COMMANDS", "PACK", "NARRATION", "MEMORY", "ADVANCED"};
     private static final String[] TAB_HINTS = {
             "选择 AI 以谁的口吻讲述、写任务；切换后下一次开口就是新口吻。",
             "这里决定玩家聊天怎么回应；关闭后 AI 不自动回应。",
             "作者原文永远只读；这里控制写任务书权限与奖励尺度。",
+            "允许 AI 使用游戏指令（默认关）；黑名单永远优先，FTB 仍必须走 FTB 工具。",
             "让 AI 配合你的整合包，而不是把作者的任务书当草稿。",
             "播报开关、语言、渠道与频率；超限时 AI 会安静下来等下次唤醒。",
             "事件开关决定 AI 平时「听得到」什么。",
@@ -52,6 +54,7 @@ public class StoryWeaverConfigScreen extends Screen {
             "角色卡、附加人格、保留标记：去 DSH 插件页「角色」改。",
             "唤醒、间隔、新任务配额：去 DSH 插件页「何时开口」改。",
             "自写支线、追加作者章、小奖励：去 DSH 插件页「写作范围」改。",
+            "白名单留空=除黑名单外都可；删除黑名单条目需再点一次保存确认。",
             "地图查看、考据严格度：去 DSH 插件页「尊重整合包」改。",
             "提示：语言与频道会影响 AI 播报；事件开关在「记忆神殿」页。",
             "经验库学习与注入：去 DSH 插件页「记忆神殿」改。",
@@ -94,6 +97,7 @@ public class StoryWeaverConfigScreen extends Screen {
     private boolean tokenVisible = false;
     private String status = "";
     private int statusColor = C_MUTED;
+    private List<String> pendingBlacklistRemoval = new ArrayList<>();
 
     public StoryWeaverConfigScreen() {
         super(Component.literal(PRODUCT + " 配置"));
@@ -181,8 +185,13 @@ public class StoryWeaverConfigScreen extends Screen {
                 out.add(list("rewards.itemWhitelist", "物品奖励白名单"));
                 out.add(list("rewards.itemBlacklist", "物品奖励黑名单"));
             }
-            case 3 -> { /* plugin-managed pack respect */ }
-            case 4 -> {
+            case 3 -> {
+                out.add(bool("commands.enabled", "允许 AI 使用游戏指令（默认关）"));
+                out.add(list("commands.whitelist", "允许的指令根命令（留空=除黑名单外都可）"));
+                out.add(list("commands.blacklist", "禁止的指令根命令"));
+            }
+            case 4 -> { /* plugin-managed pack respect */ }
+            case 5 -> {
                 out.add(bool("settings.narration", "AI 播报总开关"));
                 out.add(cycle("settings.language", "播报语言",
                         new String[]{"zh_cn", "en_us"}, new String[]{"中文", "English"}));
@@ -192,14 +201,14 @@ public class StoryWeaverConfigScreen extends Screen {
                 out.add(integer("narration.maxPerMinute", "每分钟最多几条播报", 0, 100000));
                 out.add(bool("events.chat", "收集玩家聊天"));
             }
-            case 5 -> {
+            case 6 -> {
                 for (int i = 0; i < EVENT_KEYS.length; i++) {
                     out.add(bool(EVENT_KEYS[i], EVENT_LABELS[i]));
                 }
                 out.add(integer("events.sampleMaxPerTypePerWindow", "同类事件采样上限（每条时间窗）", 0, 10000));
                 out.add(integer("events.sampleWindowSeconds", "采样时间窗（秒）", 5, 3600));
             }
-            case 6 -> {
+            case 7 -> {
                 out.add(bool("host.autoStart", "进入世界时自动启动导演宿主"));
                 out.add(integer("host.port", "导演宿主端口", 1024, 65535));
                 out.add(text(KEY_HOST, "游戏桥接地址（host）", 64));
@@ -286,9 +295,12 @@ public class StoryWeaverConfigScreen extends Screen {
         editRects.clear();
         editBoxes.clear();
 
+        boolean many = TAB_TITLES.length > 7;
+        int tabH = many ? 19 : 22;
+        int tabStep = many ? 20 : 26;
         for (int i = 0; i < TAB_TITLES.length; i++) {
             final int ti = i;
-            addRenderableWidget(new Tile(pad + 5, contentY + 5 + i * 26, sideW - 10, 22,
+            addRenderableWidget(new Tile(pad + 5, contentY + (many ? 4 : 5) + i * tabStep, sideW - 10, tabH,
                     TAB_TITLES[i], TAB_SUBS[i], false, tab == i, true,
                     () -> { tab = ti; scrollRow = 0; status = ""; rebuild(); }));
         }
@@ -373,7 +385,7 @@ public class StoryWeaverConfigScreen extends Screen {
 
         addRenderableWidget(new Tile(saveX, btnY, 92, 18, "保存并生效", null, true, false, false, this::savePressed));
         addRenderableWidget(new Tile(closeX, btnY, 48, 18, "关闭", null, false, false, false, this::onClose));
-        if (tab == 6) {
+        if (tab == 7) {
             StoryWeaverHost h = StoryWeaverHost.active();
             boolean running = h != null && h.isRunning();
             int bw = Math.max(60, Math.min(96, closeX - 8 - (contentX + 4)));
@@ -477,6 +489,26 @@ public class StoryWeaverConfigScreen extends Screen {
             }
         }
 
+        // Removing entries from the command blacklist requires an explicit second click.
+        List<String> proposedBlack = new ArrayList<>();
+        if (patch.get("commands.blacklist") instanceof List<?> pl) {
+            for (Object o : pl) proposedBlack.add(String.valueOf(o));
+        }
+        List<String> currentBlack = CommandPolicy.normalizeList(StoryWeaverConfig.commandBlacklist());
+        List<String> removedBlack = new ArrayList<>();
+        for (String c : currentBlack) {
+            if (!proposedBlack.contains(c)) removedBlack.add(c);
+        }
+        if (!removedBlack.isEmpty()) {
+            if (!removedBlack.equals(pendingBlacklistRemoval)) {
+                pendingBlacklistRemoval = new ArrayList<>(removedBlack);
+                fail("将从指令黑名单移除「" + String.join("、", removedBlack) + "」；再点一次「保存并生效」确认");
+                return;
+            }
+        } else {
+            pendingBlacklistRemoval = new ArrayList<>();
+        }
+
         Map<String, Object> before = StoryWeaverConfig.snapshot();
         for (Map.Entry<String, Object> e : patch.entrySet()) {
             try {
@@ -499,6 +531,7 @@ public class StoryWeaverConfigScreen extends Screen {
         StoryWeaverConfig.BRIDGE_TOKEN.set(tk);
         StoryWeaverConfig.SPEC.save();
         loadFromConfig();
+        pendingBlacklistRemoval = new ArrayList<>();
         status = "已保存并生效";
         statusColor = C_OK;
     }
@@ -548,7 +581,7 @@ public class StoryWeaverConfigScreen extends Screen {
         List<String> lines = new ArrayList<>();
         lines.add(TAB_HINTS[tab]);
         String more = TAB_MORE[tab];
-        if (tab == 6) {
+        if (tab == 7) {
             boolean up = StoryWeaverMod.bridge() != null;
             lines.add("宿主：" + StoryWeaverMod.hostStatusText() + " · 桥接："
                     + (up ? StoryWeaverConfig.BRIDGE_HOST.get() + ":" + StoryWeaverConfig.BRIDGE_PORT.get() : "未启动"));

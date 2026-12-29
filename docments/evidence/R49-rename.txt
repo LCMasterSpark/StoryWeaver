@@ -1,0 +1,132 @@
+Picked up JAVA_TOOL_OPTIONS: -Djava.net.preferIPv4Stack=true -Djava.io.tmpdir=D:/JAVA项目/tools/tmp
+Forge Renamer v2.2.3
+lib: D:\JAVA项目\拼好整合包\mod\.gradle\mavenizer\repo\net\minecraftforge\forge\1.20.1-47.4.29\forge-1.20.1-47.4.29.jar
+lib: D:\JAVA项目\拼好整合包\mod\.gradle\mavenizer\repo\net\minecraft\client-extra\1.20.1-20230612.114412\client-extra-1.20.1-20230612.114412.jar
+log: null
+input: D:\JAVA项目\拼好整合包\mod\build\libs\storyweaver-0.4.0-beta-unobfuscated.jar
+output: D:\JAVA项目\拼好整合包\mod\build\libs\storyweaver-0.4.0-beta.jar
+threads: 20
+Store: False
+Names: D:\Tools\gradle-home\caches\minecraftforge\forgegradle\mavenizer\caches\mcp\de\oceanlabs\mcp\mcp_config\1.20.1-20230612.114412\data\mapings\official\1.20.1\official-1.20.1-obf.tsrg.gz(reversed: false, collectAbstract: true, naiveSrg: false)
+Rename Access Transformers
+Fix Annotations: false
+Fix Records: false
+Fix Identifiers: false
+Fix SourceFile: false
+Fix Line Numbers: false
+Strip codesigning signatures: false
+Adding Libraries to Inheritance
+Reading Input: D:\JAVA项目\拼好整合包\mod\build\libs\storyweaver-0.4.0-beta-unobfuscated.jar
+Adding input to inheritance map
+Processing entries
+Can't Find Class: net/minecraftforge/eventbus/api/Event
+Can't Find Class: com/google/gson/Gson
+Conflicting propagated mapping for com/storyweaver/client/StoryWeaverConfigScreen/keyPressed(III)Z from net/minecraft/client/gui/screens/Screen/keyPressed(III)Z: keyPressed -> m_7933_
+Conflicting propagated mapping for com/storyweaver/client/StoryWeaverConfigScreen/isPauseScreen()Z from net/minecraft/client/gui/screens/Screen/isPauseScreen()Z: isPauseScreen -> m_7043_
+Conflicting propagated mapping for com/storyweaver/client/StoryWeaverConfigScreen/render(Lnet/minecraft/client/gui/GuiGraphics;IIF)V from net/minecraft/client/gui/screens/Screen/render(Lnet/minecraft/client/gui/GuiGraphics;IIF)V: render -> m_88315_
+Can't Find Class: org/apache/logging/log4j/Logger
+Conflicting propagated mapping for com/storyweaver/client/StoryWeaverConfigScreen/mouseScrolled(DDD)Z from net/minecraft/client/gui/components/events/ContainerEventHandler/mouseScrolled(DDD)Z: mouseScrolled -> m_6050_
+Conflicting propagated mapping for com/storyweaver/client/StoryWeaverConfigScreen/init()V from net/minecraft/client/gui/screens/Screen/init()V: init -> m_7856_
+Can't Find Class: com/electronwill/nightconfig/core/utils/UnmodifiableConfigWrapper
+Can't Find Class: net/minecraftforge/fml/config/IConfigSpec
+Can't Find Class: com/google/gson/JsonObject
+Conflicting propagated mapping for com/storyweaver/client/StoryWeaverConfigScreen$Tile/updateWidgetNarration(Lnet/minecraft/client/gui/narration/NarrationElementOutput;)V from net/minecraft/client/gui/components/AbstractWidget/updateWidgetNarration(Lnet/minecraft/client/gui/narration/NarrationElementOutput;)V: updateWidgetNarration -> m_168797_
+Conflicting propagated mapping for com/storyweaver/client/StoryWeaverConfigScreen$Tile/onClick(DD)V from net/minecraft/client/gui/components/AbstractWidget/onClick(DD)V: onClick -> m_5716_
+Conflicting propagated mapping for com/storyweaver/client/StoryWeaverConfigScreen$Tile/renderWidget(Lnet/minecraft/client/gui/GuiGraphics;IIF)V from net/minecraft/client/gui/components/AbstractWidget/renderWidget(Lnet/minecraft/client/gui/GuiGraphics;IIF)V: renderWidget -> m_87963_
+Can't Find Class: com/mojang/brigadier/Message
+Can't Find Class: net/minecraftforge/fml/javafmlmod/FMLJavaModLoadingContext
+Can't Find Class: net/minecraftforge/eventbus/api/IEventBus
+Can't Find Class: net/minecraftforge/fml/event/IModBusEvent
+Can't Find Class: com/mojang/brigadier/CommandDispatcher
+Can't Find Class: net/minecraftforge/fml/common/Mod
+Can't Find Class: net/minecraftforge/fml/config/ModConfig$Type
+Can't Find Class: net/minecraftforge/fml/config/ModConfig
+Can't Find Class: net/minecraftforge/fml/ModLoadingContext
+Can't Find Class: com/mojang/brigadier/builder/LiteralArgumentBuilder
+Can't Find Class: com/google/gson/JsonParser
+Can't Find Class: net/minecraftforge/fml/loading/FMLEnvironment
+Can't Find Class: com/google/gson/JsonElement
+Can't Find Class: net/minecraftforge/api/distmarker/Dist
+Can't Find Class: com/mojang/brigadier/Command
+Can't Find Class: com/google/gson/JsonArray
+Can't Find Class: com/mojang/brigadier/context/CommandContext
+Can't Find Class: com/mojang/brigadier/builder/ArgumentBuilder
+Can't Find Class: com/mojang/brigadier/arguments/StringArgumentType
+Can't Find Class: com/mojang/brigadier/arguments/ArgumentType
+Can't Find Class: com/mojang/brigadier/builder/RequiredArgumentBuilder
+Can't Find Class: com/mojang/brigadier/tree/LiteralCommandNode
+Can't Find Class: com/mojang/brigadier/exceptions/CommandSyntaxException
+Can't Find Class: com/google/gson/GsonBuilder
+Can't Find Class: org/apache/logging/log4j/LogManager
+Can't Find Class: net/minecraftforge/fml/loading/FMLPaths
+Can't Find Class: com/electronwill/nightconfig/toml/TomlParser
+Can't Find Class: com/electronwill/nightconfig/core/CommentedConfig
+Conflicting propagated mapping for net/minecraft/world/entity/LivingEntity/lambda$addAdditionalSaveData$3(Lnet/minecraft/nbt/CompoundTag;Lnet/minecraft/nbt/Tag;)V from net/minecraft/world/entity/player/Player/lambda$addAdditionalSaveData$3(Lnet/minecraft/nbt/CompoundTag;Lnet/minecraft/nbt/Tag;)V: lambda$addAdditionalSaveData$3 -> m_219754_
+Can't Find Class: com/mojang/authlib/GameProfile
+Can't Find Class: net/minecraftforge/eventbus/api/SubscribeEvent
+Conflicting propagated mapping for net/minecraft/world/entity/boss/enderdragon/EnderDragon/setId(I)V from net/minecraft/world/entity/Entity/setId(I)V: setId -> m_20234_
+Can't Find Class: net/minecraftforge/fml/ModList
+Can't Find Class: net/minecraftforge/forgespi/language/IModInfo
+Can't Find Class: org/apache/maven/artifact/versioning/ArtifactVersion
+Can't Find Class: com/google/gson/JsonPrimitive
+Can't Find Class: com/mojang/brigadier/ResultConsumer
+Adding extras
+Sorting
+Writing Output: D:\JAVA项目\拼好整合包\mod\build\libs\storyweaver-0.4.0-beta.jar
+  META-INF/
+  META-INF/MANIFEST.MF
+  META-INF/mods.toml
+  assets/
+  assets/storyweaver/
+  assets/storyweaver/lang/
+  assets/storyweaver/lang/en_us.json
+  assets/storyweaver/lang/zh_cn.json
+  assets/storyweaver/textures/
+  assets/storyweaver/textures/gui/
+  assets/storyweaver/textures/gui/stone_bg.png
+  com/
+  com/storyweaver/
+  com/storyweaver/StoryWeaverCommand.class
+  com/storyweaver/StoryWeaverConfig.class
+  com/storyweaver/StoryWeaverHost.class
+  com/storyweaver/StoryWeaverMod.class
+  com/storyweaver/bridge/
+  com/storyweaver/bridge/BridgeServer$BadRequest.class
+  com/storyweaver/bridge/BridgeServer$StoryWeaverModEvents.class
+  com/storyweaver/bridge/BridgeServer.class
+  com/storyweaver/client/
+  com/storyweaver/client/ClientSetup.class
+  com/storyweaver/client/StoryWeaverConfigScreen$Row.class
+  com/storyweaver/client/StoryWeaverConfigScreen$Tile.class
+  com/storyweaver/client/StoryWeaverConfigScreen.class
+  com/storyweaver/core/
+  com/storyweaver/core/Auth.class
+  com/storyweaver/core/ChatPolicy.class
+  com/storyweaver/core/ChatTrigger.class
+  com/storyweaver/core/CommandPolicy$Decision.class
+  com/storyweaver/core/CommandPolicy.class
+  com/storyweaver/core/EventSampler.class
+  com/storyweaver/core/EventStore.class
+  com/storyweaver/core/NarrationLimiter.class
+  com/storyweaver/core/StoryEvent.class
+  com/storyweaver/ftb/
+  com/storyweaver/ftb/ChapterGroups$Group.class
+  com/storyweaver/ftb/ChapterGroups.class
+  com/storyweaver/ftb/FtbQuests$BadQuery.class
+  com/storyweaver/ftb/FtbQuests$Unavailable.class
+  com/storyweaver/ftb/FtbQuests.class
+  com/storyweaver/ftb/FtbWriteStore.class
+  com/storyweaver/ftb/ItemCatalog.class
+  com/storyweaver/ftb/QuestGraphValidator$Quest.class
+  com/storyweaver/ftb/QuestGraphValidator$Result.class
+  com/storyweaver/ftb/QuestGraphValidator.class
+  com/storyweaver/ftb/RewardRules$Limits.class
+  com/storyweaver/ftb/RewardRules.class
+  com/storyweaver/ftb/SnbtAppender.class
+  com/storyweaver/game/
+  com/storyweaver/game/GameEvents.class
+  com/storyweaver/story/
+  com/storyweaver/story/StoryBook$Invalid.class
+  com/storyweaver/story/StoryBook.class
+  pack.mcmeta
+  storyweaver-host.zip

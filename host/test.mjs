@@ -175,6 +175,10 @@ async function main() {
     const summary = JSON.parse(fs.readFileSync(path.join(hostDir, summaryFile), 'utf8'));
     check('api summary has wakes/lastWake/steps', summary.wakes >= 1 && summary.lastWake && summary.lastWake.steps === 2 && summary.lastWake.limitReached === false);
     check('ui.html served', (await (await fetch(base + '/')).text()).includes('STORYWEAVER'));
+    check('ui.html has the command-mode page', (await (await fetch(base + '/')).text()).includes('指令模式'));
+    check('run_command tool registered', host.tools instanceof Map
+      ? host.tools.has('storyweaver_run_command')
+      : Boolean(host.tools && host.tools.storyweaver_run_command));
 
     // verify host config version constant
     check('product version string', VERSION === '0.4.0-beta');

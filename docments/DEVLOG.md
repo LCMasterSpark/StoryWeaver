@@ -4,6 +4,26 @@
 
 ---
 
+## R49 — 指令模式（AI 用游戏指令；2026-12-29，块 9）
+
+- **目标**：按块 9 草案 v2 R49（用户 m16964/m16989/m16996）——mod `commands.enabled`（默认关，可开）、`commands.whitelist`（默认空）、`commands.blacklist`（默认危险指令），均为可编辑列表；`POST /tool/command` 经服务器命令分发执行；黑名单直接拒绝（不申请/不审批）、白名单非空仅允许名单且黑名单优先；嵌套 `execute ... run` 按根解析；FTB 任务/进度仍走 FTB 工具不绕过（`ftbquests`/`ftbteams` 永远拒绝）；AI 工具 `storyweaver_run_command`；审计 `storyweaver-audit.jsonl` 增 `command` 行；`/state` 暴露 `commands`；waker 提示；设置页「指令模式」页签；测试与实机；证据 `R49-*`。
+- **不做**：不改 FTB 任务/进度路径；不放开危险管理命令；不做 R50 设置页大改、R51 0.4.0-beta Release；不提交 `docments/老板留言.txt`、`tools/tmp/`。
+- **验收标准**：默认关拒绝；安全常用命令（`say`/`weather`）成功回传；默认黑名单命令直接拒绝且无申请流程；白名单生效且黑名单优先；删除黑名单条目有提示确认（F9 再点保存、DSH/宿主确认框）；嵌套 `execute ... run` 绕过被拦；审计落盘；AI 工具演出与 FTB 任务互不绕过；单测 + 实机证据 `R49-*`；commit `R49:` push。
+- **改动**：
+  - mod 新增 `core/CommandPolicy.java`：`DEFAULT_BLACKLIST` 14 项（stop/restart/ban/ban-ip/pardon/op/deop/kick/whitelist/reload/save-off/datapack/function/advancement）、`ALWAYS_DENIED=[ftbquests,ftbteams]`；`isValidRoot`/`normalizeRoot`/`normalizeList`/`evaluate`/`tokenize`（引号/转义）/`collectRoots`（`execute ... run` 递归内层根）；`Decision` 记录不可变副本。
+  - `StoryWeaverConfig.java` 增 `commands.enabled=false`、`commands.whitelist=[]`、`commands.blacklist=DEFAULT_BLACKLIST`（可编辑列表，条目校验/≤64 条），`snapshot/applySetting/reloadFromDisk` 同步；`FtbWriteStore.java` 增 `recordCommand(command, roots, allowed, deniedRoot, reason, result, timeMs)` 写 append-only audit 行 `{operation:"command",origin:"ai",allowed,command,roots,deniedRoot?,reason?,result?}`；`BridgeServer.java` 增 `/tool/command`（去前导斜杠、`CommandPolicy.evaluate` 策略校验、`FtbWriteStore` 审计拒绝/成功、`server.createCommandSourceStack().withPermission(Commands.LEVEL_OWNERS).withSuppressedOutput().withCallback(...)` + `performPrefixedCommand` 经服务器命令分发、结果回传、失败人话），`/state` 增 `commands{enabled,whitelist,blacklist,alwaysDenied}`。
+  - mod 配置页 `StoryWeaverConfigScreen.java` 由 7 页签扩为 8（在「写作范围」后插入「指令模式」；8 页签缩 tile 高度适配；新行：开关 + 白名单 + 黑名单；删除黑名单条目需再点一次「保存并生效」确认，截图 `R49-f9-confirm-blacklist.png`）。
+  - 插件：`lib/catalog.js` 新增 `commands` 分类（3 个 mod 项，8 类）与 `DEFAULT_COMMAND_BLACKLIST`；`lib/modtools.js` 新增第 18 工具 `storyweaver_run_command`（去前导斜杠后 POST `/tool/command`）；`lib/waker.js` 增【指令模式（R49）】提示段（开/关、白/黑名单、FTB 禁止、`execute` 规则）；`lib/client.js` 黑/白名单芯片编辑（删除黑名单二次确认）；`host/core.mjs`/`host/ui.html` 增「指令模式」页签（芯片列表 + 删除确认、保存经 `/api/modconfig` 代理）；插件/宿主版本号升 0.4.0-beta。
+  - 测试：新增 `CommandPolicyTest`（JUnit4 12 项）；`gradlew test compileJava checkstyleMain spotbugsMain` 76 tests 0 failures、Checkstyle/SpotBugs 0；JDK17 renamer → `storyweaver-0.4.0-beta.jar` 34,992,344 B sha256 `080fda497935c37c01b2ec00dc1f3eefd5dea50e4bb7b9895c64a8b7e49de4f0`；插件 `test/test.mjs` 257 checks；宿主 `host/test.mjs` 33 checks。
+- **验收证据**：
+  - `docments/evidence/R49-plugin-tests.txt`（257 checks passed）、`R49-host-tests.txt`（33 checks passed）、`R49-mod-gates.txt`（JUnit 76 0 failures + Checkstyle/SpotBugs 0）、`R49-rename.txt`。
+  - 实机 HTTP 17/17 PASS（`R49-live-http.txt`）：默认关拒绝并审计；`/config` 开启后 `say` 允许；`/op` 被黑名单拒绝；`execute as @a run stop` 拒绝；`execute as @a run say` 允许；无 `run` 拒绝；白名单 `weather` 允许、`say` 拒绝、`stop` 黑名单优先；`ftbquests`/`ftbteams` 永远拒绝；恢复默认关。
+  - AI 工具实机（`R49-ai-command.txt`）：DSH 会话调用 `storyweaver_run_command {"command":"/say R49-AI-COMMAND-OK"}` → `{ok:true,roots:["say"],success:true,result:1}`，服务器日志 `[Server] R49-AI-COMMAND-OK`；审计 13 条 command 行（`R49-audit-commands.txt`：disabled 拒绝、默认黑名单、白名单、FTB 永远拒绝、成功 say 等）。
+  - 设置页：8 页签 F9 截图 `R49-f9-tabs.png`、`R49-f9-commands.png`；F9 删除黑名单条目首点提示「将从指令黑名单移除『advancement』；再点一次『保存并生效』确认」→ 二次确认后 /config 黑名单 14→13 并恢复默认（`R49-f9-confirm-blacklist.png`、`R49-f9-confirm-saved.png`）；`R49-catalog-commands.txt`（8 类，commands 默认关/空白名单/14 黑名单，version 0.4.0-beta）；`R49-host-commands.txt`（宿主 `/api/settings` + `/api/modconfig` 代理开关/白名单往返）。
+- **偏差与遗留**：①AI 实机用 DSH 会话（deepseek-v4.1-flash）调用指令工具（未用独立 API 模式再测一次，工具/门禁共用）；②DSH 与独立宿主设置页的指令列表删除确认实现了 `window.confirm` 与单测，仅 F9 实机截图验证了二次确认；③`/execute` 根解析基于命令字符串分词递归（不支持宏/函数间接调用；`function` 已在默认黑名单）；④R50 设置页大改、R51 Release 未做。
+
+---
+
 ## R48 — 创哥 + 理赔 + 播报下一步建议 + 提示词优化（2026-12-29，块 9）
 
 - **目标**：按块 9 草案 v2 R48（用户 m16964/m16989）——第 8 张角色卡「创哥」（极 OP、任务炸裂、奖励离谱，风格门大幅放宽）；奖励尺度新档「理赔」（提示词 + 预设 + mod 奖励上限抬到允许最大值/必要序列化边界，危险物品黑名单保留，界面不写特殊描述）；播报硬规则「自然收尾给出下一步任务建议（已解锁/进度相关、不剧透、自然、禁机械重复）」；按 0.3b 实机日志重构 7 卡/创哥提示词与试听（重点防火女：去重复、减省略号与过度文艺、长度、正反例）；质量门/奖励校验适配。

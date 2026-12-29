@@ -55,6 +55,7 @@ const TABS = [
   ['role', '角色与风格'],
   ['voice', '何时开口'],
   ['writing', '写作与奖励'],
+  ['commands', '指令模式'],
   ['pack', '尊重整合包'],
   ['speak', '播报与记忆'],
   ['adv', '高级与连接'],
@@ -92,6 +93,11 @@ const F = {
     { n: '奖励自动领取', k: 'mod.rewards.autoclaimDefault', t: 'select', o: [['default','默认'],['disabled','关'],['enabled','开'],['no_toast','开（无弹窗）'],['invisible','开（隐藏）']] },
     { n: '奖励物品白名单（留空=不限）', k: 'mod.rewards.itemWhitelist', t: 'csv' },
     { n: '奖励物品黑名单', k: 'mod.rewards.itemBlacklist', t: 'csv' },
+  ],
+  commands: [
+    { n: '允许 AI 执行游戏指令（默认关）', k: 'mod.commands.enabled', t: 'bool', d: '开启后 AI 可用「执行指令」工具运行服务器指令；默认关闭' },
+    { n: '指令白名单（留空 = 不限制）', k: 'mod.commands.whitelist', t: 'clist', d: '非空时只允许名单里的指令名；黑名单优先' },
+    { n: '指令黑名单（直接拒绝）', k: 'mod.commands.blacklist', t: 'clist', d: '命中黑名单的指令直接拒绝、不再询问；删除条目前会要求确认；ftbquests/ftbteams 永远禁止' },
   ],
   pack: [
     { n: '允许 AI 查看任务地图', k: 'mapViewEnabled', t: 'bool' },
@@ -161,6 +167,27 @@ function renderRow(f) {
   } else if (f.t === 'csv') {
     const i = el('input', { type: 'text' }); i.value = Array.isArray(c) ? c.join(', ') : String(c ?? ''); i.oninput = () => setv(f.k, i.value.split(',').map(x => x.trim()).filter(Boolean));
     ctl.appendChild(i);
+  } else if (f.t === 'clist') {
+    const box = el('div', { class: 'chips' });
+    const cur = Array.isArray(c) ? c.slice() : [];
+    for (const cmd of cur) {
+      const chip = el('span'); chip.textContent = '/' + cmd;
+      const x = el('button', { type: 'button' }); x.textContent = '×';
+      x.onclick = () => {
+        if (f.k === 'mod.commands.blacklist' && !window.confirm('确认从黑名单移除「/' + cmd + '」？移除后 AI 就能执行 /' + cmd + ' 了。')) return;
+        setv(f.k, cur.filter(v => v !== cmd)); render();
+      };
+      chip.appendChild(x); box.appendChild(chip);
+    }
+    const inp = el('input', { type: 'text' }); inp.placeholder = '输入指令名，回车添加';
+    const add = () => {
+      const t = inp.value.trim().toLowerCase().replace(/^\/+/, '');
+      if (!t) return;
+      const arr = cur.slice(); if (!arr.includes(t)) arr.push(t); setv(f.k, arr); render();
+    };
+    inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } };
+    const btn = el('button', { type: 'button' }); btn.textContent = '添加'; btn.onclick = add;
+    box.appendChild(inp); box.appendChild(btn); ctl.appendChild(box);
   } else if (f.t === 'checks') {
     const box = el('div', { class: 'chips' });
     const cur = Array.isArray(c) ? c.slice() : [];

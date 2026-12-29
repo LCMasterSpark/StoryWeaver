@@ -49,6 +49,12 @@ const EVENT_ITEMS = [
   bool('events.block_break', '破坏方块（高频，采样）', false, '记录破坏方块；默认关闭，开启后按时间窗采样。', 'mod'),
 ];
 
+/** Default dangerous command roots, kept in sync with CommandPolicy.DEFAULT_BLACKLIST in the mod. */
+export const DEFAULT_COMMAND_BLACKLIST = [
+  'stop', 'restart', 'ban', 'ban-ip', 'pardon', 'op', 'deop', 'kick', 'whitelist',
+  'reload', 'save-off', 'datapack', 'function', 'advancement',
+];
+
 /** The single source of truth for player-facing setting names, defaults and explanations. */
 export const CATALOG = [
   {
@@ -90,6 +96,14 @@ export const CATALOG = [
       enumOf('rewards.autoclaimDefault', '奖励默认自动领取', 'default', [opt('default', '按 FTB 默认'), opt('disabled', '关闭'), opt('enabled', '开启'), opt('no_toast', '开启（无提示）'), opt('invisible', '静默开启')], '没有单独设置时奖励是否自动领取。', 'mod'),
       list('rewards.itemWhitelist', '物品奖励白名单', [], '非空时只允许这些物品（ns:item 或 ns:*，逗号分隔）。', 'mod'),
       list('rewards.itemBlacklist', '物品奖励黑名单', ['minecraft:command_block', 'minecraft:barrier', 'minecraft:structure_block', 'minecraft:jigsaw', 'minecraft:bedrock'], '命中则拒绝（ns:item 或 ns:*，逗号分隔）。', 'mod'),
+    ],
+  },
+  {
+    id: 'commands', title: '指令模式', subtitle: '让 AI 用游戏指令帮你', hint: '默认关闭。开启后 AI 可以执行服务器指令；黑名单命中直接拒绝，白名单非空时只允许名单内指令；/execute ... run 按内层指令判断，任务与进度仍走任务书。',
+    items: [
+      bool('commands.enabled', '允许 AI 执行游戏指令', false, '开启后 AI 可以用「执行指令」工具运行服务器指令；默认关闭，关闭时调用会被直接拒绝。', 'mod'),
+      list('commands.whitelist', '指令白名单（留空 = 不限制）', [], '非空时只有名单里的指令名可以执行（逗号分隔，如 weather, time, say）；黑名单优先。', 'mod'),
+      list('commands.blacklist', '指令黑名单（直接拒绝）', DEFAULT_COMMAND_BLACKLIST, '命中黑名单的指令直接拒绝、不申请；删除条目时会要求确认。/execute ... run 按内层指令判断；ftbquests/ftbteams 永远禁止。', 'mod'),
     ],
   },
   {

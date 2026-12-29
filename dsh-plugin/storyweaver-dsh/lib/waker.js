@@ -161,6 +161,17 @@ export function buildPrompt(events, state = {}, policy = {}, learnings = '', cod
     loose: '考据严格度：宽松——可做氛围发挥，但不得与已解锁剧情/设定矛盾，不得剧透未解锁内容。',
   }[policyScope.loreStrictness] || '考据严格度：标准。');
   scopeLines.push('');
+  // R49: command mode status (state.commands comes from the mod /state response).
+  const commandLines = [];
+  if (state && state.commands && typeof state.commands === 'object') {
+    const cmds = state.commands;
+    if (cmds.enabled === true) {
+      commandLines.push('【指令模式（R49）】指令模式已开启：可以用 storyweaver_run_command 执行服务器指令（一次一条，直接传指令文本，如 "weather clear"）。黑名单命中会被直接拒绝、不会审批；白名单非空时只允许名单内指令（当前白名单：' + ((Array.isArray(cmds.whitelist) && cmds.whitelist.length) ? cmds.whitelist.join(', ') : '无限制') + '；当前黑名单：' + ((Array.isArray(cmds.blacklist) && cmds.blacklist.length) ? cmds.blacklist.join(', ') : '空') + '；ftbquests/ftbteams 永远禁止。/execute ... run 按内层指令判断。任务完成、进度与奖励仍必须走 storyweaver_ftb_* 工具，禁止用指令绕过任务书。');
+    } else {
+      commandLines.push('【指令模式（R49）】指令模式当前关闭（commands.enabled=false）：不要调用 storyweaver_run_command（会被直接拒绝）；任务与进度一律走 storyweaver_ftb_* 工具。');
+    }
+    commandLines.push('');
+  }
   return [
     '【StoryWeaver 事件】',
     ...events.map((e) => '- [seq ' + e.seq + '] ' + e.type + ': ' + JSON.stringify(e.data)),
@@ -174,6 +185,7 @@ export function buildPrompt(events, state = {}, policy = {}, learnings = '', cod
     ...(recall ? [recall, ''] : []),
     ...roleLines,
     ...scopeLines,
+    ...commandLines,
     '',
     '检索注入（R39）：上方【检索注入（R39）】是世界书/剧情书与 AI 记忆按关键词+常驻+预算检索的结果（只含已解锁世界书条目与 active 记忆）；如需更多上下文可调用 storyweaver_recall（参数 query、limit、budget）。',
     '语言设置：' + language + '。严格语言校验：所有输出（storyweaver_say / storyweaver_title / 剧情书 / 任务文本）必须只用该语言书写；设为中文（zh_cn）时不得整段英文，设为英文（en_us）时不得出现中文字符（专有名词、玩家名、ID 可保留原文）；say/title 不符合语言设定会被拒绝并提示重写。' + channelText,

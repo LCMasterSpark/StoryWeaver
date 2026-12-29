@@ -8,13 +8,17 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.storyweaver.StoryWeaverConfig;
 import com.storyweaver.core.Auth;
+import com.storyweaver.core.CommandPolicy;
 import com.storyweaver.core.NarrationLimiter;
 import com.storyweaver.story.StoryBook;
 import com.storyweaver.ftb.FtbQuests;
+import com.storyweaver.ftb.FtbWriteStore;
 import com.storyweaver.core.EventStore;
 import com.storyweaver.core.StoryEvent;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
@@ -22,6 +26,7 @@ import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.storage.WorldData;
+import net.minecraft.world.level.storage.LevelResource;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.forgespi.language.IModInfo;
 import org.apache.logging.log4j.LogManager;
@@ -251,6 +256,7 @@ public final class BridgeServer {
         switch (tool) {
             case "say" -> result = toolSay(request);
             case "title" -> result = toolTitle(request);
+            case "command" -> result = toolCommand(request);
             default -> {
                 send(ex, 404, error("unknown tool: " + tool));
                 return;
@@ -334,6 +340,77 @@ public final class BridgeServer {
         });
     }
 
+    private JsonObject toolCommand(JsonObject request) throws IOException {
+        String command = stringField(request, "command");
+        if (command == null || command.isBlank()) {
+            throw new BadRequest("missing non-empty string field: command");
+        }
+        if (command.length() > 1000) {
+            throw new BadRequest("command too long (max 1000 chars)");
+        }
+        String trimmed = command.trim();
+        while (trimmed.startsWith("/")) trimmed = trimmed.substring(1).trim();
+        if (trimmed.isEmpty()) {
+            throw new BadRequest("command is empty");
+        }
+        CommandPolicy.Decision decision = CommandPolicy.evaluate(trimmed,
+                StoryWeaverConfig.commandsEnabled(), StoryWeaverConfig.commandWhitelist(), StoryWeaverConfig.commandBlacklist());
+        JsonObject out = new JsonObject();
+        JsonArray roots = new JsonArray();
+        for (String r : decision.roots()) roots.add(r);
+        out.add("roots", roots);
+        FtbWriteStore audit = new FtbWriteStore(server.getWorldPath(LevelResource.ROOT).resolve("ftbquests"));
+        long timeMs = System.currentTimeMillis();
+        if (!decision.allowed()) {
+            String reason = decision.reason() == null ? "command refused" : decision.reason();
+            audit.recordCommand(trimmed, decision.roots(), false, decision.deniedRoot(), reason, null, timeMs);
+            out.addProperty("ok", false);
+            out.addProperty("error", reason);
+            out.addProperty("denied", true);
+            out.addProperty("deniedRoot", decision.deniedRoot() == null ? "" : decision.deniedRoot());
+            return out;
+        }
+        final String toRun = trimmed;
+        final boolean[] success = new boolean[]{false};
+        final int[] result = new int[]{0};
+        return runOnServer(() -> {
+            JsonObject res = new JsonObject();
+            try {
+                CommandSourceStack source = server.createCommandSourceStack()
+                        .withPermission(Commands.LEVEL_OWNERS)
+                        .withSuppressedOutput()
+                        .withCallback((ctx, ok, value) -> {
+                            success[0] = ok;
+                            result[0] = value;
+                        });
+                server.getCommands().performPrefixedCommand(source, toRun);
+            } catch (Exception e) {
+                String msg = e.getMessage() == null ? e.toString() : e.getMessage();
+                try {
+                    audit.recordCommand(toRun, decision.roots(), true, null, null, "error: " + msg, timeMs);
+                } catch (RuntimeException auditError) {
+                    res.addProperty("auditError", auditError.getMessage());
+                }
+                res.addProperty("ok", false);
+                res.addProperty("error", "command failed: " + msg);
+                res.add("roots", roots);
+                return res;
+            }
+            try {
+                audit.recordCommand(toRun, decision.roots(), true, null, null,
+                        "success=" + success[0] + ", result=" + result[0], timeMs);
+            } catch (RuntimeException auditError) {
+                LOGGER.warn("StoryWeaver command audit failed: {}", auditError.getMessage());
+                res.addProperty("auditError", auditError.getMessage());
+            }
+            res.addProperty("ok", true);
+            res.add("roots", roots);
+            res.addProperty("success", success[0]);
+            res.addProperty("result", result[0]);
+            return res;
+        });
+    }
+
     private JsonObject buildState() {
         JsonObject out = new JsonObject();
         WorldData world = server.getWorldData();
@@ -387,6 +464,18 @@ public final class BridgeServer {
         rewardRules.add("itemBlacklist", rb);
         out.add("rewardRules", rewardRules);
         out.addProperty("ftbWritePermission", StoryWeaverConfig.ftbWritePermission());
+        JsonObject commands = new JsonObject();
+        commands.addProperty("enabled", StoryWeaverConfig.commandsEnabled());
+        JsonArray cw = new JsonArray();
+        for (String c : StoryWeaverConfig.commandWhitelist()) cw.add(c);
+        commands.add("whitelist", cw);
+        JsonArray cb = new JsonArray();
+        for (String c : StoryWeaverConfig.commandBlacklist()) cb.add(c);
+        commands.add("blacklist", cb);
+        JsonArray always = new JsonArray();
+        for (String c : CommandPolicy.ALWAYS_DENIED) always.add(c);
+        commands.add("alwaysDenied", always);
+        out.add("commands", commands);
         JsonArray mods = new JsonArray();
         List<IModInfo> modInfos = new ArrayList<>(ModList.get().getMods());
         modInfos.sort((a, b) -> a.getModId().compareToIgnoreCase(b.getModId()));

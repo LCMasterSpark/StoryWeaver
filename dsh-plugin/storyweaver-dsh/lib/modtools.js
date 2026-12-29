@@ -93,6 +93,22 @@ export const MOD_TOOLS = [
     },
   },
   {
+    name: 'run_command',
+    description: 'R49 command mode: run one Minecraft server command on the server (disabled by default; commands.enabled=false refuses it; a root on commands.blacklist is refused outright and never requested; when commands.whitelist is non-empty only listed roots are allowed; /execute ... run is judged by its inner command root; ftbquests and ftbteams are always refused; every attempt is audited). Do not use this to complete quests or change FTB progress — use the storyweaver_ftb_* tools for that.',
+    parameters: {
+      type: 'object',
+      properties: {
+        command: { type: 'string', description: 'Command text without the leading slash, e.g. "weather clear" or "time set day".' },
+      },
+      required: ['command'],
+      additionalProperties: false,
+    },
+    call: async (mctx, a) => {
+      if (!a || typeof a.command !== 'string' || !a.command.trim()) throw new Error('command is required');
+      return await modCall(mctx, 'POST', '/tool/command', { command: a.command.trim().replace(/^\/+/, '').trim() });
+    },
+  },
+  {
     name: 'ftb_list_chapters',
     description: 'List the chapters of the FTB Quests book loaded in the world (id, code, filename, title, subtitle, group, questCount) and the chapter groups (大章/任务线组: id, code, title, chapterCount). Read-only.',
     parameters: EMPTY,

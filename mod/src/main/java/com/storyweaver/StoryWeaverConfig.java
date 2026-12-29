@@ -3,6 +3,7 @@ package com.storyweaver;
 import com.electronwill.nightconfig.core.CommentedConfig;
 import com.electronwill.nightconfig.toml.TomlParser;
 import com.storyweaver.core.Auth;
+import com.storyweaver.core.CommandPolicy;
 import net.minecraftforge.common.ForgeConfigSpec;
 import net.minecraftforge.fml.loading.FMLPaths;
 
@@ -62,6 +63,9 @@ public final class StoryWeaverConfig {
     public static final ForgeConfigSpec.ConfigValue<java.util.List<? extends String>> CHANNELS;
     public static final ForgeConfigSpec.BooleanValue HOST_AUTOSTART;
     public static final ForgeConfigSpec.IntValue HOST_PORT;
+    public static final ForgeConfigSpec.BooleanValue COMMANDS_ENABLED;
+    public static final ForgeConfigSpec.ConfigValue<java.util.List<? extends String>> COMMANDS_WHITELIST;
+    public static final ForgeConfigSpec.ConfigValue<java.util.List<? extends String>> COMMANDS_BLACKLIST;
 
     public static final String DEFAULT_PRESET = String.join("\n",
             "你是「StoryWeaver」，这个模组化 Minecraft 世界的故事主持人。你看不到游戏画面，只能通过 mcp__storyweaver__ 工具观察和改变世界。",
@@ -178,6 +182,18 @@ public final class StoryWeaverConfig {
                 .defineInRange("port", 25584, 1024, 65535);
         b.pop();
 
+        b.push("commands");
+        COMMANDS_ENABLED = b.comment("Let the AI run Minecraft server commands through the command-mode tool "
+                        + "(default off; the player can enable it in settings).")
+                .define("enabled", false);
+        COMMANDS_WHITELIST = b.comment("Allowed command roots when non-empty (e.g. weather, say); empty means no "
+                        + "whitelist limit; the blacklist always wins, /execute ... run is checked by its inner root.")
+                .defineListAllowEmpty("whitelist", java.util.List.of(), StoryWeaverConfig::isValidCommandRoot);
+        COMMANDS_BLACKLIST = b.comment("Blocked command roots (dangerous admin commands). Blacklisted roots are refused "
+                        + "outright and never requested; removing an entry asks for confirmation in the UI.")
+                .defineListAllowEmpty("blacklist", CommandPolicy.DEFAULT_BLACKLIST, StoryWeaverConfig::isValidCommandRoot);
+        b.pop();
+
         SPEC = b.build();
     }
 
@@ -281,6 +297,22 @@ public final class StoryWeaverConfig {
         return itemRules(REWARDS_ITEM_BLACKLIST.get());
     }
 
+    public static boolean commandsEnabled() {
+        return COMMANDS_ENABLED.get();
+    }
+
+    public static java.util.List<String> commandWhitelist() {
+        return CommandPolicy.normalizeList(COMMANDS_WHITELIST.get());
+    }
+
+    public static java.util.List<String> commandBlacklist() {
+        return CommandPolicy.normalizeList(COMMANDS_BLACKLIST.get());
+    }
+
+    private static boolean isValidCommandRoot(Object o) {
+        return CommandPolicy.isValidRoot(o);
+    }
+
     private static boolean isAutoclaimValue(String v) {
         return "default".equals(v) || "disabled".equals(v) || "enabled".equals(v)
                 || "no_toast".equals(v) || "invisible".equals(v);
@@ -381,6 +413,9 @@ public final class StoryWeaverConfig {
         m.put("ftb.writePermission", ftbWritePermission());
         m.put("host.autoStart", HOST_AUTOSTART.get());
         m.put("host.port", HOST_PORT.get());
+        m.put("commands.enabled", COMMANDS_ENABLED.get());
+        m.put("commands.whitelist", commandWhitelist());
+        m.put("commands.blacklist", commandBlacklist());
         return m;
     }
 
@@ -501,8 +536,29 @@ public final class StoryWeaverConfig {
             }
             case "host.autoStart" -> HOST_AUTOSTART.set(requireBool(key, value));
             case "host.port" -> HOST_PORT.set(requireInt(key, value, 1024, 65535));
+            case "commands.enabled" -> COMMANDS_ENABLED.set(requireBool(key, value));
+            case "commands.whitelist" -> COMMANDS_WHITELIST.set(commandRootList(key, value));
+            case "commands.blacklist" -> COMMANDS_BLACKLIST.set(commandRootList(key, value));
             default -> throw new IllegalArgumentException("unknown config key: " + key);
         }
+    }
+
+    private static java.util.List<String> commandRootList(String key, Object value) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (Object o : requireList(key, value)) {
+            String s = String.valueOf(o);
+            String n = CommandPolicy.normalizeRoot(s);
+            if (n.isEmpty()) {
+                throw new IllegalArgumentException(key + " entries must be command root names (letters, digits, _ - :): " + s);
+            }
+            if (!out.contains(n)) {
+                out.add(n);
+            }
+        }
+        if (out.size() > 64) {
+            throw new IllegalArgumentException(key + " accepts at most 64 entries");
+        }
+        return out;
     }
 
     private static boolean requireBool(String key, Object value) {
@@ -652,6 +708,9 @@ public final class StoryWeaverConfig {
         if (!ftbWrite.equals("off") && !ftbWrite.equals("ai_only") && !ftbWrite.equals("all")) {
             throw new IllegalArgumentException("ftb.writePermission must be off, ai_only or all: " + ftbWrite);
         }
+        boolean cmdEnabled = boolValue(parsed, "commands.enabled", false);
+        List<String> cmdWhite = commandRuleList(parsed, "commands.whitelist", List.of());
+        List<String> cmdBlack = commandRuleList(parsed, "commands.blacklist", CommandPolicy.DEFAULT_BLACKLIST);
 
         BRIDGE_HOST.set(host);
         BRIDGE_PORT.set(port);
@@ -694,6 +753,9 @@ public final class StoryWeaverConfig {
         REWARDS_ITEM_WHITELIST.set(rwWhite);
         REWARDS_ITEM_BLACKLIST.set(rwBlack);
         FTB_WRITE_PERMISSION.set(ftbWrite);
+        COMMANDS_ENABLED.set(cmdEnabled);
+        COMMANDS_WHITELIST.set(cmdWhite);
+        COMMANDS_BLACKLIST.set(cmdBlack);
         SPEC.save();
         return "narration=" + (narration ? "on" : "off") + ", language=" + language
                 + ", channels=" + channels + ", cooldownSeconds=" + cooldown
@@ -702,6 +764,7 @@ public final class StoryWeaverConfig {
                 + ", ftbWritePermission=" + ftbWrite
                 + ", eventsSample=" + sampleMax + "/" + sampleWindow + "s"
                 + ", rewards.maxPerQuest=" + rwMaxPerQuest + ", autoclaimDefault=" + rwAutoclaim
+                + ", commands=" + (cmdEnabled ? "on" : "off") + " whitelist=" + cmdWhite + " blacklist=" + cmdBlack
                 + " (bridge host/port/token changes need a restart)";
     }
 
@@ -766,6 +829,31 @@ public final class StoryWeaverConfig {
             }
             if (!out.contains(s)) {
                 out.add(s);
+            }
+        }
+        if (out.size() > 64) {
+            throw new IllegalArgumentException(path + " accepts at most 64 entries");
+        }
+        return out;
+    }
+
+    private static List<String> commandRuleList(CommentedConfig c, String path, List<String> def) {
+        Object v = raw(c, path);
+        if (v == null) {
+            return def;
+        }
+        if (!(v instanceof List<?> list)) {
+            throw new IllegalArgumentException(path + " must be a list");
+        }
+        List<String> out = new ArrayList<>();
+        for (Object o : list) {
+            String s = String.valueOf(o);
+            String n = CommandPolicy.normalizeRoot(s);
+            if (n.isEmpty()) {
+                throw new IllegalArgumentException(path + " entries must be command root names (letters, digits, _ - :): " + s);
+            }
+            if (!out.contains(n)) {
+                out.add(n);
             }
         }
         if (out.size() > 64) {

@@ -149,7 +149,7 @@ flowchart LR
 
 ### 路线图
 
-- **进行中（块 9，R46–R51）**：R46 API 模式核心、R47 拆箱即用（独立宿主随 mod 内置，进世界自动拉起 + 7 页签本机 UI + 一键安装向导）、R48 创哥/理赔/播报下一步/提示词调校已完成（版本 0.4.0-beta 开发中，详见 [DEVLOG.md](docments/DEVLOG.md)）；接下来 R49 指令模式（默认关）、R50 设置页大改、R51 0.4.0-beta 交付。
+- **进行中（块 9，R46–R51）**：R46 API 模式核心、R47 拆箱即用（独立宿主随 mod 内置，进世界自动拉起 + 7 页签本机 UI + 一键安装向导）、R48 创哥/理赔/播报下一步/提示词调校、R49 指令模式（默认关、黑名单直拒、白名单可选、FTB 永远禁、审计）已完成（版本 0.4.0-beta 开发中，详见 [DEVLOG.md](docments/DEVLOG.md)）；接下来 R50 两侧设置页大改、R51 0.4.0-beta 交付。
 - **Beta 后（待确认）**：AI ADD MODS（与玩家协商找 mod、装 mod，玩家确认重启；未排期）；S7 1.21.1 NeoForge（beta 后 backlog）；更多整合包兼容性测试。
 - **已完成**：R1–R35（块 1–7）、CI / 主页完善（R36）、块 8 产品化「StoryWeaver · AI 导演」（R37–R45，0.3.0-beta，2026-12-29 GitHub Release + 桌面交付）；详见 [DEVLOG.md](docments/DEVLOG.md)、[PLAN.md](docments/PLAN.md)、[CHANGELOG.md](CHANGELOG.md)。
 

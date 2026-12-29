@@ -740,7 +740,7 @@ export function apply(ctx) {
         path: `${BRIDGE_PREFIX}/catalog`,
         handler: async (req, res) => {
           if (!guard(req, res)) return;
-          writeJson(res, 200, { ok: true, product: 'StoryWeaver · AI 导演', version: '0.3.0-beta', categories: CATALOG });
+          writeJson(res, 200, { ok: true, product: 'StoryWeaver · AI 导演', version: '0.4.0-beta', categories: CATALOG });
         },
       },
       {
@@ -833,7 +833,7 @@ export function apply(ctx) {
           writeJson(res, 200, {
             ok: true,
             product: 'StoryWeaver · AI 导演',
-            version: '0.3.0-beta',
+            version: '0.4.0-beta',
             summary: `${mod.ok ? '游戏连接正常' : '连不上游戏'} · 世界书${codex ? '已建立' : '未建立'} · 唤醒${value.wakerEnabled ? '开启' : '关闭'}`,
             checks,
             mod,
@@ -1074,7 +1074,7 @@ export function apply(ctx) {
           };
           try {
             if (action === 'scan') {
-              writeJson(res, 200, { ok: true, pluginDir, runDir, instances: r44.scanInstances(), jar: r44.findModJar(), product: 'StoryWeaver · AI 导演', version: '0.3.0-beta' });
+              writeJson(res, 200, { ok: true, pluginDir, runDir, instances: r44.scanInstances(), jar: r44.findModJar(), product: 'StoryWeaver · AI 导演', version: '0.4.0-beta' });
               return;
             }
             if (action === 'install') {
@@ -1111,7 +1111,7 @@ export function apply(ctx) {
               }
               const val = value0;
               const info = {
-                product: 'StoryWeaver · AI 导演', version: '0.3.0-beta', pluginDir, runDir,
+                product: 'StoryWeaver · AI 导演', version: '0.4.0-beta', pluginDir, runDir,
                 modOk: !!(st && !st.error), modError: st && st.error ? st.error : '', world, players: st ? st.playerCount : 0,
                 role: (findRole(val.styleRole) || findRole(DEFAULT_ROLE)).name,
                 paused: val.wakerEnabled === false, muted: false, writingStopped: val.writeAiChapters === false,

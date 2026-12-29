@@ -37,6 +37,36 @@ public final class FtbWriteStore {
         return dir.resolve(AUDIT_FILE);
     }
 
+    /**
+     * R49: appends one audit line for an AI-issued server command. Recorded for both allowed and
+     * refused commands so the player can see exactly what the AI tried to run.
+     */
+    public void recordCommand(String command, java.util.List<String> roots, boolean allowed,
+                              String deniedRoot, String reason, String result, long timeMs) {
+        JsonObject audit = new JsonObject();
+        audit.addProperty("timeMs", timeMs);
+        audit.addProperty("time", Instant.ofEpochMilli(timeMs).toString());
+        audit.addProperty("operation", "command");
+        audit.addProperty("origin", "ai");
+        audit.addProperty("allowed", allowed);
+        audit.addProperty("command", command);
+        JsonArray rs = new JsonArray();
+        if (roots != null) {
+            for (String r : roots) rs.add(r);
+        }
+        audit.add("roots", rs);
+        if (deniedRoot != null && !deniedRoot.isBlank()) audit.addProperty("deniedRoot", deniedRoot);
+        if (reason != null && !reason.isBlank()) audit.addProperty("reason", reason);
+        if (result != null) audit.addProperty("result", result);
+        try {
+            Files.createDirectories(dir);
+            Files.writeString(auditPath(), GSON.toJson(audit) + "\n", StandardCharsets.UTF_8,
+                    StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        } catch (IOException e) {
+            throw new IllegalStateException("failed to append command audit: " + e.getMessage(), e);
+        }
+    }
+
     public JsonObject loadManifest() {
         Path p = manifestPath();
         if (!Files.exists(p)) return emptyManifest();

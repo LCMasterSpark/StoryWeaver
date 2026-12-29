@@ -82,7 +82,7 @@ const modUrl = 'http://127.0.0.1:' + server.address().port;
   assert.throws(() => normalizeModUrl('ftp://x'), /modUrl must be an http/);
   check('normalizeModUrl strips trailing slash', normalizeModUrl('http://127.0.0.1:25585/') === 'http://127.0.0.1:25585');
   const mctx = { modUrl, token: mod.token, runDir: 'x', snapshotRoot: 'y' };
-  check('17 mod tools exported', MOD_TOOLS.length === 17, MOD_TOOLS.length);
+  check('18 mod tools exported (R49 adds run_command)', MOD_TOOLS.length === 18 && MOD_TOOLS.some((t) => t.name === 'run_command'), MOD_TOOLS.length);
   check('3 snapshot tools exported', SNAPSHOT_TOOLS.length === 3, SNAPSHOT_TOOLS.length);
   {
     const one = autoSnapshotName('r27_forest_echo', 1);
@@ -798,7 +798,7 @@ function makeClient() {
 {
   const { CATALOG, catalogFor, catalogDefaults, catalogItem } = await import('../lib/catalog.js');
   const { ROLES } = await import('../lib/roles.js');
-  check('R42 catalog has seven player-facing categories', CATALOG.length === 7 && CATALOG.map((c) => c.id).join(',') === 'role,voice,writing,pack,narration,memory,advanced', CATALOG.map((c) => c.id));
+  check('R42/R49 catalog has eight player-facing categories', CATALOG.length === 8 && CATALOG.map((c) => c.id).join(',') === 'role,voice,writing,commands,pack,narration,memory,advanced', CATALOG.map((c) => c.id));
   const flat = CATALOG.flatMap((c) => c.items);
   const keys = flat.map((it) => it.key);
   check('R42 catalog keys are unique and every item has label/desc', new Set(keys).size === keys.length && flat.every((it) => it.label && it.desc && it.surface), { n: keys.length });
@@ -990,6 +990,39 @@ function makeClient() {
   const stW = loadState(wState);
   check('R46 startWakerLoop uses resolveClient for API mode', apiCalls.length === 1 && apiCalls[0].text.includes('【StoryWeaver 事件】') && stW.lastSeq === 7 && stW.sessionId === 'api-tick-session', { apiCalls: apiCalls.length, lastSeq: stW.lastSeq, sessionId: stW.sessionId });
   check('R46 wake epoch is persisted before the prompt so tools see the new wake', apiCalls[0].diskWakeMs > 0 && stW.lastWakeMs === apiCalls[0].diskWakeMs, { diskWakeMs: apiCalls[0].diskWakeMs, lastWakeMs: stW.lastWakeMs });
+
+  // R49: command mode — default-off catalog, run_command tool, prompt status, /execute hints.
+  const CATALOG49 = (await import('../lib/catalog.js')).CATALOG;
+  const commandsCat = CATALOG49.find((c) => c.id === 'commands');
+  const cmdEnabled = commandsCat && commandsCat.items.find((it) => it.key === 'commands.enabled');
+  const cmdWhite = commandsCat && commandsCat.items.find((it) => it.key === 'commands.whitelist');
+  const cmdBlack = commandsCat && commandsCat.items.find((it) => it.key === 'commands.blacklist');
+  check('R49 catalog exposes command mode default off', !!cmdEnabled && cmdEnabled.surface === 'mod' && cmdEnabled.kind === 'bool' && cmdEnabled.def === false, cmdEnabled);
+  check('R49 catalog whitelist defaults empty and blacklist lists dangerous roots', !!cmdWhite && Array.isArray(cmdWhite.def) && cmdWhite.def.length === 0 && !!cmdBlack && Array.isArray(cmdBlack.def) && cmdBlack.def.length === 14 && cmdBlack.def.includes('stop') && cmdBlack.def.includes('op') && cmdBlack.def.includes('ban-ip') && !cmdBlack.def.includes('ftbquests') && !cmdBlack.def.includes('weather'), cmdBlack && cmdBlack.def);
+  const runCmdTool = MOD_TOOLS.find((t) => t.name === 'run_command');
+  check('R49 run_command tool is exported with a required command arg', !!runCmdTool && runCmdTool.parameters && runCmdTool.parameters.required && runCmdTool.parameters.required.includes('command') && /commands\.blacklist/.test(runCmdTool.description || '') && /refused/.test(runCmdTool.description || ''), runCmdTool && runCmdTool.parameters);
+  const cmdHitsR49 = [];
+  const cmdMock = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (d) => { body += d; });
+    req.on('end', () => {
+      cmdHitsR49.push({ url: req.url, auth: req.headers.authorization || '', body: body ? JSON.parse(body) : null });
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ ok: false, error: 'command mode is disabled (commands.enabled=false)' }));
+    });
+  });
+  await new Promise((r) => cmdMock.listen(0, '127.0.0.1', r));
+  let cmdErr = null;
+  try {
+    await runCmdTool.call({ modUrl: 'http://127.0.0.1:' + cmdMock.address().port, token: 'tok-r49' }, { command: '/weather clear' });
+  } catch (e) { cmdErr = e; }
+  await new Promise((r) => cmdMock.close(r));
+  check('R49 run_command posts to /tool/command and surfaces a refusal', cmdHitsR49.length === 1 && cmdHitsR49[0].url === '/tool/command' && cmdHitsR49[0].auth === 'Bearer tok-r49' && cmdHitsR49[0].body.command === 'weather clear' && cmdErr != null && /command mode is disabled/.test(cmdErr.message), { hits: cmdHitsR49, err: cmdErr && cmdErr.message });
+  const cmdEvt = [{ seq: 1, type: 'player_message', data: { player: 'P', message: 'hi' } }];
+  const pCmdOn = buildPrompt(cmdEvt, { world: 'W', language: 'zh_cn', channels: ['chat'], commands: { enabled: true, whitelist: ['weather'], blacklist: ['stop'] } }, { styleRole: 'firekeeper' });
+  check('R49 prompt announces command mode on with whitelist/blacklist/execute rules', pCmdOn.includes('【指令模式（R49）】') && pCmdOn.includes('已开启') && pCmdOn.includes('storyweaver_run_command') && pCmdOn.includes('weather') && pCmdOn.includes('stop') && pCmdOn.includes('/execute') && pCmdOn.includes('ftbquests'), pCmdOn.includes('【指令模式（R49）】'));
+  const pCmdOff = buildPrompt(cmdEvt, { world: 'W', language: 'zh_cn', channels: ['chat'], commands: { enabled: false, whitelist: [], blacklist: ['stop'] } }, { styleRole: 'firekeeper' });
+  check('R49 prompt states command mode off by default', pCmdOff.includes('【指令模式（R49）】') && pCmdOff.includes('当前关闭') && pCmdOff.includes('不要调用 storyweaver_run_command'), pCmdOff.includes('不要调用 storyweaver_run_command'));
 
   mockServer.closeAllConnections();
   await new Promise((resolve) => mockServer.close(resolve));
