@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import z from '@deepseek-ai/schemastery';
 import { MOD_TOOLS, callModTool, modCall } from './modtools.js';
 import { SNAPSHOT_TOOLS, snapshotCreate, autoSnapshotName } from './snapshots.js';
-import { startWakerLoop, defaultStateFile, loadState as loadWakerState } from './waker.js';
+import { startWakerLoop, defaultStateFile, loadState as loadWakerState, saveState as saveWakerState } from './waker.js';
 import { presetSummaries, findPreset, PRESET_PLUGIN_KEYS } from './presets.js';
 import { sanitizeNarrationText, sanitizeNarrationArgs, validateNarrationArgsLanguage } from './narration.js';
 import { validateChapter, categoryForIssues } from './qualitygate.js';
@@ -919,6 +919,11 @@ export function apply(ctx) {
               next.notes = '重建通读待开始：下次唤醒将按 readNextOffset=0 重新通读任务书';
               saveCodex(runDir, world, next);
               cx = next;
+              try {
+                const sf = defaultStateFile();
+                const ws = loadWakerState(sf);
+                if (ws.autoFirstReadKey === 'world:' + world) { ws.autoFirstReadKey = ''; saveWakerState(sf, ws); }
+              } catch { /* state may not exist yet */ }
               writeJson(res, 200, Object.assign({ ok: true, backedUp: true, summary: codexSummary(cx) }, statusView()));
               return;
             }

@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
 const isFile = (p) => { try { return fs.statSync(p).isFile(); } catch { return false; } };
@@ -81,7 +82,8 @@ export function findModJar(extra = []) {
   const cands = [];
   for (const p of extra) if (p && isFile(p)) cands.push(p);
   const dirs = [];
-  const here = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  dirs.push(path.resolve(here, '..', '..')); // folder containing the plugin folder (release layout)
   dirs.push(path.resolve(here, '..')); // plugin folder
   dirs.push(path.resolve(here, '..', '..', '..', 'dist')); // repo dist
   dirs.push(path.resolve(here, '..', '..', '..', 'mod', 'build', 'libs')); // repo build
@@ -92,6 +94,7 @@ export function findModJar(extra = []) {
       for (const f of files) cands.push(path.join(d, f));
     } catch { /* ignore */ }
   }
+  cands.sort(function (a, b) { try { return fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs; } catch { return 0; } });
   return cands[0] || '';
 }
 

@@ -1,0 +1,19 @@
+R44 first-read live evidence (sample 逆转未来2.3.3 / 新的世界)
+captured: 2026-12-29 ~10:06-10:34 Asia/Shanghai
+
+[1] auto first read after enabling waker on clean world (codex absent)
+  waker-state: lastWakeMs=1798509988537 autoFirstReadKey=world:新的世界 sessionId=session-a9183e6f-c0d4-4a60-b9ae-b29cc263b68f
+  sample log 10:06:39: [DS] 您回来了……黄金、紫晶与钻石的光，都映在火里了。赎罪之路已为您敞开，先暖暖手，再慢慢走，好吗？
+  codex after wake: built=True readNextOffset=4 entries=4 enabled=4 vols(tutorial)={'mainline': 0, 'sideline': 0, 'tutorial': 4}
+  notes: 已读至 offset 3（4/48 章，nextOffset=4）。《新手指引》四章已入库（欢迎/史诗战斗/铁魔法/永恒零）。本轮欢迎播报被每唤醒限额拒绝，保持沉默。
+
+[2] codex_skip (manage)
+  codex after skip: built=True readNextOffset=0 entries=0
+  notes: 已跳过首次通读（可随时在管理面板「重建通读」）
+
+[3] codex_rebuild (manage) + auto first_read retrigger
+  t=0: waker lastWakeMs=1798509988537 autoFirstReadKey="" codex built=False entries=0 notes="重建通读待开始：下次唤醒将按 readNextOffset=0 重新通读任务书"
+  t+~6s: waker lastWakeMs=1798511432167 autoFirstReadKey=world:新的世界
+  sample log 10:31:30: [DS] 您醒了……火还亮着。昨夜的风雪已经停了，先喝口温水，再慢慢说给我听吧。
+  session file mtime 10:31:14; codex after wake: built=True readNextOffset=6 entries=6 notes: 已读至 offset 5（6/48 章，nextOffset=6）。《新手指引》已入库 6 卷；本轮已向玩家发出欢迎播报
+  waker paused after turn settled (lastWakeMs stays 1798511432167); codex write loop stopped at 6/48.

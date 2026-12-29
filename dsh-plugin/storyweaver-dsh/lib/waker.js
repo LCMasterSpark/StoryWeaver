@@ -342,7 +342,7 @@ export function startWakerLoop(opts) {
   const { stateFile, client, getConfig, cwd, preset } = opts;
   const emit = opts.log || defaultLog;
   const emitErr = opts.logError || defaultLogError;
-  const state = loadState(stateFile);
+  let state = loadState(stateFile);
   let stopped = false;
   let timer = null;
   let busy = false;
@@ -353,6 +353,7 @@ export function startWakerLoop(opts) {
       const cfg = getConfig();
       delay = Math.max(500, Number(cfg.pollMs) || 5000);
       if (cfg.wakerEnabled) {
+        state = loadState(stateFile); // re-read: manage actions (codex_rebuild, reset) edit the state file externally
         const r = await wakeOnce({
           state,
           modUrl: cfg.modUrl,

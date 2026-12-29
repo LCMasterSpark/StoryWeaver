@@ -1,0 +1,19 @@
+R44 one-click cleanup live evidence (sample 逆转未来2.3.3 / 新的世界)
+captured: 2026-12-29 ~10:34 Asia/Shanghai
+
+[before cleanup]
+  saves/新的世界/storyweaver: codex.backup.json codex.json learnings.json memory.json story.json
+  saves/新的世界/ftbquests: 96fe856c-d6d2-4baf-8164-a556b174fc7d.snbt storyweaver-audit.jsonl storyweaver-manifest.json
+  config/ftbquests/quests/chapters: 48 files
+  waker paused (wakerEnabled=false); codex built=True (6/48 chapters after rebuild), story.json present
+
+[cleanup response]
+  {"ok": true, "world": "新的世界", "backup": "D:\\PCL\\.minecraft\\versions\\逆转未来2.3.3\\saves\\新的世界\\storyweaver-cleanup-backup-20261229023438", "baseline": "D:\\PCL\\.minecraft\\versions\\逆转未来2.3.3\\.storyweaver-baseline", "restoredQuests": 59, "notes": ["ftb reload: {\"ok\":true,\"command\":\"ftbquests reload\",\"result\":1,\"chapters\":48,\"quests\":2189}", "story reload offline: mod bridge HTTP 400: story book file not found: story.json"]}
+
+[after cleanup verification]
+  saves/新的世界: storyweaver/ removed; ftbquests/ restored from baseline (96fe856c-...snbt only); backup kept at D:/PCL/.minecraft/versions/逆转未来2.3.3\saves\新的世界\storyweaver-cleanup-backup-20261229023438
+  backup contents: codex.backup.json, codex.json, ftbquests, learnings.json, memory.json, quests, story.json
+  config/ftbquests/quests: 48 chapters; tree hash vs baseline / frozen sample: 59 files d7a678daf641b76b == baseline d7a678daf641b76b == frozen d7a678daf641b76b
+  config/storyweaver-common.toml equal to baseline: True
+  mod bridge after cleanup: /ftb/chapters chapters=48 ok=True
+  notes: ftb reload ok result=1 chapters=48 quests=2189; story reload offline 400 "story book file not found: story.json" (expected: storyweaver data removed)

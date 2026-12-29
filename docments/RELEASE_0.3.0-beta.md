@@ -16,11 +16,11 @@
 - 最终效果受所用 LLM 模型影响：开发基准模型 `deepseek-v4.1-flash-1214`，LLM 特性导致质量天然浮动。
 - 由 AI 写入的画面/自动追加节点依赖模型遵循质量门；违规会被拒绝并要求重写（重试预算耗尽即停止并报告）。
 - 实测整合包样本：1.20.1 Forge 47.4.29 + FTB Quests 2001.4.22 + Teams 2001.3.2「逆转未来 2.3.3」。
-- R44 干净环境全链路安装→第一句播报、首次通读自动触发/跳过/重建、真实样本一键清理、向导页截图仍列为待玩家实测项（API 与单元自检已通过）。
+- R44 遗留项已于 2026-12-29 补做实机：干净样本（mod 0.3.0-beta）安装→首次欢迎播报、首次通读自动触发（4/48 章）、`codex_skip` 跳过、`codex_rebuild` 自动再触发（6/48 章）、真实样本一键清理（48 章基线哈希一致、当前 AI 数据备份到 `storyweaver-cleanup-backup-*`）、向导页截图、F9 非法端口人话报错；证据 `docments/evidence/R44-first-read.txt`、`R44-live-cleanup.txt`、`R44-dsh-wizard.png`、`R44-f9-error.png`。已知限制：单次首次通读会话可能只读完部分章节（本次 6/48），可在管理面板「重建通读」或续读；测试后样本已还原测试前世界。
 - 未包含 S7 1.21.1 NeoForge、AI ADD MODS、模型微调、作者内容重写/删除、提前追加。
 
 ## 安装包校验（历史 0.2.0-beta 包，见桌面 StoryWeaver-0.2.0-beta.zip 教程）
 - `storyweaver-0.2.0-beta.jar`（模组）
 - `storyweaver-dsh-0.2.0-beta.tar.gz`（DSH 插件，解压为目录后在 DSH 安装）
 
-0.3.0-beta 对应源码 tag/commit：`5c2ba85`（R44 收口；mod 当前构建 152094 B sha256 `78bd015063c4c2eced8be03d9699cfb67bab8bfae75106ccede9028c9d532636`，部署于公开 release 之外的测试实例）。
+0.3.0-beta 对应源码 tag/commit：`5c2ba85`（R44 收口 + R44 补测；mod 当前构建 `storyweaver-0.3.0-beta.jar` 152094 B sha256 `86e7e9399681150462dd9b6c3164585d133ff461d89f35370046e736a5110d84`，部署于公开 release 之外的测试实例）。

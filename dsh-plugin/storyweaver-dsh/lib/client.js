@@ -432,10 +432,8 @@ window.__ModuleLoader__.load({
         }).finally(function () { if (mountedRef.current) setBusy(false); });
       }
 
-      var body = null;
-      if (!open && !pageMode) {
-        var setupView = null;
-        if (tab === "setup") {
+      var setupView = null;
+      if (tab === "setup") {
           var st = setup;
           setupView = h("div", null, h("div", { style: S.card },
             h("div", { style: S.cardTitle }, "安装向导"),
@@ -445,13 +443,15 @@ window.__ModuleLoader__.load({
               h("button", { type: "button", style: S.btn, disabled: busy, onClick: function () { setupCall({ action: "baseline" }, "已创建安装前基准备份"); } }, "创建安装前基准备份"),
               h("button", { type: "button", style: S.btn, disabled: busy, onClick: function () { setupCall({ action: "cleanup" }, "已回到安装前状态"); } }, "一键清理回安装前"),
               h("button", { type: "button", style: S.btn, disabled: busy, onClick: function () { setupCall({ action: "diagnose" }, "诊断报告已导出"); } }, "导出诊断报告")),
-            h("div", { style: setupStatus.kind === "ok" ? S.ok : setupStatus.kind === "err" ? S.err : S.muted }, setupStatus.text || "正在扫描…"),
+            h("div", { style: setupStatus.kind === "ok" ? S.ok : setupStatus.kind === "err" ? S.err : S.muted }, setupStatus.text || (setup ? "扫描完成" : "正在扫描…")),
             st ? h("div", null, h("div", { style: S.hint }, "检测到的整合包实例（含 mods 的目录）："),
               (st.instances || []).length === 0 ? h("div", { style: S.hint }, "没有扫描到。请确认整合包在常见位置，或先在高级诊断里填好运行目录。") : null,
-              (st.instances || []).map(function (inst) { return h("div", { key: inst.runDir, style: S.row }, h("span", null, inst.name + " · 模组 " + inst.jarCount + " 个" + (inst.hasFtbQuests ? " · 含 FTB Quests" : "") + (inst.hasStoryWeaver ? " · 已安装 StoryWeaver" : "") + (inst.forge ? " · Forge " + (inst.forgeVersion || inst.mcVersion || "") : "")), h("button", { type: "button", style: S.btnPrimary, disabled: busy, onClick: function () { setupCall({ action: "install", runDir: inst.runDir, baseline: false }, "已安装到：" + inst.name); } }, "一键安装到这里")); }),
+              ((st && st.instances) || []).map(function (inst) { return h("div", { key: inst.runDir, style: S.row }, h("span", null, inst.name + " · 模组 " + inst.jarCount + " 个" + (inst.hasFtbQuests ? " · 含 FTB Quests" : "") + (inst.hasStoryWeaver ? " · 已安装 StoryWeaver" : "") + (inst.forge ? " · Forge " + (inst.forgeVersion || inst.mcVersion || "") : "")), h("button", { type: "button", style: S.btnPrimary, disabled: busy, onClick: function () { setupCall({ action: "install", runDir: inst.runDir, baseline: false }, "已安装到：" + inst.name); } }, "一键安装到这里")); }),
               h("div", { style: S.hint }, "模组 jar 来源：" + ((st.jar) || "没找到（请把 storyweaver-*.jar 放到插件目录旁）")),
               h("div", { style: S.hint }, "跳过首次通读：去「管理」页签点「跳过首次通读」；之后随时可以重建通读。")) : null), h("div", { style: S.hint }, "首次进入世界时的问好与通读会在后台唤醒时自动发生；也可以先在管理面板跳过或重建。"));
-        }
+      }
+      var body = null;
+      if (!open && !pageMode) {
         body = h("div", { style: S.root },
           h("div", { style: S.checkRow },
             h("button", { type: "button", style: S.btn, onClick: function () { setOpen(true); } }, "打开设置"),
