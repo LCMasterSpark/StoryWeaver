@@ -17,7 +17,8 @@ const { loadState, saveState, startWakerLoop, WAKE_TYPES } = await imp('waker.js
 const { createApiClient, testApiConnection, apiKeyConfigured, API_HOST_DEFAULTS } = await imp('api-host.js');
 const { validateChapter, categoryForIssues } = await imp('qualitygate.js');
 const { validateStyleText, validateChapterStyle, chapterText, validateSpoilers } = await imp('stylegate.js');
-const { findRole, DEFAULT_ROLE } = await imp('roles.js');
+const { findRole, DEFAULT_ROLE, roleSummaries } = await imp('roles.js');
+const { CATALOG } = await imp('catalog.js');
 const { sanitizeNarrationArgs, validateNarrationArgsLanguage } = await imp('narration.js');
 const { loadCodex, saveCodex, codexSummary, codexPromptSummary, computeUnlockedSet, queryCodex, mergeCodex, emptyCodex } = await imp('codex.js');
 const { memoryFileFor, emptyMemory, loadMemory, saveMemory, mergeShortEvents, memoryPromptSummary, memoryStats, runMemoryAction } = await imp('memory.js');
@@ -684,6 +685,9 @@ export async function startHost(opts = {}) {
       }
       if (req.method === 'GET' && p === '/api/health') {
         return send(res, 200, { ok: true, product: PRODUCT, version: VERSION, mode: 'standalone', apiKeyConfigured: apiKeyConfigured(cfg), port });
+      }
+      if (req.method === 'GET' && p === '/api/catalog') {
+        return send(res, 200, { ok: true, product: PRODUCT, version: VERSION, categories: CATALOG, roles: roleSummaries() });
       }
       if (req.method === 'GET' && p === '/api/status') {
         let modOk = false; let modError = ''; let st = null;

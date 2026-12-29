@@ -1,0 +1,2 @@
+categories=9 plugin_items=32 describe_keys=32 missing=[] value_diffs=[["styleRole","chuangge","firekeeper"],["wakerEnabled",false,true],["minWakeIntervalMs",20000,30000],["dialogueMinIntervalSeconds",10,0],["newTaskCooldownSeconds",60,120],["maxNewTasksPerHour",8,6],["rewardRulePreset","claim","standard"],["runDir","D:\\PCL\\.minecraft\\versions\\逆转未来2.3.3",""]]
+PASS

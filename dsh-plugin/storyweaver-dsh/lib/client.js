@@ -591,7 +591,11 @@ window.__ModuleLoader__.load({
                 );
               }),
               h("div", { style: Object.assign({}, S.hint, { marginTop: 8 }) }, "共 " + (diag.tools != null ? diag.tools : "?") + " 个导演工具就绪")
-            )) : null
+            )) : null,
+            h("div", { style: Object.assign({}, S.actions, { marginTop: 10 }) },
+              h("button", { type: "button", style: S.btn, disabled: busy, onClick: function () { setTab("setup"); } }, "打开安装向导"),
+              h("button", { type: "button", style: S.btn, disabled: busy, onClick: function () { setTab("manage"); } }, "打开管理面板")
+            )
           );
         }
         var manageView = null;

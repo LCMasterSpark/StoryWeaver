@@ -4,6 +4,22 @@
 
 ---
 
+## R50 — 两侧设置页大改（共用 9 类目录；2026-12-29，块 9）
+
+- **目标**：按块 9 详案 R50——mod F9、DSH 插件页与独立宿主设置页统一信息架构并共用一份目录（9 类）：连接与模型、角色与风格、何时开口、写作与奖励、指令模式、尊重整合包、播报、记忆神殿、高级与诊断；F9 侧栏/滚动适配；文案玩家向；保存校验/回滚保持。
+- **不做**：不改指令模式/奖励/宿主/API 核心语义；不做 R51 0.3b 修复与 Release；不改历史日志；不提交 `docments/老板留言.txt`、`tools/tmp/`。
+- **验收标准**：初始界面无工程词；两侧名称/默认一致（parity=0 mismatches）；每个新增开关/黑白名单/API/宿主按钮实机生效（F9 与导演页）；删除黑名单提示；F9 与导演页截图；证据 `R50-*`；commit `R50:` push。
+- **改动**：
+  - 共用目录 `dsh-plugin/storyweaver-dsh/lib/catalog.js` 重写为 9 类（connection/role/voice/writing/commands/pack/narration/memory/advanced），plugin 32 项 + mod 42 项；`scripts/gen-catalog-java.mjs` 生成 `mod/src/main/java/com/storyweaver/client/CatalogData.java`（私有 CATS + `cats()` clone，字符串按 60 字符分块换行；42 mod 项/9 类）。
+  - F9 `StoryWeaverConfigScreen.java` 改为目录驱动 9 页签（删 TAB_TITLES/SUBS/HINTS）：tabTitle/tabSub/tabHint 来自 CatalogData，rowsFor 由目录项生成（bool/int/list/secret/enum/multi/text），9 页签 tile 高 17/步 19；连接页显示宿主状态与「启动导演宿主 / 打开宿主设置页 / 停止宿主」按钮（运行中停止调用 `StoryWeaverHost.stopActive`），高级页保留桥接三行、宿主与桥接状态；保存仍逐键 `applySetting` + 失败回滚。
+  - 独立宿主 `host/core.mjs` 新增 `GET /api/catalog`（返回 CATALOG 与 roleSummaries）；`host/ui.html` 重写为目录驱动 9 类 + 向导/管理：连接页宿主状态卡（独立宿主/游戏连接/AI 接口/唤醒播报/最近唤醒 + 测试 AI 连接 + 停止宿主）、角色卡（描述/正例/反例/3 试听）、指令模式白/黑名单 chips（黑名单删除 confirm）、高级页排错体检+导出诊断+前往管理、向导（扫描/基准备份/清理/导出诊断/一键安装/实例列表）、管理（状态卡+暂停/静音/停止写作/跳过首次通读/重建通读+刷新）、保存分离 hostPatch `/api/settings` 与 modPatch `/api/modconfig`。
+  - `dsh-plugin/storyweaver-dsh/lib/client.js` 高级页增「打开安装向导」「打开管理面板」；`host/test.mjs` 改目录/UI/角色卡断言；`scripts/build-host-bundle.py` LIB_FILES 增 `catalog.js`（zip 24 条目）。
+- **验收证据**：
+  - 测试：插件 `test/test.mjs` **257 checks**（`R50-plugin-tests.txt`）；宿主 `host/test.mjs` **35 checks**（`R50-host-tests.txt`）；mod 门禁 `gradlew test compileJava checkstyleMain spotbugsMain` EXIT=0（JUnit 76 失败 0、Checkstyle 0、SpotBugs 重新 0；修 CatalogData MS_PKGPROTECT 与行宽、Screen DB_DUPLICATE_BRANCHES；`R50-mod-gates.txt`）；JDK17 手动 renamer 得 `storyweaver-0.4.0-beta.jar` **35,003,698 B** sha256 `fc4619aaf3fa656ebf8287fcbc6de0fb743e7ac3591ef27d99f71d420ded2512`，内含 `storyweaver-host.zip` 35,062,166 B / 24 entries（`R50-rename.txt`）。
+  - 实机：0.4.0-beta jar 部署样本并自动释放宿主（25584）；`/api/catalog` 9 类（connection,role,voice,writing,commands,pack,narration,memory,advanced）/8 角色/version 0.4.0-beta；parity 脚本把 42 mod 目录项默认值写回 `/config` 后核对 `missing_keys=[] defaults_mismatches=0`（`R50-parity.txt`）；DSH 插件 describe 32 plugin 项全部存在，当前值差异来自旧 R48 预设配置（随后 mutate 恢复默认，`R50-plugin-parity.txt`）；`R50-catalog.json`、`R50-modconfig.json`。
+  - 截图：F9 9 页 `R50-f9-{connection,role,voice,writing,commands,pack,narration,memory,advanced}.png`（连接页宿主运行中 :25584 + 打开宿主设置页/停止宿主；角色页提示去导演设置页；指令页 3 项默认关/空/14 项；高级页宿主 :25584 桥接 127.0.0.1:25585）；独立宿主 `R50-host-ui.png`（9 类+向导+管理、宿主状态卡、AI 接口未填 Key、API 设置）；DSH 插件页 `R50-dsh-plugin-{connection,commands,role}.png`（9 类+向导+管理，v0.4.0-beta）。
+- **偏差与遗留**：F9 未在真实窗口里逐个改开关（沿用 R26–R49 的保存链路验证）；DSH 插件页截图通过 headless Edge CDP；parity 以目录为唯一来源（mod 默认 0 mismatch；插件 32 键全部存在、当前值差异来自历史设置并已恢复默认）；`docments/老板留言.txt` 与 `tools/tmp/` 未提交。
+
 ## R49 — 指令模式（AI 用游戏指令；2026-12-29，块 9）
 
 - **目标**：按块 9 草案 v2 R49（用户 m16964/m16989/m16996）——mod `commands.enabled`（默认关，可开）、`commands.whitelist`（默认空）、`commands.blacklist`（默认危险指令），均为可编辑列表；`POST /tool/command` 经服务器命令分发执行；黑名单直接拒绝（不申请/不审批）、白名单非空仅允许名单且黑名单优先；嵌套 `execute ... run` 按根解析；FTB 任务/进度仍走 FTB 工具不绕过（`ftbquests`/`ftbteams` 永远拒绝）；AI 工具 `storyweaver_run_command`；审计 `storyweaver-audit.jsonl` 增 `command` 行；`/state` 暴露 `commands`；waker 提示；设置页「指令模式」页签；测试与实机；证据 `R49-*`。

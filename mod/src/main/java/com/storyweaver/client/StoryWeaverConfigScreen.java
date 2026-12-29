@@ -38,28 +38,29 @@ public class StoryWeaverConfigScreen extends Screen {
     private static final int C_ERR = 0xFFE07A5F;
 
     private static final String PRODUCT = "StoryWeaver · AI 导演";
-    private static final String[] TAB_TITLES = {"角色", "何时开口", "写作范围", "指令模式", "尊重整合包", "播报", "记忆神殿", "高级诊断"};
-    private static final String[] TAB_SUBS = {"ROLE", "VOICE", "WRITING", "COMMANDS", "PACK", "NARRATION", "MEMORY", "ADVANCED"};
-    private static final String[] TAB_HINTS = {
-            "选择 AI 以谁的口吻讲述、写任务；切换后下一次开口就是新口吻。",
-            "这里决定玩家聊天怎么回应；关闭后 AI 不自动回应。",
-            "作者原文永远只读；这里控制写任务书权限与奖励尺度。",
-            "允许 AI 使用游戏指令（默认关）；黑名单永远优先，FTB 仍必须走 FTB 工具。",
-            "让 AI 配合你的整合包，而不是把作者的任务书当草稿。",
-            "播报开关、语言、渠道与频率；超限时 AI 会安静下来等下次唤醒。",
-            "事件开关决定 AI 平时「听得到」什么。",
-            "平时不用动；连不上或想体检时再看这里（体检在 DSH 页）。"
-    };
     private static final String[] TAB_MORE = {
-            "角色卡、附加人格、保留标记：去 DSH 插件页「角色」改。",
-            "唤醒、间隔、新任务配额：去 DSH 插件页「何时开口」改。",
-            "自写支线、追加作者章、小奖励：去 DSH 插件页「写作范围」改。",
+            "",
+            "角色卡（含创哥）、试听、风格预设：去导演设置页「角色与风格」改。",
+            "唤醒、间隔、配额：去导演设置页「何时开口」改。",
+            "自写支线、追加作者章、理赔档位：去导演设置页「写作与奖励」改。",
             "白名单留空=除黑名单外都可；删除黑名单条目需再点一次保存确认。",
-            "地图查看、考据严格度：去 DSH 插件页「尊重整合包」改。",
-            "提示：语言与频道会影响 AI 播报；事件开关在「记忆神殿」页。",
-            "经验库学习与注入：去 DSH 插件页「记忆神殿」改。",
+            "地图查看、考据严格度：去导演设置页「尊重整合包」改。",
+            "提示：事件开关在「记忆神殿」页。",
+            "经验库学习、首次通读与重建：去导演设置页「记忆神殿」改。",
             ""
     };
+
+    private static String tabTitle(int i) {
+        return CatalogData.cats()[i].title;
+    }
+
+    private static String tabSub(int i) {
+        return CatalogData.cats()[i].subtitle;
+    }
+
+    private static String tabHint(int i) {
+        return CatalogData.cats()[i].hint;
+    }
 
     private static final int K_BOOL = 0, K_INT = 1, K_TEXT = 2, K_LIST = 3, K_SECRET = 4, K_CYCLE = 5, K_MULTI = 6;
     private static final int ROW_H = 22;
@@ -162,60 +163,25 @@ public class StoryWeaverConfigScreen extends Screen {
 
     private List<Row> rowsFor(int t) {
         List<Row> out = new ArrayList<>();
-        switch (t) {
-            case 0 -> { /* plugin-managed role card */ }
-            case 1 -> {
-                out.add(cycle("chat.responseMode", "玩家聊天回应方式",
-                        new String[]{"all", "prefix", "off"}, new String[]{"每条都回", "只回带前缀的", "不回"}));
-                out.add(text("chat.triggerPrefix", "触发前缀", 4));
-                out.add(list("chat.ignoredPlayers", "忽略的玩家名"));
-            }
-            case 2 -> {
-                out.add(cycle("ftb.writePermission", "AI 写任务书的权限",
-                        new String[]{"off", "ai_only", "all"},
-                        new String[]{"完全禁止", "仅 AI 自己的章", "任何章（作者章仍不可改）"}));
-                out.add(integer("rewards.maxPerQuest", "单个任务最多几个奖励", 1, 32));
-                out.add(integer("rewards.maxItemCount", "物品奖励最多叠多少", 1, 9999));
-                out.add(integer("rewards.maxXp", "经验点奖励上限", 1, 100000));
-                out.add(integer("rewards.maxXpLevels", "经验等级奖励上限", 1, 10000));
-                out.add(integer("rewards.maxRandomBonus", "随机额外奖励上限", 0, 9999));
-                out.add(cycle("rewards.autoclaimDefault", "奖励默认自动领取",
-                        new String[]{"default", "disabled", "enabled", "no_toast", "invisible"},
-                        new String[]{"按 FTB 默认", "关闭", "开启", "开启（无提示）", "静默开启"}));
-                out.add(list("rewards.itemWhitelist", "物品奖励白名单"));
-                out.add(list("rewards.itemBlacklist", "物品奖励黑名单"));
-            }
-            case 3 -> {
-                out.add(bool("commands.enabled", "允许 AI 使用游戏指令（默认关）"));
-                out.add(list("commands.whitelist", "允许的指令根命令（留空=除黑名单外都可）"));
-                out.add(list("commands.blacklist", "禁止的指令根命令"));
-            }
-            case 4 -> { /* plugin-managed pack respect */ }
-            case 5 -> {
-                out.add(bool("settings.narration", "AI 播报总开关"));
-                out.add(cycle("settings.language", "播报语言",
-                        new String[]{"zh_cn", "en_us"}, new String[]{"中文", "English"}));
-                out.add(multi("settings.channels", "播报方式",
-                        new String[]{"chat", "title"}, new String[]{"聊天栏", "屏幕标题"}));
-                out.add(integer("narration.cooldownSeconds", "两次播报最短间隔（秒）", 0, 3600));
-                out.add(integer("narration.maxPerMinute", "每分钟最多几条播报", 0, 100000));
-                out.add(bool("events.chat", "收集玩家聊天"));
-            }
-            case 6 -> {
-                for (int i = 0; i < EVENT_KEYS.length; i++) {
-                    out.add(bool(EVENT_KEYS[i], EVENT_LABELS[i]));
+        if (t >= 0 && t < CatalogData.cats().length) {
+            for (CatalogData.Item it : CatalogData.cats()[t].items) {
+                Row r;
+                switch (it.kind) {
+                    case "bool" -> r = bool(it.key, it.label);
+                    case "int" -> r = integer(it.key, it.label, it.min, it.max);
+                    case "list" -> r = list(it.key, it.label);
+                    case "secret" -> r = secret(it.key, it.label);
+                    case "enum" -> r = cycle(it.key, it.label, it.values, it.labels);
+                    case "multiselect" -> r = multi(it.key, it.label, it.values, it.labels);
+                    default -> r = text(it.key, it.label, 512);
                 }
-                out.add(integer("events.sampleMaxPerTypePerWindow", "同类事件采样上限（每条时间窗）", 0, 10000));
-                out.add(integer("events.sampleWindowSeconds", "采样时间窗（秒）", 5, 3600));
+                out.add(r);
             }
-            case 7 -> {
-                out.add(bool("host.autoStart", "进入世界时自动启动导演宿主"));
-                out.add(integer("host.port", "导演宿主端口", 1024, 65535));
-                out.add(text(KEY_HOST, "游戏桥接地址（host）", 64));
-                out.add(integer(KEY_PORT, "桥接端口（port）", 1024, 65535));
-                out.add(secret(KEY_TOKEN, "访问令牌（token）"));
-            }
-            default -> { }
+        }
+        if (t == 8) {
+            out.add(text(KEY_HOST, "游戏桥接地址（host）", 64));
+            out.add(integer(KEY_PORT, "桥接端口（port）", 1024, 65535));
+            out.add(secret(KEY_TOKEN, "访问令牌（token）"));
         }
         return out;
     }
@@ -295,13 +261,14 @@ public class StoryWeaverConfigScreen extends Screen {
         editRects.clear();
         editBoxes.clear();
 
-        boolean many = TAB_TITLES.length > 7;
-        int tabH = many ? 19 : 22;
-        int tabStep = many ? 20 : 26;
-        for (int i = 0; i < TAB_TITLES.length; i++) {
+        int tabCount = CatalogData.cats().length;
+        boolean many = tabCount > 7;
+        int tabH = many ? 17 : 22;
+        int tabStep = many ? 19 : 26;
+        for (int i = 0; i < tabCount; i++) {
             final int ti = i;
-            addRenderableWidget(new Tile(pad + 5, contentY + (many ? 4 : 5) + i * tabStep, sideW - 10, tabH,
-                    TAB_TITLES[i], TAB_SUBS[i], false, tab == i, true,
+            addRenderableWidget(new Tile(pad + 5, contentY + 5 + i * tabStep, sideW - 10, tabH,
+                    tabTitle(i), tabSub(i), false, tab == i, true,
                     () -> { tab = ti; scrollRow = 0; status = ""; rebuild(); }));
         }
 
@@ -385,11 +352,13 @@ public class StoryWeaverConfigScreen extends Screen {
 
         addRenderableWidget(new Tile(saveX, btnY, 92, 18, "保存并生效", null, true, false, false, this::savePressed));
         addRenderableWidget(new Tile(closeX, btnY, 48, 18, "关闭", null, false, false, false, this::onClose));
-        if (tab == 7) {
+        if (tab == 0) {
             StoryWeaverHost h = StoryWeaverHost.active();
             boolean running = h != null && h.isRunning();
-            int bw = Math.max(60, Math.min(96, closeX - 8 - (contentX + 4)));
-            addRenderableWidget(new Tile(contentX + 4, btnY, bw, 18,
+            int left = contentX + 4;
+            int avail = closeX - 8 - left;
+            int bw = running ? Math.max(56, Math.min(88, avail - 52)) : Math.max(60, Math.min(96, avail));
+            addRenderableWidget(new Tile(left, btnY, bw, 18,
                     running ? "打开宿主设置页" : "启动导演宿主", null, false, false, false, () -> {
                         try {
                             StoryWeaverMod.startHostAndOpen();
@@ -400,6 +369,14 @@ public class StoryWeaverConfigScreen extends Screen {
                         }
                         rebuild();
                     }));
+            if (running) {
+                addRenderableWidget(new Tile(left + bw + 4, btnY, 48, 18, "停止宿主", null, false, false, false, () -> {
+                    StoryWeaverHost.stopActive();
+                    status = "已停止导演宿主";
+                    statusColor = C_OK;
+                    rebuild();
+                }));
+            }
         }
     }
 
@@ -458,7 +435,7 @@ public class StoryWeaverConfigScreen extends Screen {
         // convert raw row values to typed patches
         Map<String, Object> patch = new LinkedHashMap<>();
         Map<String, String> labelByKey = new LinkedHashMap<>();
-        for (int t = 0; t < TAB_TITLES.length; t++) {
+        for (int t = 0; t < CatalogData.cats().length; t++) {
             for (Row r : rowsFor(t)) {
                 labelByKey.put(r.key, r.label);
                 if (r.key.startsWith("__")) continue;
@@ -579,9 +556,11 @@ public class StoryWeaverConfigScreen extends Screen {
 
     private List<String> hintLines() {
         List<String> lines = new ArrayList<>();
-        lines.add(TAB_HINTS[tab]);
+        lines.add(tabHint(tab));
         String more = TAB_MORE[tab];
-        if (tab == 7) {
+        if (tab == 0) {
+            lines.add("导演宿主：" + StoryWeaverMod.hostStatusText() + " · 模型与 API 在导演设置页填写");
+        } else if (tab == 8) {
             boolean up = StoryWeaverMod.bridge() != null;
             lines.add("宿主：" + StoryWeaverMod.hostStatusText() + " · 桥接："
                     + (up ? StoryWeaverConfig.BRIDGE_HOST.get() + ":" + StoryWeaverConfig.BRIDGE_PORT.get() : "未启动"));
@@ -617,7 +596,7 @@ public class StoryWeaverConfigScreen extends Screen {
         diamond(g, contentX, contentBottom - 1, C_GOLD);
         diamond(g, contentRight - 1, contentBottom - 1, C_GOLD);
 
-        String title = TAB_TITLES[tab] + "  ·  " + TAB_SUBS[tab];
+        String title = tabTitle(tab) + "  ·  " + tabSub(tab);
         g.drawString(font, title, contentX + 16, contentY + 9, C_GOLD, false);
         g.fill(contentX + 16, contentY + 23, contentRight - 16, contentY + 24, 0xFF8A6A2E);
         g.fill(contentX + 16, contentY + 24, contentRight - 16, contentY + 25, 0x383A2E1F);

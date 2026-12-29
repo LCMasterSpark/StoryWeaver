@@ -175,7 +175,12 @@ async function main() {
     const summary = JSON.parse(fs.readFileSync(path.join(hostDir, summaryFile), 'utf8'));
     check('api summary has wakes/lastWake/steps', summary.wakes >= 1 && summary.lastWake && summary.lastWake.steps === 2 && summary.lastWake.limitReached === false);
     check('ui.html served', (await (await fetch(base + '/')).text()).includes('STORYWEAVER'));
-    check('ui.html has the command-mode page', (await (await fetch(base + '/')).text()).includes('指令模式'));
+    const uiHtml = await (await fetch(base + '/')).text();
+    check('ui.html is driven by the shared catalog', uiHtml.includes('/api/catalog') && uiHtml.includes('保存并生效'));
+    const catRes = await (await fetch(base + '/api/catalog')).json();
+    const cmdCat = (catRes.categories || []).find((c) => c.id === 'commands');
+    check('host serves the shared catalog with the command-mode page', catRes.ok === true && (catRes.categories || []).length === 9 && !!cmdCat && cmdCat.title === '指令模式');
+    check('host catalog includes the role cards (incl. chuangge)', Array.isArray(catRes.roles) && catRes.roles.length === 8 && catRes.roles.some((r) => r.id === 'chuangge'));
     check('run_command tool registered', host.tools instanceof Map
       ? host.tools.has('storyweaver_run_command')
       : Boolean(host.tools && host.tools.storyweaver_run_command));

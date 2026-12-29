@@ -20,7 +20,7 @@ OUT = ROOT / 'mod' / 'build' / 'host' / 'storyweaver-host.zip'
 LIB_FILES = [
     'modtools.js', 'ftbguide.js', 'snapshots.js', 'waker.js', 'api-host.js', 'qualitygate.js', 'stylegate.js',
     'roles.js', 'narration.js', 'codex.js', 'memory.js', 'learning.js', 'recall.js',
-    'metrics.js', 'r44.js', 'presets.js',
+    'metrics.js', 'r44.js', 'presets.js', 'catalog.js',
 ]
 
 def find_node(explicit=None):

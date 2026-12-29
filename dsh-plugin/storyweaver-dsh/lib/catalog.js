@@ -58,7 +58,22 @@ export const DEFAULT_COMMAND_BLACKLIST = [
 /** The single source of truth for player-facing setting names, defaults and explanations. */
 export const CATALOG = [
   {
-    id: 'role', title: '角色', subtitle: '谁在陪你说话', hint: '选择 AI 以谁的口吻讲述、播报与写任务；切换后下一次开口就是新口吻。',
+    id: 'connection', title: '连接与模型', subtitle: '连上游戏与模型', hint: '先把游戏和模型接上：游戏桥接、自己填 API 还是用 DSH 会话；这里有测试连接与独立宿主状态。',
+    items: [
+      text('modUrl', '游戏桥接地址', 'http://127.0.0.1:25585', '连接游戏内「StoryWeaver · AI 导演」服务的位置；默认本机。'),
+      { key: 'token', surface: 'plugin', kind: 'secret', label: '连接口令', def: '', desc: '留空则自动读取游戏配置里的口令；只有你改过端口或口令时才需填写。' },
+      enumOf('modelSource', '谁在思考 AI', 'dsh', [opt('dsh', 'DeepSeek Harness 会话（默认）'), opt('api', '自己填 API（OpenAI 兼容）')], '用 DSH 内置会话驱动 AI，还是填自己的 API Key 直连模型服务。选「自己填 API」后填好下面几项，再点「测试 AI 连接」。'),
+      text('apiBaseUrl', 'API 地址（OpenAI 兼容）', 'https://api.deepseek.com/v1', '填写模型服务的接口地址，通常以 /v1 结尾。'),
+      text('apiModel', 'API 模型名称', 'deepseek-chat', '服务商文档里的模型名，例如 deepseek-chat。'),
+      { key: 'apiKey', surface: 'plugin', kind: 'secret', label: 'API Key（写后不回显）', def: '', desc: '自己填写的模型服务密钥；留空则不启用 API 模式。密钥只保存本机，不会回显在设置页或诊断里。' },
+      int('apiTimeoutSeconds', 'API 请求超时（秒）', 60, 5, 300, '一次模型调用最多等多久；超时会以人话提示并跳过本轮。'),
+      int('apiMaxSteps', '每轮唤醒最多问模型几次', 8, 1, 32, '一次唤醒里模型最多来回几次工具调用；到达上限就结束本轮。'),
+      bool('host.autoStart', '进入世界时自动启动导演宿主', true, '进入世界后自动释放并启动导演宿主，不需要手动点。', 'mod'),
+      int('host.port', '导演宿主端口', 25584, 1024, 65535, '导演宿主的本机端口，默认 25584，一般不用改。', 'mod'),
+    ],
+  },
+  {
+    id: 'role', title: '角色与风格', subtitle: '谁在陪你说话', hint: '选择 AI 以谁的口吻讲述、播报与写任务；切换后下一次开口就是新口吻。附带角色卡、试听与一键风格预设。',
     items: [
       enumOf('styleRole', '角色卡', 'firekeeper', ROLE_OPTIONS, '决定 AI 的性格、口吻与写作风格；默认防火女（按《黑暗之魂3》防火女的气质）。'),
       text('persona', '附加人格 / 偏好', '', '写一句你希望它记住的说话偏好（留空则只用角色卡）。'),
@@ -66,10 +81,12 @@ export const CATALOG = [
     ],
   },
   {
-    id: 'voice', title: '何时开口', subtitle: '什么动静叫醒它、多久说一次', hint: '这里决定 AI 什么时候醒来、玩家聊天怎么回应。',
+    id: 'voice', title: '何时开口', subtitle: '什么动静叫醒它、多久说一次', hint: '这里决定 AI 什么时候醒来、多久听一次游戏、玩家聊天怎么回应。',
     items: [
       bool('wakerEnabled', '允许 AI 被游戏事件唤醒', true, '关闭后 AI 不再自动醒来，也不会主动播报或写任务。'),
       multi('wakeTypes', '哪些动静会叫醒 AI', WAKE_OPTIONS.map((o) => o.value), WAKE_OPTIONS, '勾选会唤醒 AI 的事件类型。'),
+      int('pollMs', '监听事件的间隔（毫秒）', 5000, 500, 60000, '数字越小反应越快，但请求也更频繁。'),
+      int('minWakeIntervalMs', '最短唤醒间隔（毫秒）', 30000, 0, 3600000, '两次自动唤醒之间至少间隔这么久。'),
       int('dialogueMinIntervalSeconds', '对话最短间隔（秒）', 0, 0, 3600, '玩家连续说话时，AI 至少隔这么久才再回应（0=不限制）。'),
       int('newTaskCooldownSeconds', '新任务冷却（秒）', 120, 0, 86400, '两次自动写新章节之间至少间隔。'),
       int('maxNewTasksPerWake', '每次唤醒最多写几章', 2, 0, 20, '一次唤醒里 AI 最多新开几章。'),
@@ -80,7 +97,7 @@ export const CATALOG = [
     ],
   },
   {
-    id: 'writing', title: '写作范围', subtitle: 'AI 能写什么、奖励给多大', hint: '作者原文永远只读；这里控制 AI 新写支线、向作者章追加节点与奖励尺度。',
+    id: 'writing', title: '写作与奖励', subtitle: 'AI 能写什么、奖励给多大', hint: '作者原文永远只读；这里控制 AI 新写支线、向作者章追加节点与奖励尺度（含「理赔」档位）。',
     items: [
       bool('writeAiChapters', '允许 AI 自己写支线章节', true, '关闭后 AI 只能在作者章节下追加，不再开新章。'),
       bool('appendAuthorMain', '允许在作者主线章节追加节点', true, '关闭后不能在作者主线章节末尾追加可选子节点。'),
@@ -111,7 +128,6 @@ export const CATALOG = [
     items: [
       bool('mapViewEnabled', '允许 AI 查看整合包任务地图', true, '关闭后 AI 不能翻任务书与章节列表，只能靠世界书与记忆，避免提前看全图。'),
       enumOf('loreStrictness', '考据严格度', 'standard', [opt('strict', '严格：只用已装模组与已解锁资料'), opt('standard', '标准'), opt('loose', '宽松：允许少量氛围发挥')], 'AI 写剧情与任务时对整合包设定有多谨慎。'),
-      bool('codexAutoBuild', '首次通读后自动建立世界书', true, '让 AI 读完作者任务书后自动整理世界书与剧情书（可重建）。'),
     ],
   },
   {
@@ -126,30 +142,21 @@ export const CATALOG = [
     ],
   },
   {
-    id: 'memory', title: '记忆神殿', subtitle: 'AI 记住什么、听哪些事件', hint: '经验库让 AI 记住你的偏好与踩过的坑；事件开关决定它平时「听得到」什么。',
+    id: 'memory', title: '记忆神殿', subtitle: 'AI 记住什么、听哪些事件', hint: '经验库让 AI 记住你的偏好与踩过的坑；首次通读建世界书也在这一页；事件开关决定它平时「听得到」什么。',
     items: [
       bool('learningEnabled', '让 AI 从经历里总结经验', true, '开启后 AI 会把偏好、踩坑与套路记入经验库，下次唤醒时参考。'),
       int('learningMaxEntries', '经验库最多记多少条', 80, 1, 500, '超过上限时淘汰最不重要/最旧的条目。'),
       int('learningInjectLimit', '每次唤醒最多注入几条经验', 5, 0, 30, '每次唤醒时最多带上几条相关经验。'),
+      bool('codexAutoBuild', '首次通读后自动建立世界书', true, '让 AI 读完作者任务书后自动整理世界书与剧情书（可重建）。'),
       ...EVENT_ITEMS,
       int('events.sampleMaxPerTypePerWindow', '同类事件采样上限（每条时间窗）', 30, 0, 10000, '高频事件在时间窗内每种最多记录几条。', 'mod'),
       int('events.sampleWindowSeconds', '采样时间窗（秒）', 60, 5, 3600, '高频事件采样的时间窗长度。', 'mod'),
     ],
   },
   {
-    id: 'advanced', title: '高级诊断', subtitle: '连接、数据目录与排错', hint: '平时不用动；连不上游戏或想看 AI 状态时再打开这里。',
+    id: 'advanced', title: '高级与诊断', subtitle: '数据目录与排错', hint: '平时不用动；连不上游戏、看世界数据或导出诊断时再打开这里。',
     items: [
-      text('modUrl', '游戏桥接地址', 'http://127.0.0.1:25585', '桌面插件连接游戏内「StoryWeaver · AI 导演」服务的位置；默认本机。'),
-      { key: 'token', surface: 'plugin', kind: 'secret', label: '连接口令', def: '', desc: '留空则自动读取游戏配置里的口令；只有你改过端口或口令时才需填写。' },
-      enumOf('modelSource', '谁在思考 AI', 'dsh', [opt('dsh', 'DeepSeek Harness 会话（默认）'), opt('api', '自己填 API（OpenAI 兼容）')], '用 DSH 内置会话驱动 AI，还是填自己的 API Key 直连模型服务。选「自己填 API」后填好下面三项，再点「测试 AI 连接」。'),
-      text('apiBaseUrl', 'API 地址（OpenAI 兼容）', 'https://api.deepseek.com/v1', '填写模型服务的接口地址，通常以 /v1 结尾。'),
-      text('apiModel', 'API 模型名称', 'deepseek-chat', '服务商文档里的模型名，例如 deepseek-chat 或 gpt-4o-mini。'),
-      { key: 'apiKey', surface: 'plugin', kind: 'secret', label: 'API Key（写后不回显）', def: '', desc: '自己填写的模型服务密钥；留空则不启用 API 模式。密钥只保存本机，不会回显在设置页、目录或诊断里。' },
-      int('apiTimeoutSeconds', 'API 请求超时（秒）', 60, 5, 300, '一次模型调用最多等多久；超时会以人话提示并跳过本轮。'),
-      int('apiMaxSteps', '每轮唤醒最多问模型几次', 8, 1, 32, '一次唤醒里模型最多来回几次工具调用；到达上限就结束本轮。'),
       text('runDir', '整合包运行目录', '', '游戏 run 目录（里面有 config/storyweaver-common.toml）；填了才能读写剧情书与做快照。'),
-      int('pollMs', '监听事件的间隔（毫秒）', 5000, 500, 60000, '数字越小反应越快，但请求也更频繁。'),
-      int('minWakeIntervalMs', '最短唤醒间隔（毫秒）', 30000, 0, 3600000, '两次自动唤醒之间至少间隔这么久。'),
       int('qualityGateRetries', '质量门被拒后最多重写几次', 2, 0, 10, 'AI 写的章节不过质量门时，最多自动重写几次。'),
     ],
   },

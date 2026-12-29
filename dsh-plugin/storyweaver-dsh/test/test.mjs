@@ -798,7 +798,7 @@ function makeClient() {
 {
   const { CATALOG, catalogFor, catalogDefaults, catalogItem } = await import('../lib/catalog.js');
   const { ROLES } = await import('../lib/roles.js');
-  check('R42/R49 catalog has eight player-facing categories', CATALOG.length === 8 && CATALOG.map((c) => c.id).join(',') === 'role,voice,writing,commands,pack,narration,memory,advanced', CATALOG.map((c) => c.id));
+  check('R42/R49/R50 catalog has nine player-facing categories', CATALOG.length === 9 && CATALOG.map((c) => c.id).join(',') === 'connection,role,voice,writing,commands,pack,narration,memory,advanced', CATALOG.map((c) => c.id));
   const flat = CATALOG.flatMap((c) => c.items);
   const keys = flat.map((it) => it.key);
   check('R42 catalog keys are unique and every item has label/desc', new Set(keys).size === keys.length && flat.every((it) => it.label && it.desc && it.surface), { n: keys.length });

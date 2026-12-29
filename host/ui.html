@@ -18,10 +18,11 @@ nav button.on { border-color:var(--gold); background:#2b231c; color:var(--gold2)
 main { flex:1; min-width:0; }
 .card { background:var(--panel); border:1px solid var(--line); border-radius:4px; padding:16px 18px; margin-bottom:14px; }
 .card h2 { margin:0 0 10px; font-size:16px; color:var(--gold2); font-family:Georgia,serif; font-weight:normal; }
+.hint { color:var(--muted); font-size:13px; margin:-4px 0 12px; }
 .row { display:flex; gap:12px; align-items:flex-start; padding:6px 0; border-bottom:1px dashed #2c2731; }
 .row:last-child { border-bottom:0; }
 .row label { width:210px; flex:none; color:var(--text); font-size:14px; }
-.row .desc { color:var(--muted); font-size:12px; margin-top:2px; }
+.row .desc { color:var(--muted); font-size:12px; margin-top:2px; font-weight:normal; }
 .row .ctl { flex:1; }
 input[type=text], input[type=number], input[type=password], select, textarea { background:#151318; color:var(--text); border:1px solid var(--line); border-radius:2px; padding:5px 7px; font:inherit; min-width:60px; max-width:100%; }
 input[type=text], input[type=password], textarea, select { width:100%; }
@@ -36,8 +37,14 @@ button.act:disabled { opacity:.5; cursor:default; }
 pre { background:#121014; border:1px solid var(--line); padding:10px; overflow:auto; font-size:12px; max-height:320px; white-space:pre-wrap; }
 .list-item { padding:9px 10px; border:1px solid var(--line); margin-bottom:8px; border-radius:3px; display:flex; gap:10px; align-items:center; justify-content:space-between; }
 .list-item .meta { color:var(--muted); font-size:12px; }
-.chips { display:flex; flex-wrap:wrap; gap:10px; }
+.chips { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.chip { display:inline-flex; align-items:center; gap:4px; background:#2a252e; border:1px solid var(--line); padding:2px 6px; border-radius:3px; font-size:13px; }
+.chip button { background:none; border:0; color:var(--err); cursor:pointer; font-size:13px; padding:0 2px; }
+.chips input[type=text] { width:160px; }
 .chips label { width:auto; display:flex; gap:5px; align-items:center; }
+.rolecard { background:var(--panel2); border:1px solid var(--line); border-radius:4px; padding:10px 12px; margin-top:10px; }
+.rolecard .name { color:var(--gold2); font-weight:bold; }
+.aud { margin-top:6px; padding:6px 8px; background:#121014; border-left:3px solid var(--gold); font-size:13px; }
 </style>
 </head>
 <body>
@@ -50,252 +57,328 @@ pre { background:#121014; border:1px solid var(--line); padding:10px; overflow:a
   <main id="panel"></main>
 </div>
 <script>
-const TABS = [
-  ['status', '状态与向导'],
-  ['role', '角色与风格'],
-  ['voice', '何时开口'],
-  ['writing', '写作与奖励'],
-  ['commands', '指令模式'],
-  ['pack', '尊重整合包'],
-  ['speak', '播报与记忆'],
-  ['adv', '高级与连接'],
-];
-const ROLE_OPTS = [['firekeeper','防火女（默认，魂三风格）'],['hearth','炉边陪伴'],['watcher','守夜人（并长线史诗）'],['hardcore','硬核挑战'],['webnovel','网文系统风'],['dev','DEV（调试）'],['blank','空角色（自定义起点）'],['chuangge','创哥']];
-const F = {
-  status: [],
-  role: [
-    { n: '风格角色卡', k: 'styleRole', t: 'select', o: ROLE_OPTS },
-    { n: '附加人格 / 偏好', k: 'persona', t: 'textarea', d: '留空则只用角色卡本身' },
-    { n: '保留 [DS] 等特殊标记', k: 'keepSpecialTags', t: 'bool', d: '默认关：自动清洗掉调试标签并加 [DS] 前缀' },
-  ],
-  voice: [
-    { n: '正在唤醒与播报', k: 'wakerEnabled', t: 'bool' },
-    { n: '唤醒事件', k: 'wakeTypes', t: 'checks', o: [['player_join','玩家加入'],['player_leave','玩家离开'],['player_death','玩家倒下'],['advancement','达成进度'],['quest_completed','完成任务'],['player_message','玩家直接对 AI 说话']] },
-    { n: '轮询间隔（毫秒）', k: 'pollMs', t: 'int' },
-    { n: '两次唤醒最小间隔（毫秒）', k: 'minWakeIntervalMs', t: 'int' },
-    { n: '连续对话最小间隔（秒）', k: 'dialogueMinIntervalSeconds', t: 'int' },
-    { n: '新任务冷却（秒）', k: 'newTaskCooldownSeconds', t: 'int' },
-    { n: '一次唤醒最多新章', k: 'maxNewTasksPerWake', t: 'int' },
-    { n: '每小时最多新章', k: 'maxNewTasksPerHour', t: 'int' },
-  ],
-  writing: [
-    { n: 'AI 自写支线章节', k: 'writeAiChapters', t: 'bool' },
-    { n: '向作者主线章节追加可选节点', k: 'appendAuthorMain', t: 'bool' },
-    { n: '向作者支线章节追加可选节点', k: 'appendAuthorSide', t: 'bool' },
-    { n: '追加节点允许小奖励', k: 'appendRewardsEnabled', t: 'bool' },
-    { n: '奖励幅度档位', k: 'rewardRulePreset', t: 'select', o: [['none','克制（不给额外奖励）'],['standard','标准'],['generous','丰厚'],['strict','严格'],['claim','理赔']] },
-    { n: '任务书写入权限（游戏内）', k: 'mod.ftb.writePermission', t: 'select', o: [['off','关闭（AI 只读任务书）'],['ai_only','仅 AI 自己的章（默认）'],['all','允许 AI 改作者原章（危险）']] },
-    { n: '单任务最多奖励数', k: 'mod.rewards.maxPerQuest', t: 'int' },
-    { n: '单个物品奖励上限', k: 'mod.rewards.maxItemCount', t: 'int' },
-    { n: '单个奖励最大经验', k: 'mod.rewards.maxXp', t: 'int' },
-    { n: '单个奖励最大经验等级', k: 'mod.rewards.maxXpLevels', t: 'int' },
-    { n: '随机奖励额外上限', k: 'mod.rewards.maxRandomBonus', t: 'int' },
-    { n: '奖励自动领取', k: 'mod.rewards.autoclaimDefault', t: 'select', o: [['default','默认'],['disabled','关'],['enabled','开'],['no_toast','开（无弹窗）'],['invisible','开（隐藏）']] },
-    { n: '奖励物品白名单（留空=不限）', k: 'mod.rewards.itemWhitelist', t: 'csv' },
-    { n: '奖励物品黑名单', k: 'mod.rewards.itemBlacklist', t: 'csv' },
-  ],
-  commands: [
-    { n: '允许 AI 执行游戏指令（默认关）', k: 'mod.commands.enabled', t: 'bool', d: '开启后 AI 可用「执行指令」工具运行服务器指令；默认关闭' },
-    { n: '指令白名单（留空 = 不限制）', k: 'mod.commands.whitelist', t: 'clist', d: '非空时只允许名单里的指令名；黑名单优先' },
-    { n: '指令黑名单（直接拒绝）', k: 'mod.commands.blacklist', t: 'clist', d: '命中黑名单的指令直接拒绝、不再询问；删除条目前会要求确认；ftbquests/ftbteams 永远禁止' },
-  ],
-  pack: [
-    { n: '允许 AI 查看任务地图', k: 'mapViewEnabled', t: 'bool' },
-    { n: '考据严格度', k: 'loreStrictness', t: 'select', o: [['strict','严格：只用已安装整合包的物品/模组'],['standard','标准（默认）'],['loose','宽松：允许虚构']] },
-  ],
-  speak: [
-    { n: 'AI 播报总开关（静音）', k: 'mod.settings.narration', t: 'bool' },
-    { n: '播报语言', k: 'mod.settings.language', t: 'select', o: [['zh_cn','中文'],['en_us','English']] },
-    { n: '播报方式', k: 'mod.settings.channels', t: 'checks', o: [['chat','聊天栏'],['title','屏幕标题']] },
-    { n: '玩家聊天回应方式', k: 'mod.chat.responseMode', t: 'select', o: [['prefix','只回带前缀的（默认）'],['all','所有聊天都回'],['off','不回']] },
-    { n: '触发前缀', k: 'mod.chat.triggerPrefix', t: 'text' },
-    { n: '忽略的玩家名', k: 'mod.chat.ignoredPlayers', t: 'csv' },
-    { n: '播报冷却（秒）', k: 'mod.narration.cooldownSeconds', t: 'int' },
-    { n: '每分钟最多播报', k: 'mod.narration.maxPerMinute', t: 'int' },
-    { n: '经验库学习', k: 'learningEnabled', t: 'bool' },
-    { n: '每轮注入经验条数', k: 'learningInjectLimit', t: 'int' },
-    { n: '经验库条目上限', k: 'learningMaxEntries', t: 'int' },
-    { n: '首次进世界自动通读并建世界书', k: 'codexAutoBuild', t: 'bool' },
-  ],
-  adv: [
-    { n: '游戏内桥接地址', k: 'modUrl', t: 'text' },
-    { n: 'AI 接口地址（OpenAI 兼容）', k: 'apiBaseUrl', t: 'text', d: '例如 https://api.deepseek.com/v1' },
-    { n: '模型名称', k: 'apiModel', t: 'text' },
-    { n: 'API Key（写后不回显，留空=保持原样）', k: 'apiKey', t: 'password' },
-    { n: 'API 超时（秒）', k: 'apiTimeoutSeconds', t: 'int' },
-    { n: '单次唤醒最多请求步数', k: 'apiMaxSteps', t: 'int' },
-  ],
-};
-const state = { tab: 'status', settings: {}, modCfg: {}, status: null, scan: null, msg: '', msgCls: '', diag: '', jar: '' };
-const gv = (k, src) => { if (k.startsWith('mod.')) { const mk = k.slice(4); return state.modCfg[mk] !== undefined ? state.modCfg[mk] : ''; } return src[k]; };
-const setv = (k, v, dst) => { if (k.startsWith('mod.')) state.newMod[k.slice(4)] = v; else state.newHost[k] = v; };
-async function post(path, body) { const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }); return await r.json(); }
-async function load() {
-  state.newHost = {}; state.newMod = {};
-  const [settings, status] = await Promise.all([fetch('/api/settings').then(r => r.json()), fetch('/api/status').then(r => r.json()).catch(() => null)]);
-  if (settings.ok) { state.settings = settings.value || {}; state.modCfg = settings.modConfig || {}; state.jar = settings.jar || ''; }
-  state.status = status;
-  document.getElementById('ver').textContent = (settings.version || '0.4.0-beta');
-  render();
+const state = { cats: [], roles: [], settings: {}, modCfg: {}, status: null, jar: '', tab: 'connection', newHost: {}, newMod: {}, msg: '', msgCls: '', scan: null, diag: '', audition: '' };
+const EXTRA = [['setup', '向导'], ['manage', '管理']];
+const get = (u) => fetch(u).then((r) => r.json());
+const post = (u, b) => fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b || {}) }).then((r) => r.json());
+function items() { const out = []; for (const c of state.cats) for (const it of c.items || []) out.push(it); return out; }
+function cat(id) { return state.cats.find((c) => c.id === id); }
+function orig(it) { return it.surface === 'mod' ? state.modCfg[it.key] : state.settings[it.key]; }
+function val(it) {
+  if (it.surface === 'mod') return state.newMod[it.key] !== undefined ? state.newMod[it.key] : state.modCfg[it.key];
+  return state.newHost[it.key] !== undefined ? state.newHost[it.key] : state.settings[it.key];
 }
-function renderRow(f) {
-  const div = document.createElement('div'); div.className = 'row';
-  const lab = document.createElement('label'); lab.innerHTML = f.n + (f.d ? '<div class="desc">' + f.d + '</div>' : '');
-  const ctl = document.createElement('div'); ctl.className = 'ctl';
-  let c = gv(f.k, state.settings);
-  function el(tag, attrs) { const e = document.createElement(tag); for (const [a, v] of Object.entries(attrs || {})) { if (a === 'class') e.className = v; else if (a === 'type') e.type = v; else e[a] = v; } return e; }
-  if (f.t === 'bool') {
-    const ch = el('input', { type: 'checkbox' }); ch.checked = c === true || c === 'true' || c === undefined && state.settings[f.k] === true;
-    if (!f.k.startsWith('mod.') && c === undefined) ch.checked = state.settings[f.k] === true;
-    ch.onchange = () => setv(f.k, ch.checked);
-    ctl.appendChild(ch);
-  } else if (f.t === 'select') {
+function setVal(it, v) { if (it.surface === 'mod') state.newMod[it.key] = v; else state.newHost[it.key] = v; }
+function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+async function load(note) {
+  const [catRes, setRes, st] = await Promise.all([get('/api/catalog'), get('/api/settings'), get('/api/status').catch(() => null)]);
+  state.cats = catRes.categories || [];
+  state.roles = catRes.roles || [];
+  state.settings = setRes.value || {};
+  state.modCfg = setRes.modConfig || {};
+  state.jar = setRes.jar || '';
+  state.status = st;
+  state.newHost = {}; state.newMod = {};
+  document.getElementById('ver').textContent = (setRes.version || catRes.version || '');
+  if (note) { state.msg = note; state.msgCls = 'ok'; } else render();
+}
+function el(tag, attrs, children) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === 'class') e.className = v;
+    else if (k === 'text') e.textContent = v;
+    else if (k === 'html') e.innerHTML = v;
+    else e[k] = v;
+  }
+  for (const c of children || []) if (c != null) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+  return e;
+}
+function statusRow(label, text, ok) {
+  return el('div', { class: 'row' }, [el('label', { text: label }), el('div', { class: 'ctl ' + (ok === true ? 'ok' : ok === false ? 'err' : ''), text })]);
+}
+function renderControl(it) {
+  const ctl = el('div', { class: 'ctl' });
+  const cur = val(it);
+  if (it.kind === 'bool') {
+    const ch = el('input', { type: 'checkbox' }); ch.checked = cur === true || cur === 'true';
+    ch.onchange = () => setVal(it, ch.checked); ctl.appendChild(ch);
+  } else if (it.kind === 'enum') {
     const s = el('select');
-    for (const [v, n] of f.o) { const op = el('option'); op.value = v; op.textContent = n; s.appendChild(op); }
-    s.value = String(c ?? '');
-    s.onchange = () => setv(f.k, s.value);
+    for (const o of it.options || []) s.appendChild(el('option', { value: String(o.value), text: o.label }));
+    s.value = String(cur == null ? '' : cur);
+    s.onchange = () => { setVal(it, s.value); if (it.key === 'styleRole') render(); };
     ctl.appendChild(s);
-  } else if (f.t === 'textarea') {
-    const t = el('textarea'); t.value = String(c ?? ''); t.oninput = () => setv(f.k, t.value);
-    ctl.appendChild(t);
-  } else if (f.t === 'int') {
-    const i = el('input', { type: 'number' }); i.value = c === undefined || c === '' ? '' : String(c); i.oninput = () => setv(f.k, i.value === '' ? undefined : Number(i.value));
+  } else if (it.kind === 'int') {
+    const i = el('input', { type: 'number' }); i.min = it.min != null ? it.min : ''; i.max = it.max != null ? it.max : '';
+    i.value = cur === undefined || cur === '' ? '' : String(cur);
+    i.oninput = () => setVal(it, i.value === '' ? undefined : Number(i.value));
     ctl.appendChild(i);
-  } else if (f.t === 'password') {
-    const i = el('input', { type: 'password' }); i.value = ''; i.placeholder = c ? '已保存（留空则保持不变）' : '还没有填写 API Key'; i.oninput = () => setv(f.k, i.value);
+  } else if (it.kind === 'secret') {
+    const i = el('input', { type: 'password' });
+    i.placeholder = cur || state.settings[it.key] ? '已保存（留空则保持不变）' : (it.key === 'apiKey' ? '还没有填 API Key' : it.desc || '');
+    i.oninput = () => { if (i.value.trim()) setVal(it, i.value.trim()); else delete state.newHost[it.key]; };
     ctl.appendChild(i);
-  } else if (f.t === 'csv') {
-    const i = el('input', { type: 'text' }); i.value = Array.isArray(c) ? c.join(', ') : String(c ?? ''); i.oninput = () => setv(f.k, i.value.split(',').map(x => x.trim()).filter(Boolean));
-    ctl.appendChild(i);
-  } else if (f.t === 'clist') {
+  } else if (it.kind === 'multiselect') {
     const box = el('div', { class: 'chips' });
-    const cur = Array.isArray(c) ? c.slice() : [];
-    for (const cmd of cur) {
-      const chip = el('span'); chip.textContent = '/' + cmd;
-      const x = el('button', { type: 'button' }); x.textContent = '×';
-      x.onclick = () => {
-        if (f.k === 'mod.commands.blacklist' && !window.confirm('确认从黑名单移除「/' + cmd + '」？移除后 AI 就能执行 /' + cmd + ' 了。')) return;
-        setv(f.k, cur.filter(v => v !== cmd)); render();
+    const arr = Array.isArray(cur) ? cur.slice() : [];
+    for (const o of it.options || []) {
+      const lb = el('label'); const ch = el('input', { type: 'checkbox' }); ch.checked = arr.includes(o.value);
+      ch.onchange = () => {
+        let v = Array.isArray(val(it)) ? val(it).slice() : [];
+        if (ch.checked) { if (!v.includes(o.value)) v.push(o.value); } else v = v.filter((x) => x !== o.value);
+        setVal(it, v);
       };
-      chip.appendChild(x); box.appendChild(chip);
-    }
-    const inp = el('input', { type: 'text' }); inp.placeholder = '输入指令名，回车添加';
-    const add = () => {
-      const t = inp.value.trim().toLowerCase().replace(/^\/+/, '');
-      if (!t) return;
-      const arr = cur.slice(); if (!arr.includes(t)) arr.push(t); setv(f.k, arr); render();
-    };
-    inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } };
-    const btn = el('button', { type: 'button' }); btn.textContent = '添加'; btn.onclick = add;
-    box.appendChild(inp); box.appendChild(btn); ctl.appendChild(box);
-  } else if (f.t === 'checks') {
-    const box = el('div', { class: 'chips' });
-    const cur = Array.isArray(c) ? c.slice() : [];
-    for (const [v, n] of f.o) {
-      const lb = el('label'); const ch = el('input', { type: 'checkbox' }); ch.checked = cur.includes(v);
-      ch.onchange = () => { let arr = Array.isArray(state.newHost[f.k]) ? state.newHost[f.k].slice() : (Array.isArray(gv(f.k, state.settings)) ? gv(f.k, state.settings).slice() : []); if (ch.checked) { if (!arr.includes(v)) arr.push(v); } else arr = arr.filter(x => x !== v); setv(f.k, arr); };
-      lb.appendChild(ch); lb.appendChild(document.createTextNode(n)); box.appendChild(lb);
+      lb.appendChild(ch); lb.appendChild(document.createTextNode(o.label)); box.appendChild(lb);
     }
     ctl.appendChild(box);
+  } else if (it.kind === 'list' && (it.key === 'commands.whitelist' || it.key === 'commands.blacklist')) {
+    const box = el('div', { class: 'chips' });
+    const arr = Array.isArray(cur) ? cur.slice() : String(cur || '').split(',').map((x) => x.trim()).filter(Boolean);
+    for (const cmd of arr) {
+      const del = el('button', { type: 'button', text: '×', title: '移除' });
+      del.onclick = () => {
+        if (it.key === 'commands.blacklist' && !window.confirm('确认从黑名单移除「/' + cmd + '」？移除后 AI 就能执行 /' + cmd + ' 了。')) return;
+        setVal(it, arr.filter((x) => x !== cmd)); render();
+      };
+      box.appendChild(el('span', { class: 'chip' }, ['/' + cmd, del]));
+    }
+    const inp = el('input', { type: 'text' }); inp.placeholder = '输入指令名，回车添加';
+    const add = () => { const t = inp.value.trim().toLowerCase().replace(/^\/+/, ''); if (!t) return; const a = arr.slice(); if (!a.includes(t)) a.push(t); setVal(it, a); render(); };
+    inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } };
+    const btn = el('button', { type: 'button', class: 'act', text: '添加' }); btn.onclick = add;
+    box.appendChild(inp); box.appendChild(btn); ctl.appendChild(box);
+  } else if (it.kind === 'list' || it.kind === 'text' || it.kind === 'persona') {
+    if (it.kind === 'persona') {
+      const t = el('textarea'); t.value = String(cur == null ? '' : cur); t.placeholder = '留空则只用角色卡本身';
+      t.oninput = () => setVal(it, t.value); ctl.appendChild(t);
+    } else {
+      const i = el('input', { type: 'text' });
+      i.value = Array.isArray(cur) ? cur.join(', ') : String(cur == null ? '' : cur);
+      i.placeholder = it.key === 'commands.whitelist' ? '留空 = 除黑名单外都允许' : '';
+      i.oninput = () => setVal(it, it.kind === 'list' ? i.value.split(',').map((x) => x.trim()).filter(Boolean) : i.value);
+      ctl.appendChild(i);
+    }
   } else {
-    const i = el('input', { type: 'text' }); i.value = String(c ?? ''); i.oninput = () => setv(f.k, i.value);
-    ctl.appendChild(i);
+    const i = el('input', { type: 'text' }); i.value = String(cur == null ? '' : cur); i.oninput = () => setVal(it, i.value); ctl.appendChild(i);
   }
-  div.appendChild(lab); div.appendChild(ctl); return div;
+  return ctl;
+}
+function renderField(it) {
+  const lab = el('label', { html: it.label + (it.desc ? '<div class="desc">' + it.desc + '</div>' : '') });
+  return el('div', { class: 'row' }, [lab, renderControl(it)]);
+}
+function renderCategory(c) {
+  const card = el('div', { class: 'card' });
+  card.appendChild(el('h2', { text: c.title }));
+  if (c.hint) card.appendChild(el('div', { class: 'hint', text: c.hint }));
+  for (const it of c.items || []) {
+    if (c.id === 'connection' && it.key === 'modelSource') {
+      card.appendChild(el('div', { class: 'row' }, [el('label', { text: '谁在思考 AI' }), el('div', { class: 'ctl muted', text: '独立宿主固定走「自己填 API（OpenAI 兼容）」；要不用 DSH 会话请改用 DSH 插件。' })]));
+      continue;
+    }
+    card.appendChild(renderField(it));
+  }
+  return card;
+}
+function testApiButton() {
+  const b = el('button', { type: 'button', class: 'act', text: '测试 AI 连接' });
+  b.onclick = async () => {
+    b.disabled = true; state.msg = '正在测试 AI 连接…'; state.msgCls = 'muted'; render();
+    const r = await post('/api/api-test', { apiBaseUrl: state.newHost.apiBaseUrl ?? state.settings.apiBaseUrl, apiModel: state.newHost.apiModel ?? state.settings.apiModel, apiKey: state.newHost.apiKey || '' });
+    state.msg = r.ok ? ('AI 连接正常：' + (r.model || '') + '（' + (r.latencyMs || 0) + ' ms）回复：' + (r.reply || '')) : ('AI 连接失败：' + (r.error || ''));
+    state.msgCls = r.ok ? 'ok' : 'err'; render();
+  };
+  return b;
+}
+function renderConnection(c) {
+  const st = state.status || {};
+  const card = el('div', { class: 'card' });
+  card.appendChild(el('h2', { text: '导演宿主状态' }));
+  card.appendChild(statusRow('独立宿主', '运行中 · v' + (st.version || '') + ' · 端口 ' + (st.port || '') + ' · 7x24 运行中', true));
+  card.appendChild(statusRow('游戏连接', st.mod && st.mod.ok ? ('正常 · 世界：' + (st.world || '') + ' · 玩家在线：' + ((st.mod.state && st.mod.state.players || []).length)) : ('连不上（先启动游戏进入世界）' + (st.mod && st.mod.error ? '：' + st.mod.error : '')), st.mod && st.mod.ok));
+  card.appendChild(statusRow('AI 接口', st.config && st.config.apiKeyConfigured ? ('已填 Key · ' + (st.config.apiModel || '')) : '还没有填 API Key（在下面 API Key 一栏填写）', st.config && st.config.apiKeyConfigured ? true : false));
+  card.appendChild(statusRow('唤醒 / 播报', (st.waker && st.waker.paused ? '已暂停' : '运行中') + ' · 世界书：' + (st.codex && st.codex.built ? '已建立（' + (st.codex.entryCount || 0) + ' 条）' : '尚未建立'), null));
+  if (st.wakeSummary && st.wakeSummary.lastWake) card.appendChild(statusRow('最近一次唤醒', (st.wakeSummary.wakes || 0) + ' 次 · ' + (st.wakeSummary.lastWake.steps || 0) + ' 步 · ' + (st.wakeSummary.lastWake.toolCalls || 0) + ' 次工具 · ' + (st.wakeSummary.lastWake.error ? ('出错：' + st.wakeSummary.lastWake.error) : '完成'), null));
+  const bar = el('div', { class: 'actions' });
+  bar.appendChild(testApiButton());
+  const stop = el('button', { type: 'button', class: 'act', text: '停止宿主' });
+  stop.onclick = async () => { if (!window.confirm('确认停止独立宿主？停止后可在游戏里按 F9 重新启动。')) return; const r = await post('/api/shutdown', {}); state.msg = '已请求停止宿主' + (r.ok ? '' : '：' + (r.error || '')); state.msgCls = r.ok ? 'ok' : 'err'; render(); };
+  bar.appendChild(stop);
+  card.appendChild(bar);
+  if (state.msg) card.appendChild(el('div', { class: 'status ' + state.msgCls, text: state.msg }));
+  const card2 = renderCategory(c);
+  return [card, card2];
+}
+function renderRole(c) {
+  const card = renderCategory(c);
+  const cur = state.newHost.styleRole ?? state.settings.styleRole;
+  const r = state.roles.find((x) => x.id === cur) || state.roles.find((x) => x.id === 'firekeeper');
+  if (!r) return [card];
+  const rc = el('div', { class: 'rolecard' });
+  rc.appendChild(el('div', { class: 'name', text: '角色卡 · ' + r.name + (r.source ? '（' + r.source + '）' : '') }));
+  rc.appendChild(el('div', { class: 'desc muted', text: r.description || '' }));
+  rc.appendChild(el('div', { class: 'desc', text: '人格：' + (r.persona || '') }));
+  if (r.positive && r.positive.length) rc.appendChild(el('div', { class: 'desc', text: '正例：' + r.positive.join(' / ') }));
+  if (r.negative && r.negative.length) rc.appendChild(el('div', { class: 'desc', text: '反例：' + r.negative.join(' / ') }));
+  const bar = el('div', { class: 'actions' });
+  for (const line of r.audition || []) {
+    const b = el('button', { type: 'button', class: 'act', text: '试听：' + line });
+    b.onclick = () => { state.audition = r.name + '：' + line; render(); };
+    bar.appendChild(b);
+  }
+  rc.appendChild(bar);
+  if (state.audition) rc.appendChild(el('div', { class: 'aud', text: state.audition }));
+  card.appendChild(rc);
+  return [card];
+}
+function renderAdvanced(c) {
+  const card = renderCategory(c);
+  const c2 = el('div', { class: 'card' });
+  c2.appendChild(el('h2', { text: '排错体检与诊断' }));
+  const bar = el('div', { class: 'actions' });
+  const diag = el('button', { type: 'button', class: 'act', text: '排错体检 + 导出诊断' });
+  diag.onclick = async () => {
+    const r = await post('/api/setup', { action: 'diagnose' });
+    state.diag = r.ok ? ((r.text || (r.checks || []).map((x) => (x.ok ? '[OK] ' : '[!!] ') + x.name + '：' + (x.detail || '')).join('\n')) + '\n导出：' + (r.path || '')) : ('诊断失败：' + (r.error || ''));
+    render();
+  };
+  const toManage = el('button', { type: 'button', class: 'act', text: '前往管理' });
+  toManage.onclick = () => { state.tab = 'manage'; render(); };
+  bar.append(diag, toManage);
+  c2.appendChild(bar);
+  if (state.diag) c2.appendChild(el('pre', { text: state.diag }));
+  return [card, c2];
+}
+function renderWizard() {
+  const card = el('div', { class: 'card' });
+  card.appendChild(el('h2', { text: '安装向导（第一次用）' }));
+  card.appendChild(el('div', { class: 'hint', text: '① 一键把 StoryWeaver 模组装进整合包实例 → ② 进入游戏世界，模组会自动拉起这个宿主 → ③ 在「连接与模型」填 API Key 并测试 → ④ 回到这里看实例和诊断。写入前可先创建安装前基准备份，随时一键清理回安装前。' }));
+  const bar = el('div', { class: 'actions' });
+  const mk = (text, cls, fn) => {
+    const b = el('button', { type: 'button', class: 'act ' + (cls || ''), text });
+    b.onclick = async () => { b.disabled = true; await fn(); b.disabled = false; };
+    return b;
+  };
+  bar.appendChild(mk('重新扫描整合包实例', 'primary', async () => {
+    const r = await post('/api/setup', { action: 'scan' });
+    state.scan = r;
+    state.msg = r.ok ? ('找到 ' + (r.instances || []).length + ' 个实例' + (r.jar ? ('，模组文件：' + r.jar) : '，但没有找到 StoryWeaver 模组 jar（先构建或把 jar 放进游戏 mods）')) : ('扫描失败：' + (r.error || ''));
+    state.msgCls = r.ok ? 'ok' : 'err'; await load(state.msg);
+  }));
+  bar.appendChild(mk('创建安装前基准备份', '', async () => {
+    const r = await post('/api/setup', { action: 'baseline' });
+    state.msg = r.ok ? ('基准备份完成：' + (r.baseline || '')) : ('失败：' + (r.error || ''));
+    state.msgCls = r.ok ? 'ok' : 'err'; await load(state.msg);
+  }));
+  bar.appendChild(mk('一键清理回安装前', '', async () => {
+    if (!window.confirm('会先备份当前 AI 内容，再把任务书/世界数据恢复到安装前。继续？')) return;
+    const r = await post('/api/setup', { action: 'cleanup' });
+    state.msg = r.ok ? ('已清理并恢复到安装前（备份在 ' + (r.backup || '') + '）') : ('失败：' + (r.error || ''));
+    state.msgCls = r.ok ? 'ok' : 'err'; await load(state.msg);
+  }));
+  bar.appendChild(mk('导出诊断报告', '', async () => {
+    const r = await post('/api/setup', { action: 'diagnose' });
+    state.diag = r.ok ? ((r.text || '') + '\n已导出：' + (r.path || '')) : ('失败：' + (r.error || ''));
+    render();
+  }));
+  card.appendChild(bar);
+  if (state.msg) card.appendChild(el('div', { class: 'status ' + state.msgCls, text: state.msg }));
+  if (state.scan && state.scan.ok) {
+    for (const inst of state.scan.instances || []) {
+      const info = el('div', { html: '<div>' + inst.name + ' <span class="muted">· ' + inst.jarCount + ' 个模组 jar · ' + (inst.hasFtbQuests ? '含 FTB Quests' : '无 FTB Quests') + ' · ' + (inst.hasStoryWeaver ? ('已装 StoryWeaver（' + inst.storyweaverJar + '）') : '未装 StoryWeaver') + '</span></div><div class="meta">' + inst.runDir + '</div>' });
+      const btn = el('button', { type: 'button', class: 'act', text: '一键安装到这里（模组）' });
+      btn.onclick = async () => {
+        const r = await post('/api/setup', { action: 'install', runDir: inst.runDir, jarPath: state.scan.jar || state.jar });
+        state.msg = r.ok ? ('已安装到 ' + r.runDir + '（' + r.jarName + '）；重启游戏并进入世界即可。') : ('安装失败：' + (r.error || ''));
+        state.msgCls = r.ok ? 'ok' : 'err'; await load(state.msg);
+      };
+      card.appendChild(el('div', { class: 'list-item' }, [info, btn]));
+    }
+  }
+  if (state.diag) card.appendChild(el('pre', { text: state.diag }));
+  return [card];
+}
+function renderManage() {
+  const st = state.status || {};
+  const card = el('div', { class: 'card' });
+  card.appendChild(el('h2', { text: '状态卡与管理' }));
+  card.appendChild(statusRow('独立宿主', '运行中 · v' + (st.version || '') + ' · 端口 ' + (st.port || ''), true));
+  card.appendChild(statusRow('游戏连接', st.mod && st.mod.ok ? ('正常 · 世界：' + (st.world || '') + ' · 玩家在线：' + ((st.mod.state && st.mod.state.players || []).length)) : ('连不上（先启动游戏进入世界）' + (st.mod && st.mod.error ? '：' + st.mod.error : '')), st.mod && st.mod.ok));
+  card.appendChild(statusRow('唤醒 / 播报', (st.waker && st.waker.paused ? '已暂停' : '运行中') + ' · 世界书：' + (st.codex && st.codex.built ? ('已建立（' + (st.codex.entryCount || 0) + ' 条）') : '尚未建立'), null));
+  card.appendChild(statusRow('记忆神殿', st.memory ? ('短期 ' + (st.memory.short?.total ?? st.memory.short ?? 0) + ' · 中期 ' + (st.memory.medium?.total ?? st.memory.medium ?? 0) + ' · 长期 ' + (st.memory.long?.total ?? st.memory.long ?? 0)) : '尚无记录', null));
+  const bar = el('div', { class: 'actions' });
+  const mk = (text, body) => {
+    const b = el('button', { type: 'button', class: 'act', text });
+    b.onclick = async () => { const r = await post('/api/manage', body); state.msg = r.ok ? ('已执行：' + text) : ('失败：' + (r.error || '')); state.msgCls = r.ok ? 'ok' : 'err'; await load(state.msg); };
+    return b;
+  };
+  bar.append(
+    mk('暂停唤醒', { action: 'pause', on: true }), mk('继续唤醒', { action: 'pause', on: false }),
+    mk('静音', { action: 'mute', on: true }), mk('恢复播报', { action: 'mute', on: false }),
+    mk('停止写作', { action: 'stopWriting', on: true }), mk('恢复写作', { action: 'stopWriting', on: false }),
+    mk('跳过首次通读', { action: 'codex_skip' }), mk('重建通读', { action: 'codex_rebuild' }),
+  );
+  const refresh = el('button', { type: 'button', class: 'act', text: '刷新' });
+  refresh.onclick = () => load();
+  bar.appendChild(refresh);
+  card.appendChild(bar);
+  if (state.msg) card.appendChild(el('div', { class: 'status ' + state.msgCls, text: state.msg }));
+  card.appendChild(el('div', { class: 'hint', text: '完整的任务书、剧情卷与记忆词条管理在 DSH 插件页的「管理」页签；独立宿主页提供状态卡与常用开关。' }));
+  return [card];
+}
+function buildPatches() {
+  const hostPatch = {}; const modPatch = {};
+  for (const it of items()) {
+    if (it.surface === 'mod') {
+      if (state.newMod[it.key] === undefined) continue;
+      const nv = state.newMod[it.key]; if (it.kind === 'secret' && !nv) continue;
+      if (!same(nv, state.modCfg[it.key])) modPatch[it.key] = nv;
+    } else {
+      if (state.newHost[it.key] === undefined) continue;
+      const nv = state.newHost[it.key]; if (it.kind === 'secret' && !nv) continue;
+      if (!same(nv, state.settings[it.key])) hostPatch[it.key] = nv;
+    }
+  }
+  return { hostPatch, modPatch };
+}
+async function saveAll() {
+  try {
+    const { hostPatch, modPatch } = buildPatches();
+    const msgs = [];
+    if (Object.keys(hostPatch).length) { const r = await post('/api/settings', { patch: hostPatch }); if (!r.ok) throw new Error(r.error || '保存失败'); msgs.push('导演设置已保存'); }
+    if (Object.keys(modPatch).length) { const r = await post('/api/modconfig', { patch: modPatch }); if (!r.ok) throw new Error(r.error || '游戏内设置保存失败'); msgs.push('游戏内设置已保存'); }
+    state.msg = msgs.length ? msgs.join('；') + '，马上生效。' : '没有改动需要保存。'; state.msgCls = msgs.length ? 'ok' : 'muted';
+    await load(state.msg);
+  } catch (e) { state.msg = '保存失败：' + (e.message || e); state.msgCls = 'err'; render(); }
 }
 function render() {
   const nav = document.getElementById('tabs'); nav.innerHTML = '';
-  for (const [id, name] of TABS) { const b = document.createElement('button'); b.textContent = name; if (state.tab === id) b.className = 'on'; b.onclick = () => { state.tab = id; state.msg = ''; render(); }; nav.appendChild(b); }
+  for (const c of state.cats) { const b = el('button', { text: c.title }); if (state.tab === c.id) b.className = 'on'; b.onclick = () => { state.tab = c.id; state.msg = ''; render(); }; nav.appendChild(b); }
+  for (const [id, name] of EXTRA) { const b = el('button', { text: name }); if (state.tab === id) b.className = 'on'; b.onclick = () => { state.tab = id; state.msg = ''; render(); }; nav.appendChild(b); }
   const p = document.getElementById('panel'); p.innerHTML = '';
-  if (state.tab === 'status') {
-    const st = state.status || {};
-    const card = document.createElement('div'); card.className = 'card';
-    card.innerHTML = `<h2>宿主状态</h2>
-<div class="row"><label>独立宿主</label><div class="ctl">运行中 · v${st.version || ''} · 端口 ${st.port || ''}</div></div>
-<div class="row"><label>游戏连接</label><div class="ctl ${st.mod && st.mod.ok ? 'ok' : 'err'}">${st.mod && st.mod.ok ? '正常 · 世界：' + (st.world || '') + ' · 玩家在线：' + ((st.mod.state && st.mod.state.players || []).length) : '连不上（先启动游戏进入世界）' + (st.mod && st.mod.error ? '：' + st.mod.error : '')}</div></div>
-<div class="row"><label>AI 接口</label><div class="ctl ${st.config && st.config.apiKeyConfigured ? 'ok' : 'err'}">${st.config && st.config.apiKeyConfigured ? '已填 Key · ' + st.config.apiModel : '还没有填 API Key（去 高级与连接 填写）'}</div></div>
-<div class="row"><label>唤醒 / 播报</label><div class="ctl">${st.waker && st.waker.paused ? '已暂停' : '运行中'} · 世界书：${st.codex ? '已建立（' + st.codex.entryCount + ' 条）' : '尚未建立'}</div></div>
-${st.wakeSummary && st.wakeSummary.lastWake ? `<div class="row"><label>最近一次唤醒</label><div class="ctl">${st.wakeSummary.wakes} 次 · ${st.wakeSummary.lastWake.steps || 0} 步 · ${st.wakeSummary.lastWake.toolCalls || 0} 次工具 · ${st.wakeSummary.lastWake.error ? '出错：' + st.wakeSummary.lastWake.error : '完成'}</div></div>` : ''}`;
-    p.appendChild(card);
-    const acts = document.createElement('div'); acts.className = 'card';
-    acts.innerHTML = '<h2>常用开关</h2>';
-    const bar = document.createElement('div'); bar.className = 'actions';
-    for (const [txt, action, on] of [['暂停唤醒', 'pause', true], ['继续唤醒', 'pause', false], ['静音', 'mute', true], ['恢复播报', 'mute', false], ['停止写作', 'stopWriting', true], ['恢复写作', 'stopWriting', false]]) {
-      const b = document.createElement('button'); b.className = 'act'; b.textContent = txt;
-      b.onclick = async () => { const r = await post('/api/manage', { action, on }); state.msg = r.ok ? '已执行：' + txt : '失败：' + (r.error || ''); state.msgCls = r.ok ? 'ok' : 'err'; await load(); };
-      bar.appendChild(b);
-    }
-    const bSkip = document.createElement('button'); bSkip.className = 'act'; bSkip.textContent = '跳过首次通读';
-    bSkip.onclick = async () => { const r = await post('/api/manage', { action: 'codex_skip' }); state.msg = r.ok ? '已跳过首次通读' : '失败：' + (r.error || ''); state.msgCls = r.ok ? 'ok' : 'err'; await load(); };
-    const bReb = document.createElement('button'); bReb.className = 'act'; bReb.textContent = '重建通读';
-    bReb.onclick = async () => { const r = await post('/api/manage', { action: 'codex_rebuild' }); state.msg = r.ok ? '已重建：下次唤醒将重新通读' : '失败：' + (r.error || ''); state.msgCls = r.ok ? 'ok' : 'err'; await load(); };
-    bar.append(bSkip, bReb);
-    acts.appendChild(bar); p.appendChild(acts);
-    renderWizard(p);
-  } else {
-    const card = document.createElement('div'); card.className = 'card';
-    const h = document.createElement('h2'); h.textContent = TABS.find(t => t[0] === state.tab)[1]; card.appendChild(h);
-    for (const f of F[state.tab] || []) card.appendChild(renderRow(f));
-    p.appendChild(card);
-    if (state.tab === 'adv') {
-      const c2 = document.createElement('div'); c2.className = 'card'; c2.innerHTML = '<h2>连接测试与诊断</h2>';
-      const bar = document.createElement('div'); bar.className = 'actions';
-      const bTest = document.createElement('button'); bTest.className = 'act'; bTest.textContent = '测试 AI 连接';
-      bTest.onclick = async () => { bTest.disabled = true; state.msg = '正在测试…'; state.msgCls = 'muted'; renderMsg(c2); const r = await post('/api/api-test', { apiBaseUrl: state.newHost.apiBaseUrl, apiModel: state.newHost.apiModel, apiKey: state.newHost.apiKey || '' }); state.msg = r.ok ? `AI 连接正常：${r.model}（${r.latencyMs} ms）回复：${r.reply||''}` : 'AI 连接失败：' + (r.error || ''); state.msgCls = r.ok ? 'ok' : 'err'; bTest.disabled = false; renderMsg(c2); };
-      const bDiag = document.createElement('button'); bDiag.className = 'act'; bDiag.textContent = '排错体检 + 导出诊断';
-      bDiag.onclick = async () => { const r = await post('/api/setup', { action: 'diagnose' }); state.diag = r.ok ? (r.text || (r.checks || []).map(c => (c.ok ? '[OK] ' : '[!!] ') + c.name + '：' + (c.detail || '')).join('\n') + '\n导出：' + (r.path || '')) : '诊断失败：' + (r.error || ''); render(); };
-      bar.append(bTest, bDiag); c2.appendChild(bar);
-      if (state.msg) { const m = document.createElement('div'); m.className = 'status ' + state.msgCls; m.textContent = state.msg; c2.appendChild(m); }
-      if (state.diag) { const pre = document.createElement('pre'); pre.textContent = state.diag; c2.appendChild(pre); }
-      p.appendChild(c2);
-    }
-    const c3 = document.createElement('div'); c3.className = 'card';
-    const bar = document.createElement('div'); bar.className = 'actions';
-    const bSave = document.createElement('button'); bSave.className = 'act primary'; bSave.textContent = '保存并生效';
-    bSave.onclick = saveAll; bar.appendChild(bSave);
-    c3.appendChild(bar);
-    if (state.msg) { const m = document.createElement('div'); m.className = 'status ' + state.msgCls; m.textContent = state.msg; c3.appendChild(m); }
-    p.appendChild(c3);
-  }
-}
-function renderMsg(parent) { const old = parent.querySelector('.status'); if (old) old.remove(); if (state.msg) { const m = document.createElement('div'); m.className = 'status ' + state.msgCls; m.textContent = state.msg; parent.appendChild(m); } }
-async function saveAll() {
-  try {
-    const hostPatch = state.newHost || {};
-    const modPatch = state.newMod || {};
-    if (!modPatch['settings.narration'] && state.newMod) delete modPatch['undefined'];
-    let msgs = [];
-    if (Object.keys(hostPatch).length) { const r = await post('/api/settings', { patch: hostPatch }); if (!r.ok) throw new Error(r.error || '保存失败'); msgs.push('宿主设置已保存'); }
-    if (Object.keys(modPatch).length) { const r = await post('/api/modconfig', { patch: modPatch }); if (!r.ok) throw new Error(r.error || '游戏内设置保存失败'); msgs.push('游戏内设置已保存'); }
-    state.msg = msgs.length ? msgs.join('；') + '，马上生效。' : '没有改动需要保存。'; state.msgCls = 'ok';
-  } catch (e) { state.msg = '保存失败：' + (e.message || e); state.msgCls = 'err'; }
-  await load();
-}
-function renderWizard(p) {
-  const card = document.createElement('div'); card.className = 'card';
-  card.innerHTML = '<h2>安装向导（第一次用）</h2><div class="muted" style="font-size:13px">① 先装好 StoryWeaver 模组（下面可一键装进整合包实例）→ ② 进游戏世界，模组会自动拉起这个宿主 → ③ 在「高级与连接」填 API Key 并测试 → ④ 回到状态页看「最近一次唤醒」。写入前可先创建一份安装前基准备份，随时一键清理回安装前。</div>';
-  const bar = document.createElement('div'); bar.className = 'actions';
-  const mk = (text, cls, fn) => { const b = document.createElement('button'); b.className = 'act ' + (cls || ''); b.textContent = text; b.onclick = fn; return b; };
-  bar.appendChild(mk('重新扫描整合包实例', 'primary', async () => { const r = await post('/api/setup', { action: 'scan' }); state.scan = r; state.msg = r.ok ? '找到 ' + (r.instances || []).length + ' 个实例' + (r.jar ? '，模组文件：' + r.jar : '，但没有找到 StoryWeaver 模组 jar（先构建或把 jar 放进游戏 mods）') : '扫描失败：' + (r.error || ''); state.msgCls = r.ok ? 'ok' : 'err'; await load(); }));
-  bar.appendChild(mk('创建安装前基准备份', '', async () => { const r = await post('/api/setup', { action: 'baseline' }); state.msg = r.ok ? '基准备份完成：' + r.baseline : '失败：' + (r.error || ''); state.msgCls = r.ok ? 'ok' : 'err'; await load(); }));
-  bar.appendChild(mk('一键清理回安装前', '', async () => { if (!confirm('会先备份当前 AI 内容，再把任务书/世界数据恢复到安装前。继续？')) return; const r = await post('/api/setup', { action: 'cleanup' }); state.msg = r.ok ? '已清理并恢复到安装前（备份在 ' + r.backup + '）' : '失败：' + (r.error || ''); state.msgCls = r.ok ? 'ok' : 'err'; await load(); }));
-  bar.appendChild(mk('导出诊断报告', '', async () => { const r = await post('/api/setup', { action: 'diagnose' }); state.diag = r.ok ? (r.text || '') + '\n已导出：' + r.path : '失败：' + (r.error || ''); render(); }));
-  card.appendChild(bar);
-  if (state.msg) { const m = document.createElement('div'); m.className = 'status ' + state.msgCls; m.textContent = state.msg; card.appendChild(m); }
-  if (state.scan && state.scan.ok) {
-    for (const inst of state.scan.instances || []) {
-      const item = document.createElement('div'); item.className = 'list-item';
-      const info = document.createElement('div');
-      info.innerHTML = `<div>${inst.name} <span class="muted">· ${inst.jarCount} 个模组 jar · ${inst.hasFtbQuests ? '含 FTB Quests' : '无 FTB Quests'} · ${inst.hasStoryWeaver ? '已装 StoryWeaver（' + inst.storyweaverJar + '）' : '未装 StoryWeaver'}</span></div><div class="meta">${inst.runDir}</div>`;
-      const btn = document.createElement('button'); btn.className = 'act'; btn.textContent = '一键安装到这里（模组）';
-      btn.onclick = async () => { const r = await post('/api/setup', { action: 'install', runDir: inst.runDir, jarPath: state.scan.jar || state.jar }); state.msg = r.ok ? '已安装到 ' + r.runDir + '（' + r.jarName + '）；重启游戏并进入世界即可。' : '安装失败：' + (r.error || ''); state.msgCls = r.ok ? 'ok' : 'err'; await load(); };
-      item.appendChild(info); item.appendChild(btn); card.appendChild(item);
+  let view = null;
+  if (state.tab === 'setup') view = renderWizard();
+  else if (state.tab === 'manage') view = renderManage();
+  else {
+    const c = cat(state.tab) || state.cats[0];
+    if (!c) { p.appendChild(el('div', { class: 'card err', text: '没有可用的设置目录' })); return; }
+    if (c.id === 'connection') view = renderConnection(c);
+    else if (c.id === 'role') view = renderRole(c);
+    else if (c.id === 'advanced') view = renderAdvanced(c);
+    else view = [renderCategory(c)];
+    if (c.id !== 'connection') {
+      const c3 = el('div', { class: 'card' });
+      const bar = el('div', { class: 'actions' });
+      const bSave = el('button', { type: 'button', class: 'act primary', text: '保存并生效' });
+      bSave.onclick = saveAll; bar.appendChild(bSave);
+      c3.appendChild(bar);
+      if (state.msg) c3.appendChild(el('div', { class: 'status ' + state.msgCls, text: state.msg }));
+      view.push(c3);
     }
   }
-  if (state.diag) { const pre = document.createElement('pre'); pre.textContent = state.diag; card.appendChild(pre); }
-  p.appendChild(card);
+  for (const node of view || []) p.appendChild(node);
 }
-window.addEventListener('load', () => { load().catch(e => { document.getElementById('panel').innerHTML = '<div class="card err">加载失败：' + e.message + '</div>'; }); });
+window.addEventListener('load', () => { load().catch((e) => { document.getElementById('panel').innerHTML = '<div class="card err">加载失败：' + e.message + '</div>'; }); });
 </script>
 </body>
 </html>
