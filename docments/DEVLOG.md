@@ -4,6 +4,16 @@
 
 ---
 
+## R45 交付 — 0.3.0-beta GitHub Release + 桌面交付（2026-12-29，用户 m16794）
+
+- **目标**：按用户 m16794「确认+github+桌面交付」——块 8 goal complete（用户确认收口）；发布 GitHub Release `v0.3.0-beta`（推送 tag 触发 `release.yml`：mod jar + DSH 插件 tar.gz + SHA256SUMS），桌面交付 `StoryWeaver-0.3.0-beta.zip`（含超详细安装教程）。
+- **不做**：不改历史日志；不删除旧 0.2.0-beta GitHub Release 与桌面压缩包；不上传 Modrinth/DSH 官方源；不引入新依赖或代码功能（仅发布文档/产物/打包）。
+- **改动**：`docments/RELEASE_0.3.0-beta.md` 改名为 `docments/RELEASE_v0.3.0-beta.md`（匹配 `release.yml` 按 tag 查找 `RELEASE_${tag}.md`）并更新为 v0.3.0-beta（下载与校验章节、首启向导/首次通读/检索注入要点）；README 升 0.3.0-beta（徽章版本/225 checks、三步开始改写为 插件→向导一键安装→进游戏、F9 7 页签 + DSH 7 类+向导+管理、四层追加节点/首启/管理/检索特性、已知问题与 Beta 说明、截图更新为 R42/R43/R44 证据）；CHANGELOG 新开 `[0.3.0-beta]` 节（R37–R45 与交付条目），R36 及以前归 `[0.2.0-beta]`；PLAN 标记 R45 交付与块 8 goal complete；`dist/` 以 `storyweaver-0.3.0-beta.jar` + `storyweaver-dsh-0.3.0-beta.tar.gz` 替换旧 0.2 产物（不包含旧产物，避免 Release 工作流 `dist/*` 混合）；本条目与决策日志。
+- **验收证据**：（待发布完成后补：GitHub tag/Release URL、Release assets 与 SHA256SUMS、Actions run 结论、桌面 zip 路径与 sha256、`unzip -t` 校验）。
+- **偏差与遗留**：旧 `StoryWeaver-0.2.0-beta.zip` 与 v0.2.0-beta Release 保留作历史；`storyweaver-dsh-0.3.0-beta.tar.gz` 在 CI 中重新打包，SHA-256 可能因 tar 时间戳与本地不同（以 Release 页面为准）；其余见 R44/R45 条目。
+
+---
+
 ## R45 — 轻度玩家验收 + 收口（2026-12-29）
 
 - **目标**：轻度玩家端到端走查（发现→安装→首启→防火女默认→通读→播报→追加节点→设置→回滚/清理→卸载）；全量回归（JUnit、插件测试、Checkstyle/SpotBugs、样本 0.3.0-beta 装载）；README/CHANGELOG/RELEASE/截图素材齐备；块 8 汇报。
@@ -1505,3 +1515,4 @@
 - 2026-12-28 R38：记忆神殿落盘 `runDir/saves/<world>/storyweaver/memory.json`（AI 可写、三层 + 历史回滚），作者 codex.json 保持只读；旧 learnings/story 摘要以幂等 migrate 复制导入，旧经验库文件不删；R39 检索注入将从 memory+codex 统一取。
 - 2026-12-28 R39：检索注入采用关键词 + 常驻 + 近期 + 预算（世界书 60%/记忆 40%，默认 4000 字符，不引向量/新依赖）；世界书条目按 `entryVisible` 只注入已解锁（无前置或前置均解锁，过滤计入 lockedWorldbook）；记忆仅 long active、中期命中/最近、短期最近 3 条；新增 storyweaver_recall 与 waker recallProvider，作者 codex.json 保持只读。
 - 2026-12-29 用户 m15034/m15052：0.3Beta（块 8）未完成前不更新 GitHub Release，保持 v0.2.0-beta 仅含两个产物（mod jar + DSH 插件包）；核对 release 资产确为 `storyweaver-0.2.0-beta.jar` + `storyweaver-dsh-0.2.0-beta.tar.gz`（sha256 与 `dist/` 一致）。另按用户 m15088 要求在桌面生成最终压缩包 `StoryWeaver-0.2.0-beta.zip`（jar + 解压后的 storyweaver-dsh 插件目录 + tar.gz + SHA256SUMS + 超详细安装教程 `安装教程.md`/`安装教程.txt`），桌面仅保留该压缩包；不更新 GitHub Release。
+- 2026-12-29 用户 m16794「确认+github+桌面交付」：①确认块 8 收口（goal-0506cf5a… rev13 complete）；②发布 GitHub Release v0.3.0-beta（tag 推送触发 release.yml，附件 mod jar + DSH 插件 tar.gz + SHA256SUMS，notes 取 `docments/RELEASE_v0.3.0-beta.md`；同步将原 `RELEASE_0.3.0-beta.md` 改名）；③桌面生成 `StoryWeaver-0.3.0-beta.zip`（含 jar、tar.gz、解压后 storyweaver-dsh/、SHA256SUMS、超详细《安装教程.md/.txt》）；保留旧 0.2.0-beta Release 与桌面 zip。

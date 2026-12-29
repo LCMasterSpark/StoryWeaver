@@ -2,10 +2,11 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)；版本号与正式 release 说明见 R35。
 
-## [0.2.0-beta] - 2026-12-28
+## [0.3.0-beta] - 2026-12-29
 
 ### Added
-- R45（块 8 第 9 轮）：块 8 收口——发布说明 `docments/RELEASE_0.3.0-beta.md`、README/CHANGELOG 0.3.0-beta 条目与走查清单；R44 遗留（干净环境安装→第一句播报、首次通读触发/跳过/重建、真实样本一键清理、向导页截图、F9 人话报错）已于 2026-12-29 补做实机并通过。
+- **0.3.0-beta 交付（用户 m16794「确认+github+桌面交付」）**：块 8 goal 完成（rev13 complete）；GitHub Release `v0.3.0-beta`（tag 推送触发 `release.yml` 自动构建 mod jar + DSH 插件 tar.gz + SHA256SUMS，发布说明 `docments/RELEASE_v0.3.0-beta.md`）；桌面交付 `StoryWeaver-0.3.0-beta.zip`（含 mod jar、DSH 插件压缩包与解压目录、SHA256SUMS、超详细《安装教程.md/.txt》）；README/CHANGELOG/PLAN/DEVLOG 更新到 0.3.0-beta。
+- R45（块 8 第 9 轮）：块 8 收口——发布说明 `docments/RELEASE_v0.3.0-beta.md`、README/CHANGELOG 0.3.0-beta 条目与走查清单；R44 遗留（干净环境安装→第一句播报、首次通读触发/跳过/重建、真实样本一键清理、向导页截图、F9 人话报错）已于 2026-12-29 补做实机并通过。
 - R44（块 8 第 8 轮）：首启安装向导 + 一键善后——插件 `lib/r44.js`（扫描 PCL/官方实例、一键安装 mod jar 并写 runDir、安装前基准备份与一键清理回安装前（先备份当前）、诊断导出、人话报错）、`POST /api/storyweaver/setup`、首次进世界欢迎与首次通读自动触发（`firstReadProvider`/`autoFirstReadKey`，可跳过可重建、manage `codex_skip`）、DSH 设置页「向导」页签；临时目录自检通过、实机 scan 发现样本（238 jar/含 FTB Quests）与诊断导出成功；遗留干净环境全链路/首次通读/清理实机与向导页截图至 R45。
 - R43（块 8 第 7 轮）：管理面板 + 状态卡——插件 `POST /api/storyweaver/manage`（状态卡；暂停/静音/停止写作；世界书条目与剧情卷编辑/删除；清空/重建通读前自动备份 `codex.backup.json` 并可从备份恢复；记忆神殿查看/编辑/停用/删除/清空/回滚/压缩/旧数据迁移）；DSH 设置页新增「管理」页签；插件测试 225 checks；样本实机 32/32 PASS 与 `R43-*` 证据。
 - R42（块 8 第 6 轮）：玩家向设置重构 + 文案统一「StoryWeaver · AI 导演」——插件 `lib/catalog.js` 共用设置清单（7 类：角色/何时开口/写作范围/尊重整合包/播报/记忆神殿/高级诊断；插件 26 项 + 游戏内 37 项，名称/默认/说明同一来源）；新开关 `writeAiChapters`/`appendAuthorMain`/`appendAuthorSide`/`mapViewEnabled`/`loreStrictness`（真实门禁：地图查看关闭拒绝读任务书地图，写作范围关闭拒绝相应写入，严格考据拒未知模组命名空间）；`/api/storyweaver/{catalog,modconfig,diagnose}` 与 6 项「排错体检」；waker prompt【写作范围与尊重整合包（R42）】；DSH 设置页按 7 类重写（角色卡试听、一键预设差异预览、插件+游戏内设置同页保存、游戏内改动走 mod `/config` 代理、恢复推荐默认、测试连接、排错体检）；游戏内 F9 配置页按 7 类重写（玩家向文案、滚轮滚动、通用行、保存逐键 `applySetting` 并失败回滚）；locale/package 元数据升 0.3.0-beta；实机证据 `R42-*`（F9 与插件页 7 类截图、门禁会话、一致性/诊断输出、215 checks、JUnit 64）。
@@ -14,6 +15,9 @@
 - R39（块 8 第 3 轮）：世界书式检索注入（`lib/recall.js`：关键词 + 常驻 + 近期 + 预算，解锁过滤、仅 active 记忆、来源/归属/剧透标签；`storyweaver_recall` 工具；waker `recallProvider` 与【检索注入（R39）】提示段；插件测试 177 checks）
 - R38（块 8 第 2 轮）：记忆神殿——插件 `lib/memory.js`（`runDir/saves/<world>/storyweaver/memory.json`；短期事件/对话缓冲、中期剧情摘要时间线、长期实体卡/事实/偏好/踩坑，archive/history 回滚）、`storyweaver_memory` 工具（15 个 action，含幂等 migrate 导入旧 learnings/story 摘要）、waker 事件缓冲与【记忆神殿（R38）】prompt 注入、cordis persona；作者 codex.json 保持只读分离；插件测试 160 checks。
 - R37（块 8 第 1 轮）：世界书 + 剧情书（`GET /ftb/book` 分页通读全任务书、`progressJson.unlocked`、`codex.json` 剧情卷/世界书条目 + 来源/剧透 requires、`storyweaver_ftb_book` / `codex_write` / `codex_query`、`codexProvider` 与首次通读/断点续读 `readNextOffset`）。
+## [0.2.0-beta] - 2026-12-28
+
+### Added
 - R36：CI 流程完善（`.github/workflows/ci.yml` 多 JDK、wrapper 校验、测试报告上传、`dist/` 产物打包；新增 `.github/workflows/release.yml` 推 tag 自动创建/更新 GitHub Release，可在 Actions 手动 Run workflow 指定已有 tag）；根 README 重写为「简介 → 效果截图与三步上手 → 系统介绍」，并声明 StoryWeaver 是 FTB Quests 的非官方附属（unofficial add-on，与 FTB 团队无关联）；修复 `.gitignore` 误忽略 `mod/config/checkstyle`/`spotbugs` 导致 CI 缺配置的问题（现 CI 全绿）；CI 失败时在 check annotations 输出 Gradle 日志尾部便于公开排障。
 - Beta 发布打包：`dist/storyweaver-0.2.0-beta.jar` + `dist/storyweaver-dsh-0.2.0-beta.tar.gz`，根目录 GitHub 主页 README、MIT LICENSE、Beta 说明与发布说明（`docments/RELEASE_v0.2.0-beta.md`）。
 - R34：`GET /ftb/entities` 模组实体目录与 `ftb_list_entities`（MOD_TOOLS 16）、样本兼容性/高频事件实测、DSH 侧栏 StoryWeaver 分组确认。
