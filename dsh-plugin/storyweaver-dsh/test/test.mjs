@@ -395,7 +395,7 @@ function makeClient() {
   check('preset summaries list', presetSummaries().length === 8 && presetSummaries().every((x) => x.id && x.name && x.description !== undefined && x.roleId));
   check('each preset maps to its role card', PRESETS.every((p) => p.plugin.styleRole === p.id) && fk.plugin.styleRole === 'firekeeper');
   const cg = findPreset('chuangge');
-  check('R48 chuangge preset selects 创哥 + 理赔 and raises mod reward caps', cg && cg.plugin.styleRole === 'chuangge' && cg.plugin.rewardRulePreset === 'claim' && cg.mod['rewards.maxPerQuest'] === 32 && cg.mod['rewards.maxItemCount'] === 9999 && cg.mod['rewards.maxXp'] === 100000 && cg.mod['rewards.maxXpLevels'] === 10000 && cg.mod['rewards.maxRandomBonus'] === 9999, cg && cg.plugin);
+  check('R51 chuangge preset selects 创哥 + 理赔 within safe caps (总量 ≤4096, XP unchanged)', cg && cg.plugin.styleRole === 'chuangge' && cg.plugin.rewardRulePreset === 'claim' && cg.mod['rewards.maxPerQuest'] === 32 && cg.mod['rewards.maxItemCount'] === 128 && cg.mod['rewards.maxXp'] === 100000 && cg.mod['rewards.maxXpLevels'] === 10000 && cg.mod['rewards.maxRandomBonus'] === 16 && cg.mod['rewards.maxTotalItemCount'] === 4096, cg && cg.plugin);
 
   check('language zh_cn rejects pure English', validateNarrationLanguage('Go mine some iron now', 'zh_cn').ok === false);
   check('language zh_cn accepts Chinese with names', validateNarrationLanguage('Dev，去挖点铁吧，ClaudeBot 在等你。', 'zh_cn').ok === true);
@@ -764,7 +764,7 @@ function makeClient() {
   const claimItem = (await import('../lib/catalog.js')).catalogItem('rewardRulePreset');
   check('R48 claim reward scale is selectable as 理赔', claimItem.options.some((o) => o.value === 'claim' && o.label === '理赔'), claimItem.options);
   const pClaim = buildPrompt([{ seq: 1, type: 'player_join', data: { player: 'Dev' } }], { language: 'zh_cn', channels: ['chat'] }, { learningEnabled: false, styleRole: 'chuangge', rewardRulePreset: 'claim' });
-  check('R48 prompt includes 理赔 scale and next-step broadcast rule', pClaim.includes('理赔') && pClaim.includes('物品 9999') && pClaim.includes('下一步任务建议') && pClaim.includes('不剧透') && pClaim.includes('创哥'), pClaim.includes('理赔'));
+  check('R51 prompt includes 理赔 scale (safe caps), dev-item rule and next-step broadcast rule', pClaim.includes('理赔') && pClaim.includes('总量不超过 4096') && pClaim.includes('单份物品最多 128') && pClaim.includes('下一步任务建议') && pClaim.includes('不剧透') && pClaim.includes('创哥') && pClaim.includes('开发中/占位/未翻译物品'), pClaim.includes('理赔'));
   const guideR48 = (await import('../lib/ftbguide.js')).FTB_GUIDE || (await import('../lib/ftbguide.js')).GUIDE || '';
   check('R48 ftb guide documents claim reward scale and next-step advice', guideR48.includes('claim（理赔）') && guideR48.includes('下一步任务建议'), guideR48.length);
   const ch = validateChapterStyle({ title: '第一夜', quests: [{ title: '拾柴', description: '去林子里拾些柴。', tasks: [{ title: '木柴' }] }] }, { roleId: 'watcher' });
@@ -803,7 +803,7 @@ function makeClient() {
   const keys = flat.map((it) => it.key);
   check('R42 catalog keys are unique and every item has label/desc', new Set(keys).size === keys.length && flat.every((it) => it.label && it.desc && it.surface), { n: keys.length });
   check('R42 catalog covers all plugin defaults', Object.keys(catalogDefaults('plugin')).every((k) => keys.includes(k)) && catalogDefaults('plugin').writeAiChapters === true && catalogDefaults('plugin').appendAuthorMain === true && catalogDefaults('plugin').appendAuthorSide === true && catalogDefaults('plugin').mapViewEnabled === true && catalogDefaults('plugin').loreStrictness === 'standard', catalogDefaults('plugin'));
-  check('R42 catalog covers mod surface defaults incl. events/rewards/chat', ['settings.narration', 'settings.language', 'settings.channels', 'narration.cooldownSeconds', 'narration.maxPerMinute', 'chat.responseMode', 'chat.triggerPrefix', 'chat.ignoredPlayers', 'events.chat', 'events.player_join', 'events.block_break', 'events.sampleWindowSeconds', 'rewards.maxPerQuest', 'rewards.maxItemCount', 'rewards.maxXp', 'rewards.maxXpLevels', 'rewards.maxRandomBonus', 'rewards.autoclaimDefault', 'rewards.itemWhitelist', 'rewards.itemBlacklist', 'ftb.writePermission'].every((k) => catalogDefaults('mod')[k] !== undefined), catalogDefaults('mod'));
+  check('R42/R51 catalog covers mod surface defaults incl. events/rewards/chat/maxTotalItemCount', ['settings.narration', 'settings.language', 'settings.channels', 'narration.cooldownSeconds', 'narration.maxPerMinute', 'chat.responseMode', 'chat.triggerPrefix', 'chat.ignoredPlayers', 'events.chat', 'events.player_join', 'events.block_break', 'events.sampleWindowSeconds', 'rewards.maxPerQuest', 'rewards.maxItemCount', 'rewards.maxXp', 'rewards.maxXpLevels', 'rewards.maxRandomBonus', 'rewards.maxTotalItemCount', 'rewards.autoclaimDefault', 'rewards.itemWhitelist', 'rewards.itemBlacklist', 'ftb.writePermission'].every((k) => catalogDefaults('mod')[k] !== undefined), catalogDefaults('mod'));
   check('R42 role catalog options match the eight role cards', JSON.stringify(catalogItem('styleRole').options.map((o) => o.value)) === JSON.stringify(ROLES.map((r) => r.id)));
   check('R42 two surfaces keep their own item lists', catalogFor('plugin').every((c) => c.items.every((it) => it.surface === 'plugin')) && catalogFor('mod').every((c) => c.items.every((it) => it.surface === 'mod')));
   const pScope = buildPrompt([{ seq: 1, type: 'player_join', data: { player: 'Dev' } }], { language: 'zh_cn', channels: ['chat'] }, { learningEnabled: false, styleRole: 'dev', writeAiChapters: false, appendAuthorMain: false, mapViewEnabled: false, loreStrictness: 'strict', appendRewardsEnabled: false });
@@ -1023,6 +1023,21 @@ function makeClient() {
   check('R49 prompt announces command mode on with whitelist/blacklist/execute rules', pCmdOn.includes('【指令模式（R49）】') && pCmdOn.includes('已开启') && pCmdOn.includes('storyweaver_run_command') && pCmdOn.includes('weather') && pCmdOn.includes('stop') && pCmdOn.includes('/execute') && pCmdOn.includes('ftbquests'), pCmdOn.includes('【指令模式（R49）】'));
   const pCmdOff = buildPrompt(cmdEvt, { world: 'W', language: 'zh_cn', channels: ['chat'], commands: { enabled: false, whitelist: [], blacklist: ['stop'] } }, { styleRole: 'firekeeper' });
   check('R49 prompt states command mode off by default', pCmdOff.includes('【指令模式（R49）】') && pCmdOff.includes('当前关闭') && pCmdOff.includes('不要调用 storyweaver_run_command'), pCmdOff.includes('不要调用 storyweaver_run_command'));
+
+  // R51: safe reward totals (≤4096 items per quest, XP unchanged) and dev/placeholder item guard.
+  const qg51 = await import('../lib/qualitygate.js');
+  check('R51 default rules cap total rewarded items at 4096', qg51.DEFAULT_RULES.maxTotalItemCount === 4096 && qg51.DEFAULT_RULES.maxItemCount === 128 && qg51.DEFAULT_RULES.maxXp === 1000 && qg51.DEFAULT_RULES.maxXpLevels === 50, qg51.DEFAULT_RULES);
+  check('R51 suspicious item ids are flagged while legit smithing/upgrade templates stay allowed', qg51.isSuspiciousItemId('test:dummy_wand') === true && qg51.isSuspiciousItemId('minecraft:test_item') === true && qg51.isSuspiciousItemId('mod:debug_sword') === true && qg51.isSuspiciousItemId('minecraft:netherite_upgrade_smithing_template') === false && qg51.isSuspiciousItemId('modulargolems:metal_golem_template') === false && qg51.isSuspiciousItemId('minecraft:bread') === false, [qg51.isSuspiciousItemId('minecraft:netherite_upgrade_smithing_template'), qg51.isSuspiciousItemId('modulargolems:metal_golem_template')]);
+  const r51rules = { ...qg51.DEFAULT_RULES, maxPerQuest: 32, maxTotalItemCount: 4096 };
+  const makeRewards = (n, extraBonus) => Array.from({ length: n }, (_, i) => ({ type: 'item', item: 'minecraft:diamond', count: 128, ...(extraBonus ? { randomBonus: 16 } : {}) }));
+  const ok4096 = qg51.validateChapter({ filename: 'r51_total_ok', title: '上限内', quests: [{ title: '满打满算', tasks: [{ type: 'checkmark' }], rewards: makeRewards(32, false) }] }, r51rules);
+  check('R51 32 rewards x 128 items = 4096 passes the per-quest total cap', ok4096.ok === true, ok4096.issues);
+  const badTotal = qg51.validateChapter({ filename: 'r51_total_bad', title: '超量', quests: [{ title: '炸了', tasks: [{ type: 'checkmark' }], rewards: makeRewards(32, true) }] }, r51rules);
+  check('R51 total item count above maxTotalItemCount is rejected', badTotal.ok === false && badTotal.issues.some((i) => /too many total rewarded items \(max 4096 per quest\): 4608/.test(i.reason)), badTotal.issues);
+  const badItem = qg51.validateChapter({ filename: 'r51_dev_item', title: '残次品', quests: [{ title: '测试', tasks: [{ type: 'checkmark' }], rewards: [{ type: 'item', item: 'test:dummy_wand', count: 1 }] }] }, r51rules);
+  check('R51 dev/placeholder item id is rejected by the quality gate', badItem.ok === false && badItem.issues.some((i) => /looks like a development\/placeholder item: test:dummy_wand/.test(i.reason)), badItem.issues);
+  const okTemplate = qg51.validateChapter({ filename: 'r51_legit_template', title: '锻造模板', quests: [{ title: '升级', tasks: [{ type: 'checkmark' }], rewards: [{ type: 'item', item: 'minecraft:netherite_upgrade_smithing_template', count: 1 }] }] }, r51rules);
+  check('R51 legit upgrade smithing template is accepted as a reward', okTemplate.ok === true, okTemplate.issues);
 
   mockServer.closeAllConnections();
   await new Promise((resolve) => mockServer.close(resolve));

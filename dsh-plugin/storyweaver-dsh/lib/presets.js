@@ -172,7 +172,7 @@ export const PRESETS = [
   {
     id: 'chuangge',
     name: '创哥',
-    description: '创哥的极端预设：极 OP、任务炸裂、奖励按理赔档顶格给（奖励上限抬到允许最大值，危险物品黑名单保留）。',
+    description: '创哥的极端预设：极 OP、任务炸裂、奖励按理赔档顶格给，但有安全上限（每任务最多 32 份奖励、单份物品最多 128 个、单任务物品总量不超过 4096；经验 100000、经验等级 10000 不变；危险物品黑名单保留；不送开发中/占位/未翻译物品）。',
     plugin: {
       styleRole: 'chuangge',
       wakerEnabled: true,
@@ -191,10 +191,11 @@ export const PRESETS = [
     mod: {
       ...MOD_BASE,
       'rewards.maxPerQuest': 32,
-      'rewards.maxItemCount': 9999,
+      'rewards.maxItemCount': 128,
       'rewards.maxXp': 100000,
       'rewards.maxXpLevels': 10000,
-      'rewards.maxRandomBonus': 9999,
+      'rewards.maxRandomBonus': 16,
+      'rewards.maxTotalItemCount': 4096,
       'narration.cooldownSeconds': 0,
       'narration.maxPerMinute': 12,
     },

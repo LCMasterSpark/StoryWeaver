@@ -75,13 +75,14 @@ const ENUMS = {
   rewardRulePreset: ['none', 'standard', 'generous', 'strict', 'claim'],
 };
 
-// R48: choosing the 理赔 reward scale raises the mod reward caps to their allowed maxima (blacklist kept).
+// R48/R51: 理赔 raises the mod reward caps to a generous but safe ceiling (总量 ≤4096，不卡死；XP 不变；blacklist kept).
 const REIMBURSE_REWARD_PATCH = {
   'rewards.maxPerQuest': 32,
-  'rewards.maxItemCount': 9999,
+  'rewards.maxItemCount': 128,
   'rewards.maxXp': 100000,
   'rewards.maxXpLevels': 10000,
-  'rewards.maxRandomBonus': 9999,
+  'rewards.maxRandomBonus': 16,
+  'rewards.maxTotalItemCount': 4096,
 };
 
 export function mergeConfig(current, patch, { hostPortLocked = false } = {}) {

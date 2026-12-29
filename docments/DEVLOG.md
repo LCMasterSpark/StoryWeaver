@@ -4,6 +4,24 @@
 
 ---
 
+## R51 前置修复 — 创哥/理赔安全上限 + 开发中/占位物品规则（2026-12-30，块 9；用户 m18829/m18845/m18903/m18906/m18948/m18998）
+
+- **目标**：在 R51 正式回归前回应用户新约束——创哥+理赔给出离谱丰厚但不卡死玩家的奖励：单任务物品奖励总量默认 ≤4096（含随机额外），经验上限保持不变（maxXp 100000 / maxXpLevels 10000）；禁止「开发中/占位/未翻译」物品作为奖励或任务物品，且该规则**对所有角色全局生效**；用未改约束的创哥实测样本章节，确认真实开发中物品长什么样（用户 m18906/m18948 截图）。
+- **不做**：不改 XP 上限；不限制正常强力/管理员物品（除非在既有黑名单）；不误杀合法锻造/升级/扩展模板（`*_smithing_template`/`*_upgrade_template`/`*_expansion_template`/`*_golem_template`）；不触碰指令模式/FTB 进度语义；不改历史日志。
+- **验收标准**：单任务物品总量 > maxTotalItemCount 被 mod 与质量门拒绝；≤4096 通过；裸翻译键/缺数据空壳物品（`item.apotheosis.gem` → 「Errored gem with no bonus!」、`item.tacz.modern_kinetic_gun` → GunId `tacz:empty`）被物品列表过滤且写入被拒；合法升级锻造模板可用；创哥/理赔预设/label/试听/提示词/guide/persona 与新上限同步；F9/catalog/F9 写作与奖励页显示新项与值；JUnit/插件/宿主测试与实机 7/7 通过；证据 `R51-*`；commit push。
+- **改动**：
+  - mod：`StoryWeaverConfig` 增 `rewards.maxTotalItemCount`（默认 4096，范围 1–100000；getter/snapshot/applySetting/reloadFromDisk）；`RewardRules.Limits` 增 `maxTotalItemCount`，增 `checkItemId` 可疑物品拒绝与 `checkTotalItemCount`（文案 `too many total rewarded items (max <n> per quest): <total>`）；`BridgeServer` `/state.rewardRules` 增 `maxTotalItemCount`；`ItemCatalog` 增 `SUSPICIOUS_TOKENS/SUSPICIOUS_NAME_TOKENS/SUSPICIOUS_NAME_PHRASES`、`isLegitTemplate` 豁免、`isSuspiciousItemId`、`isSuspiciousDisplayName`（剥离 `§.` 格式码；拦截裸翻译键 `item.xxx`/`block.xxx` 等、无空格 `_`/`:` 原始 id 名、占位短语与 token），并在 `filterIds/matchingTotal/rewardItemList` 过滤可疑 id；`FtbQuests` 增 `translationsAvailable()`（用钻石显示名判断）、`isUsableRewardItem(ResourceLocation)`、`rewardItemTotal(JsonObject)`（item: count+randomBonus；choice/loot/random/all_table: 嵌套 items count 求和），`items()` 与 usage 过滤、`requireRegisteredItem` 检查可疑 id/显示名（`item looks like a development/placeholder item: <id> (<name>)`）、两处 `Limits` 传入 `rewardsMaxTotalItemCount`、`buildQuestSnippet` 调用 `checkTotalItemCount`；`RewardRulesTest` 构造器更新。
+  - 插件/host：`roles.js` 创哥 description/persona 守安全上限并新增反例「9999 个未翻译占位物品」；`presets.js` 创哥预设改 maxPerQuest 32/maxItemCount 128/maxXp 100000/maxXpLevels 10000/maxRandomBonus 16/maxTotalItemCount 4096；`index.js` 与 `host/core.mjs` `REIMBURSE_REWARD_PATCH` 同值；`catalog.js` 增 `rewards.maxTotalItemCount`，现 43 mod 项/9 类；`qualitygate.js` 导出 `isSuspiciousItemId`/`isLegitTemplate`，DEFAULT_RULES.maxTotalItemCount=4096，checkItemId/任务物品拒可疑物品，`rewardItemTotal` 与每任务总量校验；`waker.js` claim 文案改安全上限并增全局「安全底线（所有角色，R51）」段；`ftbguide.js` 规则行与 claim 行同步；`cordis.patch.yml` 同步；`test/test.mjs` 更新创哥/提示词/目录断言并增 R51 块（默认 4096、可疑 id 拦截、32×128=4096 过、4608 拒、dummy 拒、升级模板过），**263 checks passed**；`host/test.mjs` **35 checks passed**。
+  - 生成与实机：`scripts/gen-catalog-java.mjs` 紧凑生成 `CatalogData.java`（208 行，43 mod items），修生成文件 FileLength/LineLength 与 SpotBugs MS_PKGPROTECT；`FtbQuests` 压缩至 1991 行（原 2014 超 2000）；mod 门禁 `gradlew test compileJava checkstyleMain spotbugsMain` EXIT=0（JUnit 76，Checkstyle 0，SpotBugs 0）；`scripts/build-host-bundle.py` 重建 `storyweaver-host.zip` 35,064,010 B 24 entries；JDK17 手动 renamer → `storyweaver-0.4.0-beta.jar` **35,008,884 B** sha256 `f0a5f14494113139189a22cf7c510edeb7910a5005af746b5d07462112ea4324`；部署样本并重启（宿主自动启动 25584），重载插件后应用创哥预设 modPatch 2（maxItemCount 9999→128、maxRandomBonus 9999→16），rewardRules 含 maxTotalItemCount 4096。
+- **验收证据**：
+  - 测试：`R51-plugin-tests.txt`（263 checks）、`R51-host-tests.txt`（35 checks）、`R51-mod-gates.txt`（EXIT=0,JUnit 76）、`R51-rename.txt`、`R51-host-bundle.txt`、`R51-preset-apply.txt`、`R51-config-after-preset.json`。
+  - 实机 7/7：`R51-live-guard.txt`——/state rewardRules.maxTotalItemCount=4096；`/ftb/items q=modern_kinetic_gun` 0 条（已过滤）、`q=bread` 含 bread、`namespace=apotheosis` 不含 `apotheosis:gem`；写章含 `tacz:modern_kinetic_gun` 被拒「item looks like a development/placeholder item: tacz:modern_kinetic_gun (item.tacz.modern_kinetic_gun)」；含 32 条×128+randomBonus 16=4608 被拒「too many total rewarded items (max 4096 per quest): 4608」；32×128=4096 通过（测试章已删并清 manifest）。
+  - AI 实机：`R51-ai-safe-rewards.txt` + `R51-ai-chapter.snbt`——创哥角色调用 `ftb_list_items q=diamond` 后写 `r51_ai_probe`《创哥的4096极限礼包》checkmark 任务，32 条 item 奖励全为 `minecraft:diamond ×128` 无 random_bonus，合计 4096，过质量门与 mod 校验；`ftb_reload` 61 章/2219 题；`say` delivered=1 且含自然下一步建议。
+  - 截图：`R51-f9-writing-safe-caps.png`——F9「写作与奖励」页滚动显示 32/128/100000/10000/16/单任务物品总量上限 4096 与奖励自动领取/黑白名单。
+- **偏差与遗留**：`translationsAvailable()` 用客户端语言检测（服务端若客户端语言不可用则跳过显示名检查，仍检查可疑 id）；用户 m18906 实测章节 `chuangge_insane_bounty`/`chuangge_cosmic_overtime` 保留为旧配置样本；`r51_ai_probe` 为创哥新约束下的 AI 实机章节；块 9 goal 按 m18906/m18998 在提交后恢复；`docments/老板留言.txt` 与 `tools/tmp/` 未提交。
+
+---
+
 ## R50 — 两侧设置页大改（共用 9 类目录；2026-12-29，块 9）
 
 - **目标**：按块 9 详案 R50——mod F9、DSH 插件页与独立宿主设置页统一信息架构并共用一份目录（9 类）：连接与模型、角色与风格、何时开口、写作与奖励、指令模式、尊重整合包、播报、记忆神殿、高级与诊断；F9 侧栏/滚动适配；文案玩家向；保存校验/回滚保持。

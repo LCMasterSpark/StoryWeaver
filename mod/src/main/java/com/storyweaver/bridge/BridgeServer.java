@@ -455,6 +455,7 @@ public final class BridgeServer {
         rewardRules.addProperty("maxXp", StoryWeaverConfig.rewardsMaxXp());
         rewardRules.addProperty("maxXpLevels", StoryWeaverConfig.rewardsMaxXpLevels());
         rewardRules.addProperty("maxRandomBonus", StoryWeaverConfig.rewardsMaxRandomBonus());
+        rewardRules.addProperty("maxTotalItemCount", StoryWeaverConfig.rewardsMaxTotalItemCount());
         rewardRules.addProperty("autoclaimDefault", StoryWeaverConfig.rewardsAutoclaimDefault());
         JsonArray rw = new JsonArray();
         for (String r : StoryWeaverConfig.rewardsItemWhitelist()) rw.add(r);

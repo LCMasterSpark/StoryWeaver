@@ -101,7 +101,7 @@ export function buildPrompt(events, state = {}, policy = {}, learnings = '', cod
     standard: '本轮奖励规则：标准奖励——普通任务给 8–24 个物品或 1–2 个关键物品，经验 50–150（或 2–4 级经验等级），短互动取下限、主线节点取上限。',
     generous: '本轮奖励规则：慷慨——16–48 个物品或 2–4 个关键物品，经验 120–400（或 4–10 级经验等级）；主线节点可再加一份 choice/loot 多选一或随机奖励。',
     strict: '本轮奖励规则：严格——只给恰好够用的少量奖励：2–6 个物品或 1 个关键物品，经验 10–40。',
-    claim: '本轮奖励规则：理赔——顶格丰厚：按 storyweaver_get_state 返回的 rewardRules 当前上限尽量给满（每任务最多 32 份奖励、物品 9999 个、经验 100000、经验等级 10000、随机额外 9999；若上限被调低则以 rewardRules 为准），可叠 choice/loot/random 与 item/xp/xp_levels；只要不碰物品黑名单和游戏无法序列化的值，越离谱越好。',
+    claim: '本轮奖励规则：理赔——顶格丰厚但守安全上限：按 storyweaver_get_state 返回的 rewardRules 当前上限尽量给满（每任务最多 32 份奖励、单份物品最多 128 个、单任务物品总量不超过 4096（含随机额外）、经验 100000、经验等级 10000、随机额外 16；若上限被调低则以 rewardRules 为准），可叠 choice/loot/random 与 item/xp/xp_levels；不碰物品黑名单、不选开发中/占位/未翻译物品、不给会让玩家卡死的巨大堆量，在安全上限内越离谱、越丰厚越好。',
   }[policy && policy.rewardRulePreset];
   if (rewardText) extra.push(rewardText);
   if (policy && policy.keepSpecialTags === false) {
@@ -135,6 +135,7 @@ export function buildPrompt(events, state = {}, policy = {}, learnings = '', cod
   }
   roleLines.push('剧透门：不得在播报或任务文本中提及未解锁的世界书条目（名称/关键词）或前置未解锁的剧情书卷标题；违规播报会被拒并要求重写，违规章节会被质量门拒绝。');
   roleLines.push('播报下一步建议（R48 硬规则）：每次用 storyweaver_say 播报剧情或任务后，必须自然收尾并给出一条下一步任务建议——指向与玩家当前进度/已解锁内容相关的任务、目标或地点，绝不剧透未解锁内容；换个贴合角色口吻的说法，不要机械重复「下一步我建议你」之类的套话；本轮没有合适建议时用一句简短引导代替，不得编造未解锁任务。');
+  roleLines.push('安全底线（所有角色，R51）：不要选开发中/占位/未翻译物品当奖励或任务物品——例如显示名像 item.xxx 的裸翻译键、无加成宝石（Errored gem with no bonus!）、空枪（GunId 为空）之类；只从 storyweaver_ftb_list_items 返回且名字正常的物品里挑；单任务的物品奖励总量不得超过 rewardRules.maxTotalItemCount（默认 4096，含随机额外），不要用巨大堆量卡死玩家；任务/进度仍走 FTB 工具，不要绕过。');
   // R42: player-facing scope switches.
   const policyScope = policy || {};
   const scopeLines = [

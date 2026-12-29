@@ -11,6 +11,31 @@ const SUPPORTED_REWARDS = ['item', 'xp', 'xp_levels', 'choice', 'loot', 'random'
 const DISABLED_REWARD_TYPES = ['command', 'custom', 'stage'];
 const DEPENDENCY_REQUIREMENTS = ['all_completed', 'one_completed', 'all_started', 'one_started'];
 const PROGRESSION_MODES = ['default', 'linear', 'flexible'];
+// R51: development/placeholder item guard (all roles). Display-name-level checks (raw translation keys like
+// "item.apotheosis.gem", empty-data weapons like tacz guns with GunId empty) run on the mod side; this is the
+// plugin-side id heuristic mirroring the mod's ItemCatalog.
+const SUSPICIOUS_TOKENS = new Set(['test', 'tests', 'testing', 'debug', 'dev', 'development', 'dummy', 'placeholder', 'example', 'demo',
+  'sample', 'unused', 'todo', 'tbd', 'nbt', 'undefined', 'null', 'lorem', 'ipsum', 'missing', 'missingno', 'fake', 'wip',
+  'draft', 'temp', 'temporary', 'unfinished', 'internal', 'generated']);
+function isLegitTemplate(path) {
+  return path.includes('smithing_template') || path.includes('upgrade_template') || path.includes('expansion_template') || path.includes('golem_template');
+}
+export function isSuspiciousItemId(id) {
+  if (typeof id !== 'string' || !id.trim()) return true;
+  const lower = id.trim().toLowerCase();
+  const colon = lower.indexOf(':');
+  const ns = colon >= 0 ? lower.slice(0, colon) : '';
+  const path = colon >= 0 ? lower.slice(colon + 1) : lower;
+  for (const part of [ns, path]) {
+    for (const tok of part.split(/[^a-z0-9]+/)) {
+      if (tok && SUSPICIOUS_TOKENS.has(tok)) return true;
+    }
+  }
+  for (const tok of path.split(/[^a-z0-9]+/)) {
+    if (tok === 'template' && !isLegitTemplate(path)) return true;
+  }
+  return false;
+}
 
 export const DEFAULT_RULES = {
   maxPerQuest: 8,
@@ -18,6 +43,7 @@ export const DEFAULT_RULES = {
   maxXp: 1000,
   maxXpLevels: 50,
   maxRandomBonus: 16,
+  maxTotalItemCount: 4096,
   autoclaimDefault: 'default',
   itemWhitelist: [],
   itemBlacklist: ['minecraft:command_block', 'minecraft:barrier', 'minecraft:structure_block', 'minecraft:jigsaw', 'minecraft:bedrock'],
@@ -43,6 +69,10 @@ function checkItemId(id, rules, path, issues) {
   }
   if (!ITEM_ID.test(id) || id.length > 64) {
     issues.push({ path, reason: `invalid item id: ${id}` });
+    return;
+  }
+  if (isSuspiciousItemId(id)) {
+    issues.push({ path, reason: `reward item looks like a development/placeholder item: ${id}` });
     return;
   }
   if ((rules.itemBlacklist || []).some((r) => matchesRule(String(r), id))) {
@@ -133,6 +163,17 @@ function validateReward(r, p, rules, issues) {
     if (!nonEmptyString(r.advancement) || !ITEM_ID.test(r.advancement)) issues.push({ path: `${p}.advancement`, reason: 'advancement must be a resource id like minecraft:story/root' });
     if (r.criterion !== undefined && (typeof r.criterion !== 'string' || r.criterion.length > 100)) issues.push({ path: `${p}.criterion`, reason: 'criterion must be a string <= 100 chars' });
   }
+}
+
+function rewardItemTotal(r) {
+  if (!isObj(r)) return 0;
+  if (r.type === 'item') {
+    return (Number.isInteger(r.count) ? r.count : 1) + (Number.isInteger(r.randomBonus) ? r.randomBonus : 0);
+  }
+  if (['choice', 'loot', 'random', 'all_table'].includes(r.type) && Array.isArray(r.items)) {
+    return r.items.reduce((sum, it) => sum + (isObj(it) && Number.isInteger(it.count) ? it.count : 1), 0);
+  }
+  return 0;
 }
 
 export function validateChapter(chapter, rulesInput = {}) {
@@ -257,6 +298,7 @@ export function validateChapter(chapter, rulesInput = {}) {
           issues.push({ path: `${tp}.type`, reason: 'task type must be "item" or "checkmark"' });
         } else if (t.type === 'item') {
           if (typeof t.item !== 'string' || !ITEM_ID.test(t.item)) issues.push({ path: `${tp}.item`, reason: 'item task needs a valid item id like minecraft:bread' });
+          else if (isSuspiciousItemId(t.item)) issues.push({ path: `${tp}.item`, reason: `item looks like a development/placeholder item: ${t.item}` });
           if (t.count !== undefined) checkInt(t.count, `${tp}.count`, 1, 9999, issues, 'task count');
         }
         if (t.title !== undefined && (typeof t.title !== 'string' || t.title.length > 200)) issues.push({ path: `${tp}.title`, reason: 'task title must be a string <= 200 chars' });
@@ -304,6 +346,9 @@ export function validateChapter(chapter, rulesInput = {}) {
         const maxPerQuest = rules.maxPerQuest ?? DEFAULT_RULES.maxPerQuest;
         if (q.rewards.length > maxPerQuest) issues.push({ path: `${p}.rewards`, reason: `too many rewards (max ${maxPerQuest} per quest)` });
         q.rewards.slice(0, 64).forEach((r, k) => validateReward(r, `${p}.rewards[${k}]`, rules, issues));
+        const totalItems = q.rewards.slice(0, 64).reduce((sum, r) => sum + rewardItemTotal(r), 0);
+        const maxTotal = rules.maxTotalItemCount ?? DEFAULT_RULES.maxTotalItemCount;
+        if (totalItems > maxTotal) issues.push({ path: `${p}.rewards`, reason: `too many total rewarded items (max ${maxTotal} per quest): ${totalItems}` });
         if (isAppend && rules.appendRewardsEnabled === false && Array.isArray(q.rewards) && q.rewards.length > 0) issues.push({ path: `${p}.rewards`, reason: 'append rewards are disabled by appendRewardsEnabled=false' });
       }
     }

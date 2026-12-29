@@ -7,7 +7,7 @@ import java.util.List;
 
 public class RewardRulesTest {
     private static RewardRules.Limits limits(int maxPerQuest, int maxItemCount, int maxXp, int maxXpLevels, int maxRandomBonus, List<String> whitelist, List<String> blacklist) {
-        return new RewardRules.Limits(maxPerQuest, maxItemCount, maxXp, maxXpLevels, maxRandomBonus, "default", whitelist, blacklist);
+        return new RewardRules.Limits(maxPerQuest, maxItemCount, maxXp, maxXpLevels, maxRandomBonus, 4096, "default", whitelist, blacklist);
     }
 
     @Test

@@ -47,7 +47,8 @@ quests: [ 任务… ]（1–100 个）。
   · {"type":"advancement","advancement":"minecraft:story/root","criterion":"…"} — 发放成就（命名空间路径；criterion 可选）。
   通用字段：autoclaim（领取时机：default / disabled / enabled / no_toast / invisible，省略用配置默认）、teamReward（布尔）、excludeFromClaimAll（布尔，排除一键领取）、ignoreRewardBlocking（布尔）。
   · 不支持 command / custom / stage 奖励（写前拒绝并说明）。
-  · 奖励规则（每个任务上限、物品数量上限、经验上限、随机加成上限、物品白名单/黑名单、默认 autoclaim）由 mod 配置 rewards.* 控制，可在 /state 的 rewardRules 查看；默认黑名单 minecraft:command_block/barrier/structure_block/jigsaw/bedrock。
+  · 奖励规则（每个任务上限、单份物品数量上限、单任务物品总量上限 maxTotalItemCount 默认 4096、经验上限、随机加成上限、物品白名单/黑名单、默认 autoclaim）由 mod 配置 rewards.* 控制，可在 /state 的 rewardRules 查看；默认黑名单 minecraft:command_block/barrier/structure_block/jigsaw/bedrock。
+  · 开发中/占位物品在所有角色下都禁止：显示成裸翻译键（item.xxx）、名字明显未完成/测试/占位、或无数据空壳（如无加成宝石 Errored gem with no bonus!、GunId 为空的枪）都不要用；storyweaver_ftb_list_items 已过滤这类物品，mod 写入时还会再校验一次。
 - dependencies：[ "16位hex code 或本章 key", … ]。可引用原任务书已有任务或本章其它任务，实现嵌合；写前校验：必须存在、不可自依赖、全图不可成环。
 - dependencyRequirement：前置满足条件，取值 all_completed（默认：全部完成）/ one_completed（任一完成）/ all_started（全部开始）/ one_started（任一开始）；省略即默认。
 - minRequiredDependencies：整数；>0 时表示至少需要这么多个前置满足（需先有 dependencies，且不超过依赖个数；与 dependencyRequirement 共享语义）。
@@ -69,7 +70,7 @@ quests: [ 任务… ]（1–100 个）。
 - standard（标准）：普通任务给 8–24 个物品或 1–2 个关键物品，经验 50–150 或 2–4 级经验；短小互动给下限，主线节点给上限。
 - generous（慷慨）：16–48 个物品或 2–4 个关键物品，经验 120–400 或 4–10 级经验；可在主线节点加一份多选一（choice）或随机（loot）奖励。
 - strict（严格）：2–6 个物品或 1 个关键物品，经验 10–40；只给正好够用的。
-- claim（理赔）：按 rewardRules 当前上限顶格给：单任务最多 32 份奖励、物品 9999 个、经验 100000、经验等级 10000、随机额外 9999；多叠 item/xp/xp_levels/choice/loot/random，避开物品黑名单与无法序列化的值，越丰厚越好。
+- claim（理赔）：按 rewardRules 当前上限顶格给：单任务最多 32 份奖励、单份物品最多 128 个、单任务物品总量不超过 4096（含随机额外）、经验 100000、经验等级 10000、随机额外 16；多叠 item/xp/xp_levels/choice/loot/random，避开物品黑名单、开发中/占位/未翻译物品与无法序列化的值，不用巨大堆量卡死玩家，在安全上限内越丰厚越好。
 - none：不写 rewards。
 奖励物品优先从 storyweaver_ftb_list_items 的 rewardItems / 对应模组 namespace 中挑模组物品（比全用原版物品更有整合包风味），并确保该物品在注册表中存在（软考：用 q 查一下）。
 

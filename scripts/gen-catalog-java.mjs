@@ -82,10 +82,16 @@ for (const c of modCats) {
     const def = JSON.stringify(it.def);
     out.push(I16 + 'new Item(' + js(it.key) + ', ' + js(it.label) + ',');
     out.push(I16 + '        ' + chunkStr(it.desc || '', I16 + '        ') + ',');
-    out.push(I16 + '        ' + js(it.kind) + ', ' + (it.min ?? 0) + ', ' + (it.max ?? 0) + ',');
-    out.push(I16 + '        ' + arr(vals) + ',');
-    out.push(I16 + '        ' + arr(labels) + ',');
-    out.push(I16 + '        ' + chunkStr(def, I16 + '        ') + '),');
+    const tail = [js(it.kind) + ',', (it.min ?? 0) + ',', (it.max ?? 0) + ',', arr(vals) + ',', arr(labels) + ',', chunkStr(def, I16 + '        ') + '),'];
+    let line = I16 + '        ';
+    for (const tok of tail) {
+      if (line.length + tok.length + 1 > 180 && line.trim().length) {
+        out.push(line.replace(/\s+$/, ''));
+        line = I16 + '        ';
+      }
+      line += tok + ' ';
+    }
+    out.push(line.replace(/\s+$/, ''));
   }
   out.push('        }),');
 }

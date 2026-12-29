@@ -1,0 +1,217 @@
+{
+	default_hide_dependency_lines: false
+	default_quest_shape: ""
+	filename: "r51_ai_probe"
+	group: ""
+	id: "290886E6FB5A970B"
+	order_index: 1
+	quest_links: [ ]
+	quests: [{
+		entity_vis_size: 1.0f
+		id: "1343AA7AC7C5511E"
+		rewards: [
+			{
+				count: 128
+				id: "28BA9543522D2E06"
+				item: "minecraft:diamond"
+				type: "item"
+			}
+			{
+				count: 128
+				id: "358B376BAC21EAE8"
+				item: "minecraft:diamond"
+				type: "item"
+			}
+			{
+				count: 128
+				id: "1DD757E2C5E5314C"
+				item: "minecraft:diamond"
+				type: "item"
+			}
+			{
+				count: 128
+				id: "07AF305DE747D63D"
+				item: "minecraft:diamond"
+				type: "item"
+			}
+			{
+				count: 128
+				id: "306014041774D97F"
+				item: "minecraft:diamond"
+				type: "item"
+			}
+			{
+				count: 128
+				id: "06BFBAE47066ADF6"
+				item: "minecraft:diamond"
+				type: "item"
+			}
+			{
+				count: 128
+				id: "4FC4B6017C49A7B7"
+				item: "minecraft:diamond"
+				type: "item"
+			}
+			{
+				count: 128
+				id: "70053D5E1844217B"
+				item: "minecraft:diamond"
+				type: "item"
+			}
+			{
+				count: 128
+				id: "55822ED9727201CF"
+				item: "minecraft:diamond"
+				type: "item"
+			}
+			{
+				count: 128
+				id: "6727B876ED2F78E6"
+				item: "minecraft:diamond"
+				type: "item"
+			}
+			{
+				count: 128
+				id: "03094157B4BC17B6"
+				item: "minecraft:diamond"
+				type: "item"
+			}
+			{
+				count: 128
+				id: "4C87412F2514D30D"
+				item: "minecraft:diamond"
+				type: "item"
+			}
+			{
+				count: 128
+				id: "5F79CA61A5C189CD"
+				item: "minecraft:diamond"
+				type: "item"
+			}
+			{
+				count: 128
+				id: "1F4707B48935D768"
+				item: "minecraft:diamond"
+				type: "item"
+			}
+			{
+				count: 128
+				id: "25F3D11D7C393DA0"
+				item: "minecraft:diamond"
+				type: "item"
+			}
+			{
+				count: 128
+				id: "71DB6FF14FBE60B5"
+				item: "minecraft:diamond"
+				type: "item"
+			}
+			{
+				count: 128
+				id: "1E770A45AC348BAE"
+				item: "minecraft:diamond"
+				type: "item"
+			}
+			{
+				count: 128
+				id: "760903FD37878786"
+				item: "minecraft:diamond"
+				type: "item"
+			}
+			{
+				count: 128
+				id: "450944E1A99519CA"
+				item: "minecraft:diamond"
+				type: "item"
+			}
+			{
+				count: 128
+				id: "6529D8F9A2C1F2BB"
+				item: "minecraft:diamond"
+				type: "item"
+			}
+			{
+				count: 128
+				id: "7FBFE7C20E323E5F"
+				item: "minecraft:diamond"
+				type: "item"
+			}
+			{
+				count: 128
+				id: "2A4AD14F477212DD"
+				item: "minecraft:diamond"
+				type: "item"
+			}
+			{
+				count: 128
+				id: "66B974B6FBE6EFD9"
+				item: "minecraft:diamond"
+				type: "item"
+			}
+			{
+				count: 128
+				id: "2D9E8170FDB78819"
+				item: "minecraft:diamond"
+				type: "item"
+			}
+			{
+				count: 128
+				id: "60974A613AE23EEE"
+				item: "minecraft:diamond"
+				type: "item"
+			}
+			{
+				count: 128
+				id: "74EEA0A243B31F87"
+				item: "minecraft:diamond"
+				type: "item"
+			}
+			{
+				count: 128
+				id: "2537D4DC4CF24272"
+				item: "minecraft:diamond"
+				type: "item"
+			}
+			{
+				count: 128
+				id: "3B0B71FABFCE7AD3"
+				item: "minecraft:diamond"
+				type: "item"
+			}
+			{
+				count: 128
+				id: "14C8E20391518128"
+				item: "minecraft:diamond"
+				type: "item"
+			}
+			{
+				count: 128
+				id: "02FB3E4D77C501D0"
+				item: "minecraft:diamond"
+				type: "item"
+			}
+			{
+				count: 128
+				id: "27CC795471117571"
+				item: "minecraft:diamond"
+				type: "item"
+			}
+			{
+				count: 128
+				id: "5B610D5FB162D675"
+				item: "minecraft:diamond"
+				type: "item"
+			}
+		]
+		tasks: [{
+			id: "16A76F7961A4DBBA"
+			title: "满额而不卡死"
+			type: "checkmark"
+		}]
+		title: "满额而不卡死"
+		x: 0.0d
+		y: 0.0d
+	}]
+	subtitle: ["满额不卡死"]
+	title: "创哥的4096极限礼包"
+}

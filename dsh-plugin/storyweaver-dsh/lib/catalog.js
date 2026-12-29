@@ -110,6 +110,7 @@ export const CATALOG = [
       int('rewards.maxXp', '经验点奖励上限', 1000, 1, 100000, 'xp 奖励的上限。', 'mod'),
       int('rewards.maxXpLevels', '经验等级奖励上限', 50, 1, 10000, 'xp_levels 奖励的上限。', 'mod'),
       int('rewards.maxRandomBonus', '随机额外奖励上限', 16, 0, 9999, '物品奖励 random_bonus 的上限。', 'mod'),
+      int('rewards.maxTotalItemCount', '单任务物品总量上限', 4096, 1, 100000, '一个任务全部物品奖励加起来（含随机额外）最多给多少个物品；默认 4096，防止堆量卡死。', 'mod'),
       enumOf('rewards.autoclaimDefault', '奖励默认自动领取', 'default', [opt('default', '按 FTB 默认'), opt('disabled', '关闭'), opt('enabled', '开启'), opt('no_toast', '开启（无提示）'), opt('invisible', '静默开启')], '没有单独设置时奖励是否自动领取。', 'mod'),
       list('rewards.itemWhitelist', '物品奖励白名单', [], '非空时只允许这些物品（ns:item 或 ns:*，逗号分隔）。', 'mod'),
       list('rewards.itemBlacklist', '物品奖励黑名单', ['minecraft:command_block', 'minecraft:barrier', 'minecraft:structure_block', 'minecraft:jigsaw', 'minecraft:bedrock'], '命中则拒绝（ns:item 或 ns:*，逗号分隔）。', 'mod'),

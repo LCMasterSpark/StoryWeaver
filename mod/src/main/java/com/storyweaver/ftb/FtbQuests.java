@@ -14,6 +14,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -117,7 +118,9 @@ public final class FtbQuests {
         Object file = file();
         List<String> ids = new ArrayList<>();
         for (ResourceLocation id : ForgeRegistries.ITEMS.getKeys()) {
-            ids.add(id.toString());
+            if (isUsableRewardItem(id)) {
+                ids.add(id.toString());
+            }
         }
         Map<String, Integer> usage = new HashMap<>();
         try {
@@ -139,7 +142,37 @@ public final class FtbQuests {
         } catch (RuntimeException e) {
             LOGGER.warn("could not collect existing reward items: {}", e.toString());
         }
+        usage.keySet().removeIf(id -> {
+            try {
+                return !isUsableRewardItem(new ResourceLocation(id));
+            } catch (Exception e) {
+                return true;
+            }
+        });
         return ItemCatalog.build(ids, usage, namespace, query, limit);
+    }
+
+    private static Boolean translationsAvailable;
+    private static boolean translationsAvailable() {
+        if (translationsAvailable == null) {
+            try {
+                Item diamond = ForgeRegistries.ITEMS.getValue(new ResourceLocation("minecraft:diamond"));
+                String name = diamond == null ? "" : new ItemStack(diamond).getHoverName().getString();
+                translationsAvailable = !name.isEmpty() && !name.startsWith("item.minecraft.");
+            } catch (RuntimeException e) { translationsAvailable = false; }
+        }
+        return translationsAvailable;
+    }
+    private static boolean isUsableRewardItem(ResourceLocation rl) {
+        String id = rl.toString();
+        if (ItemCatalog.isSuspiciousItemId(id)) return false;
+        Item item = ForgeRegistries.ITEMS.getValue(rl);
+        if (item == null) return false;
+        if (!translationsAvailable()) return true;
+        try {
+            String display = new ItemStack(item).getHoverName().getString();
+            return !ItemCatalog.isSuspiciousDisplayName(display);
+        } catch (RuntimeException e) { return true; }
     }
 
     /** R34: registered entity-type catalog (namespace/query filter) for modded content perception. */
@@ -816,6 +849,7 @@ public final class FtbQuests {
                 StoryWeaverConfig.rewardsMaxXp(),
                 StoryWeaverConfig.rewardsMaxXpLevels(),
                 StoryWeaverConfig.rewardsMaxRandomBonus(),
+                StoryWeaverConfig.rewardsMaxTotalItemCount(),
                 StoryWeaverConfig.rewardsAutoclaimDefault(),
                 StoryWeaverConfig.rewardsItemWhitelist(),
                 StoryWeaverConfig.rewardsItemBlacklist());
@@ -1118,6 +1152,11 @@ public final class FtbQuests {
         if (!rewardsIn.isEmpty()) {
             try {
                 RewardRules.checkPerQuest(rewardsIn.size(), rewardLimits);
+                long totalItems = 0;
+                for (int ri = 0; ri < rewardsIn.size(); ri++) {
+                    totalItems += rewardItemTotal(objectAt(rewardsIn, ri, "rewards"));
+                }
+                RewardRules.checkTotalItemCount(totalItems, rewardLimits);
                 for (int ri = 0; ri < rewardsIn.size(); ri++) {
                     rewardSnbt(file, objectAt(rewardsIn, ri, "rewards"), rsb, ri > 0, writtenRewards, rewardLimits);
                 }
@@ -1304,6 +1343,7 @@ public final class FtbQuests {
                 StoryWeaverConfig.rewardsMaxXp(),
                 StoryWeaverConfig.rewardsMaxXpLevels(),
                 StoryWeaverConfig.rewardsMaxRandomBonus(),
+                StoryWeaverConfig.rewardsMaxTotalItemCount(),
                 StoryWeaverConfig.rewardsAutoclaimDefault(),
                 StoryWeaverConfig.rewardsItemWhitelist(),
                 StoryWeaverConfig.rewardsItemBlacklist());
@@ -1738,14 +1778,28 @@ public final class FtbQuests {
     private static void requireRegisteredItem(String id) {
         try {
             ResourceLocation rl = new ResourceLocation(id);
-            if (!ForgeRegistries.ITEMS.containsKey(rl)) {
-                throw new BadQuery("unknown item id: " + id);
+            if (!ForgeRegistries.ITEMS.containsKey(rl)) throw new BadQuery("unknown item id: " + id);
+            if (ItemCatalog.isSuspiciousItemId(id)) throw new BadQuery("item looks like a development/placeholder item: " + id);
+            if (translationsAvailable()) {
+                Item item = ForgeRegistries.ITEMS.getValue(rl);
+                String display = item == null ? "" : new ItemStack(item).getHoverName().getString();
+                if (ItemCatalog.isSuspiciousDisplayName(display)) throw new BadQuery("item looks like a development/placeholder item: " + id + " (" + display + ")");
             }
-        } catch (BadQuery e) {
-            throw e;
-        } catch (Exception e) {
-            throw new BadQuery("invalid item id: " + id);
+        } catch (BadQuery e) { throw e; } catch (Exception e) { throw new BadQuery("invalid item id: " + id); }
+    }
+    /** Total number of item units granted by one reward (item count + random bonus, or nested table item counts). */
+    private static long rewardItemTotal(JsonObject r) {
+        if (r == null) return 0;
+        String type = optional(r, "type", 32).toLowerCase(Locale.ROOT);
+        if ("item".equals(type)) return intField(r, "count", 1, 100000, 1) + intField(r, "randomBonus", 0, 100000, 0);
+        if (type.equals("choice") || type.equals("loot") || type.equals("random") || type.equals("all_table")) {
+            long total = 0;
+            for (JsonElement el : optionalArray(r, "items", 32)) {
+                if (el != null && el.isJsonObject()) total += intField(el.getAsJsonObject(), "count", 1, 100000, 1);
+            }
+            return total;
         }
+        return 0;
     }
 
     private static void rewardSnbt(Object file, JsonObject r, StringBuilder rsb, boolean comma, JsonArray written,

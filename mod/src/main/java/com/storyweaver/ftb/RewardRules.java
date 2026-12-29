@@ -22,17 +22,19 @@ public final class RewardRules {
         public final int maxXp;
         public final int maxXpLevels;
         public final int maxRandomBonus;
+        public final int maxTotalItemCount;
         public final String autoclaimDefault;
         public final List<String> whitelist;
         public final List<String> blacklist;
 
-        public Limits(int maxPerQuest, int maxItemCount, int maxXp, int maxXpLevels, int maxRandomBonus,
+        public Limits(int maxPerQuest, int maxItemCount, int maxXp, int maxXpLevels, int maxRandomBonus, int maxTotalItemCount,
                       String autoclaimDefault, List<String> whitelist, List<String> blacklist) {
             this.maxPerQuest = maxPerQuest;
             this.maxItemCount = maxItemCount;
             this.maxXp = maxXp;
             this.maxXpLevels = maxXpLevels;
             this.maxRandomBonus = maxRandomBonus;
+            this.maxTotalItemCount = maxTotalItemCount;
             this.autoclaimDefault = autoclaimDefault;
             this.whitelist = whitelist;
             this.blacklist = blacklist;
@@ -84,6 +86,9 @@ public final class RewardRules {
         if (id == null || !id.matches(ID_PATTERN)) {
             throw new IllegalArgumentException("reward item must be <namespace>:<item>: " + id);
         }
+        if (ItemCatalog.isSuspiciousItemId(id)) {
+            throw new IllegalArgumentException("reward item looks like a development/placeholder item: " + id);
+        }
         if (matchesAny(id, limits.blacklist)) {
             throw new IllegalArgumentException("reward item is blacklisted: " + id);
         }
@@ -118,6 +123,12 @@ public final class RewardRules {
     public static void checkPerQuest(int count, Limits limits) {
         if (count > limits.maxPerQuest) {
             throw new IllegalArgumentException("too many rewards (max " + limits.maxPerQuest + " per quest)");
+        }
+    }
+
+    public static void checkTotalItemCount(long total, Limits limits) {
+        if (total > limits.maxTotalItemCount) {
+            throw new IllegalArgumentException("too many total rewarded items (max " + limits.maxTotalItemCount + " per quest): " + total);
         }
     }
 

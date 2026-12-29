@@ -55,6 +55,7 @@ public final class StoryWeaverConfig {
     public static final ForgeConfigSpec.IntValue REWARDS_MAX_XP;
     public static final ForgeConfigSpec.IntValue REWARDS_MAX_XP_LEVELS;
     public static final ForgeConfigSpec.IntValue REWARDS_MAX_RANDOM_BONUS;
+    public static final ForgeConfigSpec.IntValue REWARDS_MAX_TOTAL_ITEM_COUNT;
     public static final ForgeConfigSpec.ConfigValue<String> REWARDS_AUTOCLAIM_DEFAULT;
     public static final ForgeConfigSpec.ConfigValue<java.util.List<? extends String>> REWARDS_ITEM_WHITELIST;
     public static final ForgeConfigSpec.ConfigValue<java.util.List<? extends String>> REWARDS_ITEM_BLACKLIST;
@@ -165,6 +166,8 @@ public final class StoryWeaverConfig {
                 .defineInRange("maxXpLevels", 50, 1, 10000);
         REWARDS_MAX_RANDOM_BONUS = b.comment("Maximum random_bonus for an item reward.")
                 .defineInRange("maxRandomBonus", 16, 0, 9999);
+        REWARDS_MAX_TOTAL_ITEM_COUNT = b.comment("Maximum total number of rewarded items (sum of item counts and random bonuses across all rewards in one quest).")
+                .defineInRange("maxTotalItemCount", 4096, 1, 100000);
         REWARDS_AUTOCLAIM_DEFAULT = b.comment("Default autoclaim for rewards without an explicit autoclaim: default, disabled, enabled, no_toast, invisible.")
                 .defineInList("autoclaimDefault", "default", java.util.List.of("default", "disabled", "enabled", "no_toast", "invisible"));
         REWARDS_ITEM_WHITELIST = b.comment("Item rewards must match this whitelist when non-empty. Entries are <namespace>:<item> or <namespace>:* .")
@@ -282,6 +285,10 @@ public final class StoryWeaverConfig {
 
     public static int rewardsMaxRandomBonus() {
         return Math.max(0, REWARDS_MAX_RANDOM_BONUS.get());
+    }
+
+    public static int rewardsMaxTotalItemCount() {
+        return Math.max(1, REWARDS_MAX_TOTAL_ITEM_COUNT.get());
     }
 
     public static String rewardsAutoclaimDefault() {
@@ -407,6 +414,7 @@ public final class StoryWeaverConfig {
         m.put("rewards.maxXp", rewardsMaxXp());
         m.put("rewards.maxXpLevels", rewardsMaxXpLevels());
         m.put("rewards.maxRandomBonus", rewardsMaxRandomBonus());
+        m.put("rewards.maxTotalItemCount", rewardsMaxTotalItemCount());
         m.put("rewards.autoclaimDefault", rewardsAutoclaimDefault());
         m.put("rewards.itemWhitelist", rewardsItemWhitelist());
         m.put("rewards.itemBlacklist", rewardsItemBlacklist());
@@ -500,6 +508,7 @@ public final class StoryWeaverConfig {
             case "rewards.maxXp" -> REWARDS_MAX_XP.set(requireInt(key, value, 1, 100000));
             case "rewards.maxXpLevels" -> REWARDS_MAX_XP_LEVELS.set(requireInt(key, value, 1, 10000));
             case "rewards.maxRandomBonus" -> REWARDS_MAX_RANDOM_BONUS.set(requireInt(key, value, 0, 9999));
+            case "rewards.maxTotalItemCount" -> REWARDS_MAX_TOTAL_ITEM_COUNT.set(requireInt(key, value, 1, 100000));
             case "rewards.autoclaimDefault" -> {
                 String s = requireString(key, value).trim();
                 if (!isAutoclaimValue(s)) {
@@ -697,6 +706,7 @@ public final class StoryWeaverConfig {
         int rwMaxXp = intRange(parsed, "rewards.maxXp", 500, 1, 100000);
         int rwMaxXpLevels = intRange(parsed, "rewards.maxXpLevels", 20, 1, 10000);
         int rwMaxRandomBonus = intRange(parsed, "rewards.maxRandomBonus", 8, 0, 9999);
+        int rwMaxTotalItems = intRange(parsed, "rewards.maxTotalItemCount", 4096, 1, 100000);
         String rwAutoclaim = stringValue(parsed, "rewards.autoclaimDefault", "default").trim();
         if (!isAutoclaimValue(rwAutoclaim)) {
             throw new IllegalArgumentException("rewards.autoclaimDefault must be default, disabled, enabled, no_toast or invisible: " + rwAutoclaim);
@@ -749,6 +759,7 @@ public final class StoryWeaverConfig {
         REWARDS_MAX_XP.set(rwMaxXp);
         REWARDS_MAX_XP_LEVELS.set(rwMaxXpLevels);
         REWARDS_MAX_RANDOM_BONUS.set(rwMaxRandomBonus);
+        REWARDS_MAX_TOTAL_ITEM_COUNT.set(rwMaxTotalItems);
         REWARDS_AUTOCLAIM_DEFAULT.set(rwAutoclaim);
         REWARDS_ITEM_WHITELIST.set(rwWhite);
         REWARDS_ITEM_BLACKLIST.set(rwBlack);
@@ -763,7 +774,7 @@ public final class StoryWeaverConfig {
                 + ", responseMode=" + responseMode + ", ignoredPlayers=" + ignored
                 + ", ftbWritePermission=" + ftbWrite
                 + ", eventsSample=" + sampleMax + "/" + sampleWindow + "s"
-                + ", rewards.maxPerQuest=" + rwMaxPerQuest + ", autoclaimDefault=" + rwAutoclaim
+                + ", rewards.maxPerQuest=" + rwMaxPerQuest + ", maxTotalItemCount=" + rwMaxTotalItems + ", autoclaimDefault=" + rwAutoclaim
                 + ", commands=" + (cmdEnabled ? "on" : "off") + " whitelist=" + cmdWhite + " blacklist=" + cmdBlack
                 + " (bridge host/port/token changes need a restart)";
     }
