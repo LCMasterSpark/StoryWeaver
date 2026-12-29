@@ -80,20 +80,25 @@ export function scanInstances(extraRoots = []) {
 
 export function findModJar(extra = []) {
   const cands = [];
-  for (const p of extra) if (p && isFile(p)) cands.push(p);
+  const addDir = (d) => {
+    try {
+      for (const f of fs.readdirSync(d).filter((x) => /^storyweaver-.*\.jar$/i.test(x) && !/-sources|-javadoc|-unobfuscated/i.test(x)).sort()) {
+        cands.push(path.join(d, f));
+      }
+    } catch { /* ignore */ }
+  };
+  for (const p of extra) {
+    if (!p) continue;
+    if (isFile(p)) cands.push(p);
+    else if (isDir(p)) addDir(p);
+  }
   const dirs = [];
   const here = path.dirname(fileURLToPath(import.meta.url));
   dirs.push(path.resolve(here, '..', '..')); // folder containing the plugin folder (release layout)
   dirs.push(path.resolve(here, '..')); // plugin folder
   dirs.push(path.resolve(here, '..', '..', '..', 'dist')); // repo dist
   dirs.push(path.resolve(here, '..', '..', '..', 'mod', 'build', 'libs')); // repo build
-  for (const d of dirs) {
-    if (!isDir(d)) continue;
-    try {
-      const files = fs.readdirSync(d).filter((f) => /^storyweaver-.*\.jar$/i.test(f) && !/-sources|-javadoc|-unobfuscated/i.test(f)).sort();
-      for (const f of files) cands.push(path.join(d, f));
-    } catch { /* ignore */ }
-  }
+  for (const d of dirs) if (isDir(d)) addDir(d);
   cands.sort(function (a, b) { try { return fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs; } catch { return 0; } });
   return cands[0] || '';
 }

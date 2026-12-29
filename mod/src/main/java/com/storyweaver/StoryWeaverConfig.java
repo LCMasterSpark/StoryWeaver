@@ -60,6 +60,8 @@ public final class StoryWeaverConfig {
     public static final ForgeConfigSpec.ConfigValue<String> FTB_WRITE_PERMISSION;
     public static final ForgeConfigSpec.ConfigValue<String> LANGUAGE;
     public static final ForgeConfigSpec.ConfigValue<java.util.List<? extends String>> CHANNELS;
+    public static final ForgeConfigSpec.BooleanValue HOST_AUTOSTART;
+    public static final ForgeConfigSpec.IntValue HOST_PORT;
 
     public static final String DEFAULT_PRESET = String.join("\n",
             "你是「StoryWeaver」，这个模组化 Minecraft 世界的故事主持人。你看不到游戏画面，只能通过 mcp__storyweaver__ 工具观察和改变世界。",
@@ -167,6 +169,13 @@ public final class StoryWeaverConfig {
                 .defineListAllowEmpty("itemBlacklist",
                         java.util.List.of("minecraft:command_block", "minecraft:barrier", "minecraft:structure_block", "minecraft:jigsaw", "minecraft:bedrock"),
                         StoryWeaverConfig::isValidItemRule);
+        b.pop();
+
+        b.push("host");
+        HOST_AUTOSTART = b.comment("Start the bundled standalone StoryWeaver host (AI director web UI) automatically when a world starts.")
+                .define("autoStart", true);
+        HOST_PORT = b.comment("Local port for the standalone StoryWeaver host web UI (F9 > 高级诊断 > 启动导演宿主 opens it).")
+                .defineInRange("port", 25584, 1024, 65535);
         b.pop();
 
         SPEC = b.build();
@@ -370,6 +379,8 @@ public final class StoryWeaverConfig {
         m.put("rewards.itemWhitelist", rewardsItemWhitelist());
         m.put("rewards.itemBlacklist", rewardsItemBlacklist());
         m.put("ftb.writePermission", ftbWritePermission());
+        m.put("host.autoStart", HOST_AUTOSTART.get());
+        m.put("host.port", HOST_PORT.get());
         return m;
     }
 
@@ -488,6 +499,8 @@ public final class StoryWeaverConfig {
                 }
                 FTB_WRITE_PERMISSION.set(s);
             }
+            case "host.autoStart" -> HOST_AUTOSTART.set(requireBool(key, value));
+            case "host.port" -> HOST_PORT.set(requireInt(key, value, 1024, 65535));
             default -> throw new IllegalArgumentException("unknown config key: " + key);
         }
     }

@@ -1,8 +1,8 @@
 package com.storyweaver.client;
 
 import com.storyweaver.StoryWeaverConfig;
+import com.storyweaver.StoryWeaverHost;
 import com.storyweaver.StoryWeaverMod;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
@@ -10,7 +10,6 @@ import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.MinecraftServer;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
@@ -201,6 +200,8 @@ public class StoryWeaverConfigScreen extends Screen {
                 out.add(integer("events.sampleWindowSeconds", "采样时间窗（秒）", 5, 3600));
             }
             case 6 -> {
+                out.add(bool("host.autoStart", "进入世界时自动启动导演宿主"));
+                out.add(integer("host.port", "导演宿主端口", 1024, 65535));
                 out.add(text(KEY_HOST, "游戏桥接地址（host）", 64));
                 out.add(integer(KEY_PORT, "桥接端口（port）", 1024, 65535));
                 out.add(secret(KEY_TOKEN, "访问令牌（token）"));
@@ -372,6 +373,22 @@ public class StoryWeaverConfigScreen extends Screen {
 
         addRenderableWidget(new Tile(saveX, btnY, 92, 18, "保存并生效", null, true, false, false, this::savePressed));
         addRenderableWidget(new Tile(closeX, btnY, 48, 18, "关闭", null, false, false, false, this::onClose));
+        if (tab == 6) {
+            StoryWeaverHost h = StoryWeaverHost.active();
+            boolean running = h != null && h.isRunning();
+            int bw = Math.max(60, Math.min(96, closeX - 8 - (contentX + 4)));
+            addRenderableWidget(new Tile(contentX + 4, btnY, bw, 18,
+                    running ? "打开宿主设置页" : "启动导演宿主", null, false, false, false, () -> {
+                        try {
+                            StoryWeaverMod.startHostAndOpen();
+                            status = "正在打开导演宿主设置页…";
+                            statusColor = C_OK;
+                        } catch (Exception ex) {
+                            fail("导演宿主启动失败：" + ex.getMessage());
+                        }
+                        rebuild();
+                    }));
+        }
     }
 
     private EditBox editBox(int x, int y, int w, int maxLen, String value) {
@@ -533,11 +550,8 @@ public class StoryWeaverConfigScreen extends Screen {
         String more = TAB_MORE[tab];
         if (tab == 6) {
             boolean up = StoryWeaverMod.bridge() != null;
-            MinecraftServer srv = Minecraft.getInstance().getSingleplayerServer();
-            String ws = srv != null ? srv.getWorldData().getLevelName() : "—";
-            String ps = srv != null ? String.valueOf(srv.getPlayerCount()) : "—";
-            lines.add("桥接：" + (up ? StoryWeaverConfig.BRIDGE_HOST.get() + ":" + StoryWeaverConfig.BRIDGE_PORT.get()
-                    : "未启动") + " · 世界：" + ws + " · 玩家：" + ps);
+            lines.add("宿主：" + StoryWeaverMod.hostStatusText() + " · 桥接："
+                    + (up ? StoryWeaverConfig.BRIDGE_HOST.get() + ":" + StoryWeaverConfig.BRIDGE_PORT.get() : "未启动"));
         } else if (!more.isEmpty()) {
             lines.add(more);
         }

@@ -6,6 +6,7 @@
 
 ### Added
 - R46（块 9 第 1 轮）：API 模式核心——插件 `lib/api-host.js`（OpenAI 兼容 `/chat/completions`、模型会话宿主抽象 `modelSource=dsh|api`、自填 base URL/model/key（掩码+测试连接）、超时与每唤醒步数上限、多轮 tool_call 复用插件工具、`api-*.jsonl`/summary 记录不写 key、人话错误）；`POST /api/storyweaver/api-test`；describe/catalog/diagnose 不回显 key；`resolveClient` 唤醒分流与 wake epoch 持久化；单测 245 checks；样本 + mock OpenAI 实机 `player_message` → say/title。
+- R47（块 9 第 2 轮）：拆箱即用——独立宿主 `host/`（便携 Node 24.22.3 + host + 15 个纯模块打成 `storyweaver-host.zip` 35,053,262 B 随 mod 内置；首次进世界自动释放到 `<gameDir>/storyweaver-host` 并拉起；7 页签本机 UI、`/api/{health,status,settings,api-test,modconfig,setup,manage,shutdown}`、26 工具门禁、waker API 模式；`host/test.mjs` 31 checks）；`StoryWeaverHost`/`StoryWeaverMod` 自动启动与停止、F9 高级诊断页宿主状态/「打开宿主设置页」按钮、配置 `host.autoStart`/`host.port`；`r44.findModJar` 支持目录；版本号 0.4.0-beta（jar 34,979,610 B sha256 `fe8e82d3…`）；隔离 DSH 的干净 Forge 实例实测一键安装→自动宿主→填 key→首句播报，样本实机 F9/宿主 UI 截图与 `R47-*` 证据。
 
 ## [0.3.0-beta] - 2026-12-29
 

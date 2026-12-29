@@ -1,0 +1,33 @@
+  ok: modUrl accepted via config
+  ok: host port picked
+  ok: waker woke and process events
+  ok: mock LLM got at least 2 requests
+  ok: LLM sent bearer key + mock model
+  ok: LLM tool schema includes say/title/storyweaver tools
+  ok: say delivered through mod bridge
+  ok: title delivered through mod bridge (sanitized)
+  ok: say got [DS] prefix (narrator channel clean)
+  ok: health ok + redacted
+  ok: status reports mod+world+waker
+  ok: status wake summary has tool calls
+  ok: status never leaks API key or mod token
+  ok: settings redacts apiKey and token
+  ok: settings patch preserves existing apiKey when blank
+  ok: host-config.json persisted without losing key
+  ok: invalid settings rejected with plain error
+  ok: api-test ok without echoing key
+  ok: modconfig patch reaches game
+  ok: pause stops waker
+  ok: resume restarts waker
+  ok: mute patches mod narration
+  ok: unmute restores narration
+  ok: stopWriting turns off all three writing scopes
+  ok: setup scan returns ok and instance list
+  ok: setup diagnose ok
+  ok: api transcript + summary written
+  ok: api records never contain apiKey or token
+  ok: api summary has wakes/lastWake/steps
+  ok: ui.html served
+  ok: product version string
+
+31 checks passed

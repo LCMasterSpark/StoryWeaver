@@ -15,7 +15,7 @@ MC mod (Forge 1.20.1 → 1.21.1 NeoForge)  ←HTTP 127.0.0.1:25585 + token→  D
 - `core/`：纯 Java 内核（无 MC 依赖，便于 1.21.1 移植）。
 - `dsh-plugin/storyweaver-dsh/`：**产品插件**（DSH host/client bundle，row `storyweaver`）：26 个 `storyweaver_*` 原生工具、进程内事件唤醒器（每 tick 轮询 `/events`，经 DSH `sessionController` 唤醒 `storyweaver` 会话）、玩家向 7 分类配置页（`/api/storyweaver/{describe,mutate,test,catalog,modconfig,presets,diagnose}` + `./client` 的 settings/row/bundle 三槽）、`Config` schema 与 `storyweaver` agent preset。
 - `dsh-plugin/mcbot-dsh/`：**脚手架测试插件**（mineflayer MCP，给我下场玩 MC、验收用；不并入产品插件）。
-- 默认走 DSH 会话；R46 起核心支持 API 模式（OpenAI 兼容自填 key；不装 DSH 的独立宿主在 R47）。
+- 默认走 DSH 会话；R46 起核心支持 API 模式（OpenAI 兼容自填 key）；R47 起不装 DSH 的独立宿主随 mod 内置，进世界自动拉起（默认 API 模式，填 key 即用）。
 - **安装**：游戏侧放入 mod jar（开发环境 `mod/run/mods/`）；DSH 侧 Plugins → Add plugin 选 `dsh-plugin/storyweaver-dsh` 目录（或 `plugin_manager install_bundle` 指向该绝对目录）。只此两件；没有独立 Node 进程、没有 :25586、没有手工启停脚本。mod 的 loopback HTTP 是两边唯一契约。详见 [TROUBLESHOOTING.md](TROUBLESHOOTING.md)。
 
 ## 文档
@@ -116,4 +116,4 @@ R38 已完成（块 8 第 2 轮：记忆神殿）：插件 `lib/memory.js` 在 `
 中远期规划（见 [PLAN.md](PLAN.md)）：块 7 之后，S7（1.21.1 NeoForge 迁移）按 m11996 列为 beta 后 backlog（不占轮次，触发条件：1.21.1 NeoForge 出现 FTB Quests 实际需求）；AI ADD MODS 块 9+ 不排期。
 
 
-R46 已完成（块 9 第 1 轮：API 模式核心）：`lib/api-host.js` 新增 OpenAI 兼容 API 宿主（模型会话宿主抽象 `modelSource=dsh|api`、自填 base URL/model/key 并掩码、测试连接、超时与每唤醒步数上限、26 工具多轮 tool_call、聊天/摘要落 `api-*.jsonl`/`api-*-summary.json` 不写 key）；`POST /api/storyweaver/api-test`；describe/catalog/diagnose 不回显 key；实机样本 + mock OpenAI 跑通 `player_message` → say/title。证据 `docments/evidence/R46-*`。进行中：R47 拆箱即用（独立宿主 + mod 内启动 + 一键安装）。
+R46 已完成（块 9 第 1 轮：API 模式核心）：`lib/api-host.js` 新增 OpenAI 兼容 API 宿主（模型会话宿主抽象 `modelSource=dsh|api`、自填 base URL/model/key 并掩码、测试连接、超时与每唤醒步数上限、26 工具多轮 tool_call、聊天/摘要落 `api-*.jsonl`/`api-*-summary.json` 不写 key）；`POST /api/storyweaver/api-test`；describe/catalog/diagnose 不回显 key；实机样本 + mock OpenAI 跑通 `player_message` → say/title。证据 `docments/evidence/R46-*`。R47 已完成（块 9 第 2 轮：拆箱即用）——`host/` 独立宿主（便携 Node 打包进 mod jar、首次释放到 `<gameDir>/storyweaver-host`、7 页签本机 UI 与 `/api/*` 路由、26 工具门禁、waker API 模式；`host/test.mjs` 31 checks）；`scripts/build-host-bundle.py` 生成 `storyweaver-host.zip` 35,053,262 B；mod `StoryWeaverHost` 进世界自动拉起/停止、F9 高级诊断页宿主状态与「打开宿主设置页」按钮、配置 `host.autoStart`/`host.port`，版本升 0.4.0-beta；`r44.findModJar` 修复支持目录与运行目录 mods。实机：`R47-*` 证据（F9/宿主 UI 截图、隔离 DSH 的干净 Forge 实例一键装 mod→自动宿主→填 key→首句播报、基线/清理/诊断）。进行中：R48 创哥 + 理赔 + 播报下一步建议 + 提示词优化。

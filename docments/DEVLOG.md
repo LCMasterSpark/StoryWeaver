@@ -4,6 +4,21 @@
 
 ---
 
+## R47 — 拆箱即用（独立宿主 + mod 内启动 + 一键安装；2026-12-29，块 9）
+
+- **目标**：按块 9 草案 v2 R47——核心（工具/门禁/waker/catalog/管理）与 DSH 运行时解耦；独立宿主 `storyweaver-host`（便携运行时 + 本机设置/向导页，API 模式）；**mod 内一键启动/进世界自动拉起宿主**（F9 显示宿主未安装/未启动/运行中/端口，可启动/停止/打开导演设置页，自动发现路径或首次释放）；分发方案先 spike（便携运行时随包/首次释放的体积、许可与零手动步骤）；一键扫描/安装 mod jar/自动 runDir/token/首启；桌面 zip + 教程。
+- **不做**：不引入 DSH 包依赖到独立宿主；不要求玩家找 cmd 双击；不做 R48 新角色/奖励档、R49 指令模式、R50 设置页大改、R51 0.4.0-beta Release；不提交 `docments/老板留言.txt`、`tools/tmp/`。
+- **验收标准**：无 DSH 环境（隔离 DSH 路径 + 全新实例）从游戏内启动宿主→填 key→一键装 mod→进游戏首句播报全链路；F9 宿主状态/一键启动/自动启动可用；向导/清理/诊断；DSH 插件回归通过；记录包体积/启动耗时；证据 R47-*；DEVLOG/文档/commit `R47:` push。
+- **改动**：
+  - 独立宿主：`host/{main.mjs,core.mjs,ui.html,package.json}`——复用 15 个插件纯模块（modtools/ftbguide/snapshots/waker/api-host/qualitygate/stylegate/roles/narration/codex/memory/learning/recall/metrics/r44/presets），不依赖 DSH；`/api/{health,status,settings,api-test,modconfig,setup,manage,shutdown}` 与本机 UI（7 页签：状态与向导/角色与风格/何时开口/写作与奖励/尊重整合包/播报与记忆/高级与连接；API Key 只写不回显；26 工具含门禁；waker API 模式 + 学习/世界书/记忆/检索/首次通读 providers）；`host/test.mjs` 31 checks。
+  - 打包：`scripts/build-host-bundle.py` 将便携 Node 24.22.3 + LICENSE + host + 纯模块打成 `mod/build/host/storyweaver-host.zip`（35,053,262 B，23 entries，约 8s；node.exe 93,944,648 B 压缩至约 37%）；mod `processResources` 打进 jar。
+  - mod：`StoryWeaverHost.java`（首次解压 zip 到 `<gameDir>/storyweaver-host` 并按 VERSION 标记增量解压；`ProcessBuilder` 启动 `runtime/node.exe host/main.mjs` 并传 hostDir/runDir/modUrl/token/port/modJar；健康探测 `/api/health`、日志 host.log、打开浏览器、停止）；`StoryWeaverMod`：`VERSION=0.4.0-beta`、onServerStarted 按 `host.autoStart` 自动拉起、onServerStopping 停止、`startHostAndOpen()`/`hostStatusText()`；`StoryWeaverConfig` 新增 `host.autoStart` true / `host.port` 25584 并入 snapshot/applySetting；F9 高级诊断页显示宿主状态并可「打开宿主设置页/启动导演宿主」；版本号升 0.4.0-beta。
+  - 修复：解压时剥掉 `storyweaver-host/` 前缀；宿主自 jar 路径 + mods 目录回退，传 env `STORYWEAVER_MOD_JAR`；`r44.findModJar` 支持目录参数与 `cfg.runDir/mods`。
+- **验收证据**：`docments/evidence/R47-host-tests.txt`（host 31 checks）；`R47-plugin-tests.txt`（插件 245 checks）；`R47-mod-gates.txt`（JUnit 64 + Checkstyle + SpotBugs 0 + jar）；`R47-rename.txt`（0.4.0-beta jar 34,979,610 B sha256 `fe8e82d37afbe3bafaff4c5b8a2e503df3d4a28b300f210a9e656cace7f03d90`）；`R47-live-evidence.txt`（样本+干净实例日志/扫描/基线/清理/诊断/状态）；`R47-clean-wake-summary.json`、`R47-clean-waker-state.json`；`R47-f9-advanced.png`（F9 高级诊断：宿主运行中 :25584、自动启动、端口、打开宿主设置页按钮）；`R47-host-ui-clean.png`（0.4b 宿主 7 页签 UI、向导找到 3 实例与 jar 并显示「一键安装到这里」）；`R47-host-ui-sample.png`。实机链路：干净 Forge 实例（`1.20.1-forge-47.4.29`，无 DSH 注入环境，启动时 `DSH_HOME` 指向不存在的隔离路径且移除 `DSH_WEB_URL`）由宿主向导 API 安装 0.4.0b mod；进游戏自动释放并拉起宿主（首次解压约 750ms，node 进程 pid 24948/36128，监听 25584）；填模拟 API（`api-test` ok）后 waker 首次唤醒并播报 `[DS] 您回来了。火还亮着，要不要先歇息片刻？`（模拟 OpenAI 两步：say+title 均 delivered）；诊断写出 `storyweaver-diagnostics-*.txt`；基线建立 + 标记文件 -> 一键清理 -> 标记删除、产生 `storyweaver-cleanup-backup-*` 备份、世界继续运行。
+- **偏差与遗留**：① 真实玩家 API Key/真实 LLM 未测（mock OpenAI，同 R46 偏差）；② 宿主 UI 向导按钮经 headless Edge CDP 点击扫描并截图，一键安装走 HTTP API 等价路径（UI 按钮显示正常），未在 UI 用鼠标实际点击安装；③ 便携 node.exe 目前从本机 DSH 运行时打包，CI 尚未自动下载/缓存（R51 交付前处理）；④ 干净环境使用复制自 dev 的 `New World` 存档；⑤ 本机 `docments/老板留言.txt` 未提交、`tools/tmp` 未跟踪。
+
+---
+
 ## R46 — API 模式核心（块 9 开工；2026-12-29，用户 m16996 确认）
 
 - **目标**：按块 9 草案 v2 R46——抽「模型会话宿主」抽象（`modelSource = dsh / api`）；API 宿主走 OpenAI 兼容 `/chat/completions`，自填 base URL / model / key（掩码 + 测试连接、超时、每唤醒步数上限），复用 buildPrompt 与 26 工具 schema 做多轮 tool_call 回收，错误人话，对话/摘要落 `storyweaver/api-*`（不污染 DSH 会话）；DSH 模式零回归。

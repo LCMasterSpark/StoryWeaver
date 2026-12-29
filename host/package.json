@@ -1,0 +1,12 @@
+{
+  "name": "storyweaver-host",
+  "version": "0.4.0-beta",
+  "description": "StoryWeaver · AI 导演 standalone host (no DSH required)",
+  "type": "module",
+  "private": true,
+  "main": "main.mjs",
+  "scripts": {
+    "start": "node main.mjs",
+    "test": "node test.mjs"
+  }
+}
