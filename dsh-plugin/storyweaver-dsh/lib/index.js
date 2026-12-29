@@ -19,6 +19,7 @@ import { roleSummaries, findRole, DEFAULT_ROLE } from './roles.js';
 import { validateStyleText, validateChapterStyle, chapterText, validateSpoilers } from './stylegate.js';
 import { CATALOG } from './catalog.js';
 import * as r44 from './r44.js';
+import { API_HOST_DEFAULTS, apiKeyConfigured, createApiClient, testApiConnection } from './api-host.js';
 
 /** Row id in cordis.patch.yml; also the settings namespace of this plugin's config. */
 export const name = 'storyweaver';
@@ -60,6 +61,12 @@ const DEFAULTS = {
   appendAuthorSide: true,
   mapViewEnabled: true,
   loreStrictness: 'standard',
+  modelSource: API_HOST_DEFAULTS.modelSource,
+  apiBaseUrl: API_HOST_DEFAULTS.apiBaseUrl,
+  apiModel: API_HOST_DEFAULTS.apiModel,
+  apiKey: '',
+  apiTimeoutSeconds: API_HOST_DEFAULTS.apiTimeoutSeconds,
+  apiMaxSteps: API_HOST_DEFAULTS.apiMaxSteps,
 };
 
 export const Config = z.object({
@@ -89,6 +96,12 @@ export const Config = z.object({
   appendAuthorSide: z.boolean().default(DEFAULTS.appendAuthorSide).volatile(),
   mapViewEnabled: z.boolean().default(DEFAULTS.mapViewEnabled).volatile(),
   loreStrictness: z.string().default(DEFAULTS.loreStrictness).volatile(),
+  modelSource: z.string().default(DEFAULTS.modelSource).volatile(),
+  apiBaseUrl: z.string().default(DEFAULTS.apiBaseUrl).volatile(),
+  apiModel: z.string().default(DEFAULTS.apiModel).volatile(),
+  apiKey: z.string().default(DEFAULTS.apiKey).volatile(),
+  apiTimeoutSeconds: z.number().default(DEFAULTS.apiTimeoutSeconds).volatile(),
+  apiMaxSteps: z.number().default(DEFAULTS.apiMaxSteps).volatile(),
 });
 
 function log(...args) {
@@ -367,8 +380,8 @@ export function apply(ctx) {
       const d = findDescriptor();
       return { ...DEFAULTS, ...(d && d.value ? d.value : {}) };
     };
-    // Never send the stored token back to the browser; the field is write-only there.
-    const publicValue = () => ({ ...currentValue(), token: '' });
+    // Never send the stored token or API key back to the browser; both fields are write-only.
+    const publicValue = () => ({ ...currentValue(), token: '', apiKey: '' });
     const modCtx = () => {
       const value = currentValue();
       const runDir = resolveRunDir(value);
@@ -431,6 +444,7 @@ export function apply(ctx) {
       'rewardRulePreset', 'learningEnabled', 'keepSpecialTags', 'qualityGateRetries', 'learningMaxEntries', 'learningInjectLimit', 'runDir', 'codexAutoBuild', 'appendRewardsEnabled',
       'styleRole',
       'writeAiChapters', 'appendAuthorMain', 'appendAuthorSide', 'mapViewEnabled', 'loreStrictness',
+      'modelSource', 'apiBaseUrl', 'apiModel', 'apiKey', 'apiTimeoutSeconds', 'apiMaxSteps',
     ]);
     const VALIDATORS = {
       modUrl: (v) => {
@@ -518,6 +532,37 @@ export function apply(ctx) {
         if (!['strict', 'standard', 'loose'].includes(v)) throw new Error('loreStrictness must be strict, standard or loose');
         return v;
       },
+      modelSource: (v) => {
+        if (!['dsh', 'api'].includes(v)) throw new Error('modelSource must be dsh or api');
+        return v;
+      },
+      apiBaseUrl: (v) => {
+        const s = String(v ?? '').trim();
+        if (!s) return '';
+        try {
+          const u = new URL(s);
+          if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new Error('bad protocol');
+        } catch {
+          throw new Error('apiBaseUrl must be an http(s) URL, e.g. https://api.deepseek.com/v1');
+        }
+        return s.replace(/\/+$/, '');
+      },
+      apiModel: (v) => {
+        const s = String(v ?? '').trim();
+        if (s.length > 200) throw new Error('apiModel must be at most 200 characters');
+        return s;
+      },
+      apiKey: (v) => String(v ?? '').trim(),
+      apiTimeoutSeconds: (v) => {
+        const n = Number(v);
+        if (!Number.isInteger(n) || n < 5 || n > 300) throw new Error('apiTimeoutSeconds must be an integer 5-300');
+        return n;
+      },
+      apiMaxSteps: (v) => {
+        const n = Number(v);
+        if (!Number.isInteger(n) || n < 1 || n > 32) throw new Error('apiMaxSteps must be an integer 1-32');
+        return n;
+      },
     };
 
     const routeDefs = [
@@ -590,6 +635,25 @@ export function apply(ctx) {
               channels: data.channels,
               players: Array.isArray(data.players) ? data.players.map((p) => p.name) : [],
             });
+          } catch (error) {
+            writeJson(res, 200, { ok: false, error: error && error.message ? error.message : String(error) });
+          }
+        },
+      },
+      {
+        kind: 'exact',
+        path: `${BRIDGE_PREFIX}/api-test`,
+        handler: async (req, res) => {
+          if (!guard(req, res)) return;
+          try {
+            const value = currentValue();
+            const body = (await readJsonBody(req)) || {};
+            const apiBaseUrl = typeof body.apiBaseUrl === 'string' && body.apiBaseUrl.trim() ? body.apiBaseUrl.trim() : value.apiBaseUrl;
+            const apiModel = typeof body.apiModel === 'string' && body.apiModel.trim() ? body.apiModel.trim() : value.apiModel;
+            const apiKey = typeof body.apiKey === 'string' && body.apiKey.trim() ? body.apiKey.trim() : value.apiKey;
+            const timeoutMs = Math.max(1000, (Number(value.apiTimeoutSeconds) || 60) * 1000);
+            const result = await testApiConnection({ baseUrl: apiBaseUrl, apiKey, model: apiModel, timeoutMs });
+            writeJson(res, 200, result);
           } catch (error) {
             writeJson(res, 200, { ok: false, error: error && error.message ? error.message : String(error) });
           }
@@ -743,6 +807,13 @@ export function apply(ctx) {
             { name: '游戏连接', ok: mod.ok === true, detail: mod.ok ? `${mod.world} · ${mod.playerCount} 人在线` : (mod.error || '连不上') },
             { name: '运行目录', ok: fs.existsSync(path.join(runDir, 'config', 'storyweaver-common.toml')), detail: runDir || '未设置' },
             { name: '角色与口吻', ok: true, detail: (findRole(value.styleRole) || findRole(DEFAULT_ROLE)).name },
+            {
+              name: 'AI 思考来源',
+              ok: value.modelSource !== 'api' || (apiKeyConfigured(value) && String(value.apiBaseUrl || '').trim() !== ''),
+              detail: value.modelSource === 'api'
+                ? (apiKeyConfigured(value) ? `API 模式 · ${value.apiModel}` : 'API 模式 · 还没有填写 API Key')
+                : 'DeepSeek Harness 会话模式',
+            },
             { name: '唤醒与播报', ok: value.wakerEnabled === true, detail: value.wakerEnabled ? '已开启' : '已关闭' },
             { name: '世界书', ok: codex !== null, detail: codex ? `${codex.entries} 条设定 / ${codex.volumes} 卷剧情` : '尚未建立（首次通读后自动生成）' },
             { name: '记忆与经验', ok: true, detail: `记忆神殿${memorySaved ? '已保存' : '尚未写入'} · 经验库 ${learnEntries == null ? '未读' : learnEntries + ' 条活跃'}` },
@@ -1505,8 +1576,12 @@ export function apply(ctx) {
         for (const dispose of disposers) dispose();
       };
     }, 'storyweaver: routes');
+    const toolMap = new Map(ALL_TOOLS.map((def) => {
+      const t = makeTool(def);
+      return [t.name, t];
+    }));
     sctx.effect(() => {
-      const disposers = ALL_TOOLS.map((def) => sctx.tools.register(makeTool(def)));
+      const disposers = [...toolMap.values()].map((tool) => sctx.tools.register(tool));
       return () => {
         for (const dispose of disposers) {
           try { dispose(); } catch { /* ignore */ }
@@ -1537,6 +1612,17 @@ export function apply(ctx) {
           }, 'storyweaver: workspace group');
         });
         const stateFile = defaultStateFile();
+        const toolSchemas = [...toolMap.values()].map((t) => ({
+          name: t.name,
+          description: t.description || '',
+          parameters: t.parameters || { type: 'object', properties: {} },
+        }));
+        const executeToolForApi = async (name, args) => {
+          const tool = toolMap.get(name);
+          if (!tool) throw new Error('unknown tool: ' + name);
+          const out = await tool.execute(args);
+          return typeof out === 'string' ? out : JSON.stringify(out ?? null);
+        };
         const client = {
           async createSession({ cwd, agentPreset }) {
             let group;
@@ -1577,6 +1663,22 @@ export function apply(ctx) {
           return startWakerLoop({
             stateFile,
             client,
+            resolveClient: (cfg) => {
+              if (cfg.modelSource === 'api') {
+                return createApiClient({
+                  baseUrl: cfg.apiBaseUrl,
+                  apiKey: cfg.apiKey,
+                  model: cfg.apiModel,
+                  timeoutMs: Math.max(1000, (Number(cfg.apiTimeoutSeconds) || 60) * 1000),
+                  maxSteps: Number(cfg.apiMaxSteps) || 8,
+                  tools: toolSchemas,
+                  executeTool: executeToolForApi,
+                  stateDir: path.dirname(stateFile),
+                  log: (m) => log('api: ' + m),
+                });
+              }
+              return client;
+            },
             cwd: REPO,
             preset: 'storyweaver',
             getConfig: () => {
@@ -1604,6 +1706,12 @@ export function apply(ctx) {
                 maxNewTasksPerHour: v.maxNewTasksPerHour,
                 learningEnabled: v.learningEnabled,
                 learningInjectLimit: v.learningInjectLimit,
+                modelSource: v.modelSource,
+                apiBaseUrl: v.apiBaseUrl,
+                apiModel: v.apiModel,
+                apiKey: v.apiKey,
+                apiTimeoutSeconds: v.apiTimeoutSeconds,
+                apiMaxSteps: v.apiMaxSteps,
               };
             },
             learningProvider: async (stateInfo, events) => {

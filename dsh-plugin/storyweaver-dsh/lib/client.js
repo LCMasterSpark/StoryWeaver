@@ -321,6 +321,26 @@ window.__ModuleLoader__.load({
         }).finally(function () { if (mountedRef.current) setBusy(false); });
       }
 
+      function testApiModel() {
+        if (busy) return;
+        setBusy(true);
+        setStatus({ kind: "idle", text: "正在测试 AI 连接…" });
+        api("api-test", {
+          apiBaseUrl: (form.apiBaseUrl || "").trim(),
+          apiModel: (form.apiModel || "").trim(),
+          apiKey: (form.apiKey || "").trim(),
+        }).then(function (r) {
+          if (!mountedRef.current) return;
+          if (r && r.ok) {
+            setStatus({ kind: "ok", text: "AI 连接正常：" + (r.model || "") + (r.latencyMs != null ? "（" + r.latencyMs + " ms）" : "") });
+          } else {
+            setStatus({ kind: "err", text: (r && r.error) || "AI 连接失败" });
+          }
+        }).catch(function (e) {
+          if (mountedRef.current) setStatus({ kind: "err", text: "AI 连接失败：" + (e && e.message ? e.message : String(e)) });
+        }).finally(function () { if (mountedRef.current) setBusy(false); });
+      }
+
       function diagnose() {
         if (busy) return;
         setBusy(true);
@@ -684,6 +704,7 @@ window.__ModuleLoader__.load({
             h("button", { type: "button", style: S.btnPrimary, disabled: busy, onClick: save }, busy ? "…" : "保存并生效"),
             h("button", { type: "button", style: S.btn, disabled: busy, onClick: resetDefaults }, "恢复推荐默认值"),
             h("button", { type: "button", style: S.btn, disabled: busy, onClick: test }, "测试游戏连接"),
+            h("button", { type: "button", style: S.btn, disabled: busy, onClick: testApiModel }, "测试 AI 连接"),
             h("span", { style: status.kind === "ok" ? S.ok : status.kind === "err" ? S.err : S.muted }, status.text)
           ),
           h("div", { style: Object.assign({}, S.hint, { marginTop: 10 }) }, "角色与口吻、唤醒规则由导演插件管理；播报、事件、奖励与游戏内权限由游戏里的设置管理，两边改完都会立刻生效。")

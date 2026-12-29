@@ -149,6 +149,7 @@ flowchart LR
 
 ### 路线图
 
+- **进行中（块 9，R46–R51）**：R46 API 模式核心已完成（OpenAI 兼容自填 key、连接测试、多轮工具调用、记录不落 key；详见 [DEVLOG.md](docments/DEVLOG.md)）；接下来 R47 拆箱即用独立宿主、R48 创哥/理赔 + 提示词、R49 指令模式、R50 设置页大改、R51 0.4.0-beta 交付。
 - **Beta 后（待确认）**：AI ADD MODS（与玩家协商找 mod、装 mod，玩家确认重启；未排期）；S7 1.21.1 NeoForge（beta 后 backlog）；更多整合包兼容性测试。
 - **已完成**：R1–R35（块 1–7）、CI / 主页完善（R36）、块 8 产品化「StoryWeaver · AI 导演」（R37–R45，0.3.0-beta，2026-12-29 GitHub Release + 桌面交付）；详见 [DEVLOG.md](docments/DEVLOG.md)、[PLAN.md](docments/PLAN.md)、[CHANGELOG.md](CHANGELOG.md)。
 

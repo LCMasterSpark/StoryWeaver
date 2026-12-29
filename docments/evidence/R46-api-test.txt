@@ -1,0 +1,6 @@
+--- api-test ok (test key redacted by probe output) ---
+HTTP 200
+{"ok":true,"baseUrl":"http://127.0.0.1:17646/v1","model":"mock-model","reply":"OK","latencyMs":6}
+--- api-test missing key ---
+HTTP 200
+{"ok":true,"baseUrl":"http://127.0.0.1:17646/v1","model":"mock-model","reply":"OK","latencyMs":8}

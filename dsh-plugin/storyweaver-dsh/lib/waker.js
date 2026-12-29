@@ -266,6 +266,13 @@ export async function wakeOnce(opts) {
     sayLog(`deferring ${hits.length} event(s): min wake interval ${minInterval}ms (last wake ${now - state.lastWakeMs}ms ago)`);
     return { woke: false, deferred: true, events: hits, notes };
   }
+  // A wake epoch must be visible to tools while the prompt is still executing:
+  // API mode runs tools synchronously before wakeOnce returns, so waiting to
+  // save lastWakeMs at the end would leave per-wake style limits on the old epoch.
+  state.lastWakeMs = now;
+  if (typeof opts.persistState === 'function') {
+    try { opts.persistState(state); } catch (e) { sayLog('state persist failed: ' + (e?.message ?? e)); }
+  }
   let learningsText = '';
   if (typeof opts.learningProvider === 'function') {
     try {
@@ -354,11 +361,13 @@ export function startWakerLoop(opts) {
       delay = Math.max(500, Number(cfg.pollMs) || 5000);
       if (cfg.wakerEnabled) {
         state = loadState(stateFile); // re-read: manage actions (codex_rebuild, reset) edit the state file externally
+        const tickClient = typeof opts.resolveClient === 'function' ? opts.resolveClient(cfg) : client;
         const r = await wakeOnce({
           state,
           modUrl: cfg.modUrl,
           token: cfg.token,
-          client,
+          client: tickClient,
+          persistState: (s) => saveState(stateFile, s),
           wakeTypes: cfg.wakeTypes,
           minWakeIntervalMs: cfg.minWakeIntervalMs,
           dialogueMinIntervalMs: Math.max(0, Number(cfg.dialogueMinIntervalSeconds) || 0) * 1000,

@@ -1,0 +1,56 @@
+--- waker-state after API wake ---
+{
+  "lastSeq": 6,
+  "sessionId": "session-a9183e6f-c0d4-4a60-b9ae-b29cc263b68f",
+  "world": "新的世界",
+  "wokenQuestKeys": [],
+  "lastWakeMs": 1798535220444,
+  "lastDialogueMs": 1798535220444,
+  "autoFirstReadKey": "world:新的世界"
+}
+--- events seq 5..6 ---
+{"events":[{"seq":5,"timeMs":1798535217201,"type":"player_message","data":{"message":"R46 API wake test 2","player":"LCMasterSpark"}},{"seq":6,"timeMs":1798535217201,"type":"chat","data":{"message":"! R46 API wake test 2","player":"LCMasterSpark"}}],"latestSeq":6}
+--- sample log ---
+[17:07:05] [Server thread/INFO] [minecraft/MinecraftServer]: [DS] 您回来了。火还亮着，要不要先歇息片刻？
+--- api summary ---
+{
+  "sessionId": "session-a9183e6f-c0d4-4a60-b9ae-b29cc263b68f",
+  "model": "mock-model",
+  "baseUrl": "http://127.0.0.1:17646/v1",
+  "world": "",
+  "createdAtMs": 1798534980583,
+  "updatedAtMs": 1798535227670,
+  "wakes": 2,
+  "lastWake": {
+    "atMs": 1798535227670,
+    "model": "mock-model",
+    "baseUrl": "http://127.0.0.1:17646/v1",
+    "durationMs": 6632,
+    "steps": 2,
+    "toolCalls": 2,
+    "limitReached": false,
+    "lastAssistant": "已通过 API 模式完成播报。"
+  },
+  "wakesLog": [
+    {
+      "atMs": 1798534980583,
+      "model": "mock-model",
+      "baseUrl": "http://127.0.0.1:17646/v1",
+      "durationMs": 3778,
+      "steps": 2,
+      "toolCalls": 2,
+      "limitReached": false,
+      "lastAssistant": "已通过 API 模式完成播报。"
+    },
+    {
+      "atMs": 1798535227670,
+      "model": "mock-model",
+      "baseUrl": "http://127.0.0.1:17646/v1",
+      "durationMs": 6632,
+      "steps": 2,
+      "toolCalls": 2,
+      "limitReached": false,
+      "lastAssistant": "已通过 API 模式完成播报。"
+    }
+  ]
+}

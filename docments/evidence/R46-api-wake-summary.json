@@ -1,0 +1,41 @@
+{
+  "sessionId": "session-a9183e6f-c0d4-4a60-b9ae-b29cc263b68f",
+  "model": "mock-model",
+  "baseUrl": "http://127.0.0.1:17646/v1",
+  "world": "",
+  "createdAtMs": 1798534980583,
+  "updatedAtMs": 1798535227670,
+  "wakes": 2,
+  "lastWake": {
+    "atMs": 1798535227670,
+    "model": "mock-model",
+    "baseUrl": "http://127.0.0.1:17646/v1",
+    "durationMs": 6632,
+    "steps": 2,
+    "toolCalls": 2,
+    "limitReached": false,
+    "lastAssistant": "已通过 API 模式完成播报。"
+  },
+  "wakesLog": [
+    {
+      "atMs": 1798534980583,
+      "model": "mock-model",
+      "baseUrl": "http://127.0.0.1:17646/v1",
+      "durationMs": 3778,
+      "steps": 2,
+      "toolCalls": 2,
+      "limitReached": false,
+      "lastAssistant": "已通过 API 模式完成播报。"
+    },
+    {
+      "atMs": 1798535227670,
+      "model": "mock-model",
+      "baseUrl": "http://127.0.0.1:17646/v1",
+      "durationMs": 6632,
+      "steps": 2,
+      "toolCalls": 2,
+      "limitReached": false,
+      "lastAssistant": "已通过 API 模式完成播报。"
+    }
+  ]
+}

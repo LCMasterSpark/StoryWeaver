@@ -835,5 +835,153 @@ function makeClient() {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
 
+
+// R46: API mode (OpenAI-compatible host, multi-turn tool loop, limits, humanized errors, no key echo)
+{
+  const { createApiClient, testApiConnection, humanizeApiError, normalizeApiBaseUrl } = await import('../lib/api-host.js');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sw-r46-'));
+  const mock = { mode: 'script', requests: [] };
+  const mockServer = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (c) => { body += c; });
+    req.on('end', () => {
+      if (req.method !== 'POST' || !req.url.endsWith('/chat/completions')) {
+        res.writeHead(404, { 'content-type': 'application/json' });
+        res.end('{}');
+        return;
+      }
+      let parsed = {};
+      try { parsed = JSON.parse(body); } catch { parsed = {}; }
+      mock.requests.push({ url: req.url, auth: req.headers.authorization || '', body: parsed });
+      const auth = String(req.headers.authorization || '');
+      if (mock.mode === '401' || !auth.startsWith('Bearer ')) {
+        res.writeHead(401, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ error: { message: 'Incorrect API key provided: ' + auth.replace(/^Bearer\s+/i, '') } }));
+        return;
+      }
+      if (mock.mode === '429') {
+        res.writeHead(429, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ error: { message: 'rate limit exceeded' } }));
+        return;
+      }
+      if (mock.mode === '500') {
+        res.writeHead(500, { 'content-type': 'application/json' });
+        res.end('{"error":{"message":"upstream exploded"}}');
+        return;
+      }
+      if (mock.mode === '404') {
+        res.writeHead(404, { 'content-type': 'application/json' });
+        res.end('{"error":{"message":"model not found"}}');
+        return;
+      }
+      if (mock.mode === 'badjson') {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end('not json');
+        return;
+      }
+      if (mock.mode === 'hang') {
+        setTimeout(() => { try { res.writeHead(200, { 'content-type': 'application/json' }); res.end('{}'); } catch { /* test over */ } }, 1700);
+        return;
+      }
+      const msgs = Array.isArray(parsed.messages) ? parsed.messages : [];
+      const hasTool = msgs.some((m) => m.role === 'tool');
+      res.writeHead(200, { 'content-type': 'application/json' });
+      if (mock.mode === 'script' && !hasTool) {
+        res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: '', tool_calls: [{ id: 'call_say_1', type: 'function', function: { name: 'storyweaver_say', arguments: '{"message":"火还亮着。"}' } }] } }] }));
+      } else if (mock.mode === 'loop') {
+        res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: '', tool_calls: [{ id: 'call_loop_' + msgs.length, type: 'function', function: { name: 'storyweaver_say', arguments: '{"message":"又一句"}' } }] } }] }));
+      } else {
+        res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: mock.mode === 'script' ? '已播报。' : 'OK' } }] }));
+      }
+    });
+  });
+  await new Promise((resolve) => mockServer.listen(0, '127.0.0.1', resolve));
+  const mockBase = 'http://127.0.0.1:' + mockServer.address().port + '/v1';
+  const apiTools = [{ name: 'storyweaver_say', description: 'say', parameters: { type: 'object', properties: { message: { type: 'string' } } } }];
+  const calls = [];
+  const executeTool = async (name, args) => { calls.push({ name, args }); return JSON.stringify({ ok: true, delivered: 1 }); };
+  const makeApi = (over = {}) => createApiClient(Object.assign({ baseUrl: mockBase, apiKey: 'sk-test-r46', model: 'mock-model', maxSteps: 5, tools: apiTools, executeTool, stateDir: tmp }, over));
+
+  calls.length = 0; mock.requests.length = 0; mock.mode = 'script';
+  const api = makeApi();
+  const sid = await api.createSession({ cwd: '/tmp', agentPreset: 'storyweaver' });
+  const r1 = await api.promptSession(sid, '系统提示：把火点起来。');
+  check('R46 API host runs a tool-call turn and returns the final answer', r1.ok === true && r1.steps === 2 && r1.toolCalls === 1 && r1.lastAssistant === '已播报。', r1);
+  check('R46 API host executes the requested storyweaver tool with parsed args', calls.length === 1 && calls[0].name === 'storyweaver_say' && calls[0].args.message === '火还亮着。', calls);
+  check('R46 API request carries Bearer key, model, tools and the system prompt', mock.requests.length === 2 && mock.requests[0].auth === 'Bearer sk-test-r46' && mock.requests[0].url === '/v1/chat/completions' && mock.requests[0].body.model === 'mock-model' && mock.requests[0].body.tools[0].function.name === 'storyweaver_say' && mock.requests[0].body.messages[0].content === '系统提示：把火点起来。', mock.requests[0]);
+  check('R46 API transcript and summary files are named api-* and omit the API key', path.basename(r1.recordFile).startsWith('api-') && fs.existsSync(r1.recordFile) && fs.existsSync(r1.summaryFile) && path.basename(r1.summaryFile).startsWith('api-') && !fs.readFileSync(r1.recordFile, 'utf8').includes('sk-test-r46') && !fs.readFileSync(r1.summaryFile, 'utf8').includes('sk-test-r46') && fs.readFileSync(r1.recordFile, 'utf8').includes('火还亮着'), { rec: r1.recordFile, sum: r1.summaryFile });
+  const sum1 = JSON.parse(fs.readFileSync(r1.summaryFile, 'utf8'));
+  check('R46 API summary records wake count, steps and tool count', sum1.sessionId === sid && sum1.wakes === 1 && sum1.lastWake.steps === 2 && sum1.lastWake.toolCalls === 1 && sum1.model === 'mock-model', sum1);
+  const r2 = await api.promptSession(sid, '第二轮唤醒。');
+  const sum2 = JSON.parse(fs.readFileSync(r1.summaryFile, 'utf8'));
+  check('R46 API summary accumulates wake count', r2.ok === true && sum2.wakes === 2 && sum2.sessionId === sid, sum2);
+
+  calls.length = 0; mock.requests.length = 0; mock.mode = 'loop';
+  const limited = await makeApi({ maxSteps: 2 }).promptSession('api-limit-test', '无限工具调用。');
+  check('R46 API host stops at the step limit and reports limitReached', limited.ok === true && limited.steps === 2 && limited.limitReached === true && mock.requests.length === 2 && limited.toolCalls === 1, limited);
+
+  mock.mode = 'hang';
+  let timeoutErr = null;
+  try { await makeApi({ maxSteps: 1, timeoutMs: 1000 }).promptSession('api-timeout-test', '超时测试。'); } catch (e) { timeoutErr = e; }
+  check('R46 API host turns a timeout into a humanized Chinese error', timeoutErr != null && timeoutErr.code === 'timeout' && /API 请求超时/.test(timeoutErr.message) && /秒/.test(timeoutErr.message), timeoutErr && timeoutErr.message);
+
+  mock.mode = 'simple';
+  const missing = await testApiConnection({ baseUrl: mockBase, apiKey: '', model: 'mock-model' });
+  check('R46 API test connection reports missing key in plain language', missing.ok === false && /还没有填写 API Key/.test(missing.error), missing);
+  let noKeyErr = null;
+  try { await makeApi({ apiKey: '   ', maxSteps: 1 }).promptSession('api-nokey', 'x'); } catch (e) { noKeyErr = e; }
+  check('R46 API host rejects an empty key before any request', noKeyErr != null && noKeyErr.code === 'missing_key' && /还没有填写 API Key/.test(noKeyErr.message), noKeyErr && noKeyErr.message);
+  mock.mode = '401';
+  const wrong = await testApiConnection({ baseUrl: mockBase, apiKey: 'sk-wrong-r46', model: 'mock-model' });
+  check('R46 API test connection reports a wrong key in plain language without echoing it', wrong.ok === false && /API Key 无效或已过期/.test(wrong.error) && !JSON.stringify(wrong).includes('sk-wrong-r46'), wrong);
+  let wrongErr = null;
+  try { await makeApi({ apiKey: 'sk-wrong-r46', maxSteps: 1 }).promptSession('api-wrong', 'x'); } catch (e) { wrongErr = e; }
+  check('R46 API host surfaces 401 without leaking the wrong key', wrongErr != null && /API Key 无效或已过期/.test(wrongErr.message) && !wrongErr.message.includes('sk-wrong-r46'), wrongErr && wrongErr.message);
+  for (const [mode, re] of [['429', /请求太频繁|额度用完了/], ['500', /服务端暂时出错/], ['404', /API 地址或模型不存在/]]) {
+    mock.mode = mode;
+    const t = await testApiConnection({ baseUrl: mockBase, apiKey: 'sk-test-r46', model: 'mock-model' });
+    check('R46 API error ' + mode + ' is humanized', t.ok === false && re.test(t.error), t);
+  }
+  mock.mode = 'simple';
+  const good = await testApiConnection({ baseUrl: mockBase, apiKey: 'sk-test-r46', model: 'mock-model' });
+  check('R46 API test connection succeeds and never returns the key', good.ok === true && good.reply === 'OK' && good.model === 'mock-model' && good.baseUrl === mockBase && !JSON.stringify(good).includes('sk-test-r46'), good);
+  const h = humanizeApiError({ code: 'network', body: 'ECONNREFUSED 127.0.0.1:1234' }, { baseUrl: mockBase });
+  check('R46 network failure is humanized with the API address', /连不上 API 服务/.test(h) && h.includes(mockBase), h);
+  check('R46 API base URL normalization rejects non-http schemes', normalizeApiBaseUrl('https://api.example.com/v1///') === 'https://api.example.com/v1' && (() => { try { normalizeApiBaseUrl('ftp://x'); return false; } catch { return true; } })());
+
+  let wState = null;
+  const apiCalls = [];
+  const fakeApi = { async createSession() { return 'api-tick-session'; }, async selectModel() {}, async promptSession(id, text) { apiCalls.push({ id, text, diskWakeMs: wState ? loadState(wState).lastWakeMs : 0 }); } };
+  let stopWaker = null;
+  mod.state.world = 'R46World'; mod.state.latestSeq = 7;
+  mod.events = [{ seq: 7, type: 'player_join', data: { player: 'R' } }]; mod.nextSeq = 8;
+  wState = path.join(tmp, 'waker-state.json');
+  saveState(wState, { lastSeq: 0, sessionId: null, world: 'R46World', wokenQuestKeys: [], lastWakeMs: 0 });
+  try {
+    await new Promise((resolve) => {
+      stopWaker = startWakerLoop({
+        stateFile: wState,
+        client: { async createSession() { throw new Error('DSH session must not be used in API mode'); } },
+        resolveClient: (cfg) => (cfg.modelSource === 'api' ? fakeApi : { async createSession() { throw new Error('wrong client'); } }),
+        cwd: '/tmp',
+        getConfig: () => ({ modUrl, token: mod.token, wakerEnabled: true, wakeTypes: ['player_join'], pollMs: 60000, minWakeIntervalMs: 0, modelSource: 'api', learningEnabled: false }),
+        log: false, logError: () => {},
+      });
+      const timer = setInterval(() => {
+        const st = loadState(wState);
+        if (st.lastSeq >= 7) { clearInterval(timer); resolve(); }
+      }, 50);
+      setTimeout(() => { clearInterval(timer); resolve(); }, 4000);
+    });
+  } finally { if (stopWaker) stopWaker(); }
+  const stW = loadState(wState);
+  check('R46 startWakerLoop uses resolveClient for API mode', apiCalls.length === 1 && apiCalls[0].text.includes('【StoryWeaver 事件】') && stW.lastSeq === 7 && stW.sessionId === 'api-tick-session', { apiCalls: apiCalls.length, lastSeq: stW.lastSeq, sessionId: stW.sessionId });
+  check('R46 wake epoch is persisted before the prompt so tools see the new wake', apiCalls[0].diskWakeMs > 0 && stW.lastWakeMs === apiCalls[0].diskWakeMs, { diskWakeMs: apiCalls[0].diskWakeMs, lastWakeMs: stW.lastWakeMs });
+
+  mockServer.closeAllConnections();
+  await new Promise((resolve) => mockServer.close(resolve));
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
+
 server.close();
 console.log(`\n${passed} checks passed` + (process.exitCode ? ' (with failures)' : ''));

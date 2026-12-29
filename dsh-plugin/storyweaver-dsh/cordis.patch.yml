@@ -37,6 +37,12 @@
         appendAuthorSide: true
         mapViewEnabled: true
         loreStrictness: standard
+        modelSource: dsh
+        apiBaseUrl: https://api.deepseek.com/v1
+        apiModel: deepseek-chat
+        apiKey: ''
+        apiTimeoutSeconds: 60
+        apiMaxSteps: 8
     - id: preset-storyweaver
       name: '@deepseek-ai/dsh-agent-preset'
       config:

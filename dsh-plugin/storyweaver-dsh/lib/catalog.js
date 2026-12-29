@@ -126,6 +126,12 @@ export const CATALOG = [
     items: [
       text('modUrl', '游戏桥接地址', 'http://127.0.0.1:25585', '桌面插件连接游戏内「StoryWeaver · AI 导演」服务的位置；默认本机。'),
       { key: 'token', surface: 'plugin', kind: 'secret', label: '连接口令', def: '', desc: '留空则自动读取游戏配置里的口令；只有你改过端口或口令时才需填写。' },
+      enumOf('modelSource', '谁在思考 AI', 'dsh', [opt('dsh', 'DeepSeek Harness 会话（默认）'), opt('api', '自己填 API（OpenAI 兼容）')], '用 DSH 内置会话驱动 AI，还是填自己的 API Key 直连模型服务。选「自己填 API」后填好下面三项，再点「测试 AI 连接」。'),
+      text('apiBaseUrl', 'API 地址（OpenAI 兼容）', 'https://api.deepseek.com/v1', '填写模型服务的接口地址，通常以 /v1 结尾。'),
+      text('apiModel', 'API 模型名称', 'deepseek-chat', '服务商文档里的模型名，例如 deepseek-chat 或 gpt-4o-mini。'),
+      { key: 'apiKey', surface: 'plugin', kind: 'secret', label: 'API Key（写后不回显）', def: '', desc: '自己填写的模型服务密钥；留空则不启用 API 模式。密钥只保存本机，不会回显在设置页、目录或诊断里。' },
+      int('apiTimeoutSeconds', 'API 请求超时（秒）', 60, 5, 300, '一次模型调用最多等多久；超时会以人话提示并跳过本轮。'),
+      int('apiMaxSteps', '每轮唤醒最多问模型几次', 8, 1, 32, '一次唤醒里模型最多来回几次工具调用；到达上限就结束本轮。'),
       text('runDir', '整合包运行目录', '', '游戏 run 目录（里面有 config/storyweaver-common.toml）；填了才能读写剧情书与做快照。'),
       int('pollMs', '监听事件的间隔（毫秒）', 5000, 500, 60000, '数字越小反应越快，但请求也更频繁。'),
       int('minWakeIntervalMs', '最短唤醒间隔（毫秒）', 30000, 0, 3600000, '两次自动唤醒之间至少间隔这么久。'),

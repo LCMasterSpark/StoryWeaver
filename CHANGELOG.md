@@ -2,6 +2,11 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)；版本号与正式 release 说明见 R35。
 
+## [0.4.0-beta] - 未发布（块 9）
+
+### Added
+- R46（块 9 第 1 轮）：API 模式核心——插件 `lib/api-host.js`（OpenAI 兼容 `/chat/completions`、模型会话宿主抽象 `modelSource=dsh|api`、自填 base URL/model/key（掩码+测试连接）、超时与每唤醒步数上限、多轮 tool_call 复用插件工具、`api-*.jsonl`/summary 记录不写 key、人话错误）；`POST /api/storyweaver/api-test`；describe/catalog/diagnose 不回显 key；`resolveClient` 唤醒分流与 wake epoch 持久化；单测 245 checks；样本 + mock OpenAI 实机 `player_message` → say/title。
+
 ## [0.3.0-beta] - 2026-12-29
 
 ### Added
