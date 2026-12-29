@@ -5,7 +5,7 @@
 ## [0.3.0-beta] - 2026-12-29
 
 ### Added
-- **0.3.0-beta 交付（用户 m16794「确认+github+桌面交付」）**：块 8 goal 完成（rev13 complete）；GitHub Release `v0.3.0-beta`（tag 推送触发 `release.yml` 自动构建 mod jar + DSH 插件 tar.gz + SHA256SUMS，发布说明 `docments/RELEASE_v0.3.0-beta.md`）；桌面交付 `StoryWeaver-0.3.0-beta.zip`（含 mod jar、DSH 插件压缩包与解压目录、SHA256SUMS、超详细《安装教程.md/.txt》）；README/CHANGELOG/PLAN/DEVLOG 更新到 0.3.0-beta。
+- **0.3.0-beta 交付（用户 m16794「确认+github+桌面交付」）**：块 8 goal 完成（rev13 complete）；GitHub Release `v0.3.0-beta`（tag 推送触发 `release.yml` 自动构建 mod jar + DSH 插件 tar.gz + SHA256SUMS，发布说明 `docments/RELEASE_v0.3.0-beta.md`）；桌面交付 `StoryWeaver-0.3.0-beta.zip`（含 mod jar、DSH 插件压缩包与解压目录、SHA256SUMS、超详细《安装教程.md/.txt》）；README/CHANGELOG/PLAN/DEVLOG 更新到 0.3.0-beta。Release 附件：`storyweaver-0.3.0-beta.jar`（152094 B sha256 `86e7e939…`）、`storyweaver-dsh-0.3.0-beta.tar.gz`（CI 构建 131332 B sha256 `770ff945…`）、`SHA256SUMS.txt`；桌面压缩包 `StoryWeaver-0.3.0-beta.zip`（453737 B sha256 `99c2c02f541aad66b147da25fd10231cc20f0b7697d65ad13d9467fb9ceea432`）。
 - R45（块 8 第 9 轮）：块 8 收口——发布说明 `docments/RELEASE_v0.3.0-beta.md`、README/CHANGELOG 0.3.0-beta 条目与走查清单；R44 遗留（干净环境安装→第一句播报、首次通读触发/跳过/重建、真实样本一键清理、向导页截图、F9 人话报错）已于 2026-12-29 补做实机并通过。
 - R44（块 8 第 8 轮）：首启安装向导 + 一键善后——插件 `lib/r44.js`（扫描 PCL/官方实例、一键安装 mod jar 并写 runDir、安装前基准备份与一键清理回安装前（先备份当前）、诊断导出、人话报错）、`POST /api/storyweaver/setup`、首次进世界欢迎与首次通读自动触发（`firstReadProvider`/`autoFirstReadKey`，可跳过可重建、manage `codex_skip`）、DSH 设置页「向导」页签；临时目录自检通过、实机 scan 发现样本（238 jar/含 FTB Quests）与诊断导出成功；遗留干净环境全链路/首次通读/清理实机与向导页截图至 R45。
 - R43（块 8 第 7 轮）：管理面板 + 状态卡——插件 `POST /api/storyweaver/manage`（状态卡；暂停/静音/停止写作；世界书条目与剧情卷编辑/删除；清空/重建通读前自动备份 `codex.backup.json` 并可从备份恢复；记忆神殿查看/编辑/停用/删除/清空/回滚/压缩/旧数据迁移）；DSH 设置页新增「管理」页签；插件测试 225 checks；样本实机 32/32 PASS 与 `R43-*` 证据。
