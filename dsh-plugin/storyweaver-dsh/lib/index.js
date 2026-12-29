@@ -183,7 +183,15 @@ async function modJson(value, method, urlPath, body) {
   return data;
 }
 
-const REWARD_RULE_VALUES = ['none', 'standard', 'generous', 'strict'];
+const REWARD_RULE_VALUES = ['none', 'standard', 'generous', 'strict', 'claim'];
+// R48: choosing the 理赔 reward scale raises the mod reward caps to their allowed maxima (blacklist stays).
+const REIMBURSE_REWARD_PATCH = {
+  'rewards.maxPerQuest': 32,
+  'rewards.maxItemCount': 9999,
+  'rewards.maxXp': 100000,
+  'rewards.maxXpLevels': 10000,
+  'rewards.maxRandomBonus': 9999,
+};
 
 function chapterName(raw) {
   return String(raw || '').replace(/\\/g, '/').split('/').pop().replace(/\.snbt$/i, '');
@@ -606,6 +614,10 @@ export function apply(ctx) {
               ops.push({ op: 'set', path: [key], value });
             }
             await sctx.settings.mutate(NS, ops, body.expectedRevision);
+            // R48: picking the 理赔 scale also raises the mod reward caps (allowed maxima; blacklist kept).
+            if (ops.some((o) => o.path[0] === 'rewardRulePreset' && o.value === 'claim')) {
+              try { await modJson(currentValue(), 'POST', '/config', { patch: REIMBURSE_REWARD_PATCH }); } catch { /* best effort; mod may be offline */ }
+            }
           } catch (error) {
             writeJson(res, 400, { ok: false, error: error && error.message ? error.message : String(error) });
             return;

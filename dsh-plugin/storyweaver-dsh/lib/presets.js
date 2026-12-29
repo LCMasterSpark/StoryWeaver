@@ -3,6 +3,7 @@
 // mod bridge host / port / token) and the player's language are never included.
 // R41: 7 卡 = 炉边陪伴、守夜人（并长线史诗）、硬核挑战、防火女（默认，按魂三，不并抽象派）、
 // 网文系统风（新增）、DEV（调试）、空角色（新增）；删除 安静低打扰、抽象派。
+// R48: 新增第 8 卡「创哥」+ 理赔档预设（奖励上限抬到允许最大值，黑名单保留）。
 export const ALL_WAKE_TYPES = ['player_join', 'player_leave', 'player_death', 'advancement', 'quest_completed', 'player_message'];
 
 const MOD_BASE = {
@@ -167,6 +168,36 @@ export const PRESETS = [
       persona: '',
     },
     mod: { ...MOD_BASE, 'narration.cooldownSeconds': 0, 'narration.maxPerMinute': 0 },
+  },
+  {
+    id: 'chuangge',
+    name: '创哥',
+    description: '创哥的极端预设：极 OP、任务炸裂、奖励按理赔档顶格给（奖励上限抬到允许最大值，危险物品黑名单保留）。',
+    plugin: {
+      styleRole: 'chuangge',
+      wakerEnabled: true,
+      wakeTypes: ALL_WAKE_TYPES,
+      pollMs: 5000,
+      minWakeIntervalMs: 20000,
+      dialogueMinIntervalSeconds: 10,
+      newTaskCooldownSeconds: 60,
+      maxNewTasksPerWake: 2,
+      maxNewTasksPerHour: 8,
+      rewardRulePreset: 'claim',
+      learningEnabled: true,
+      keepSpecialTags: false,
+      persona: '',
+    },
+    mod: {
+      ...MOD_BASE,
+      'rewards.maxPerQuest': 32,
+      'rewards.maxItemCount': 9999,
+      'rewards.maxXp': 100000,
+      'rewards.maxXpLevels': 10000,
+      'rewards.maxRandomBonus': 9999,
+      'narration.cooldownSeconds': 0,
+      'narration.maxPerMinute': 12,
+    },
   },
 ];
 

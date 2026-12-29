@@ -385,15 +385,17 @@ function makeClient() {
   check('sanitizeNarrationArgs title falls back to subtitle', titleArgs.title === '[DS] 新的早晨' && titleArgs.subtitle === '[DS] 新的早晨', titleArgs);
 
   const ids = PRESETS.map((p) => p.id);
-  check('7 role presets with expected ids', ids.length === 7 && ['firekeeper', 'hearth', 'watcher', 'hardcore', 'webnovel', 'dev', 'blank'].every((x) => ids.includes(x)) && !ids.includes('quiet') && !ids.includes('abstract') && !ids.includes('epic'), ids);
+  check('8 role presets with expected ids', ids.length === 8 && ['firekeeper', 'hearth', 'watcher', 'hardcore', 'webnovel', 'dev', 'blank', 'chuangge'].every((x) => ids.includes(x)) && !ids.includes('quiet') && !ids.includes('abstract') && !ids.includes('epic'), ids);
   const dev = findPreset('dev');
   const fk = findPreset('firekeeper');
   check('dev preset keeps special tags, others strip', dev.plugin.keepSpecialTags === true && fk.plugin.keepSpecialTags === false, { dev: dev.plugin.keepSpecialTags, firekeeper: fk.plugin.keepSpecialTags });
   const flat = PRESETS.map((p) => JSON.stringify(p));
   check('presets never contain connection fields', flat.every((s) => !/"modUrl"|"token"|bridge\.|"host"|"port"/.test(s)));
   check('plugin preset keys are whitelisted', PRESETS.every((p) => Object.keys(p.plugin).every((k) => PRESET_PLUGIN_KEYS.has(k))));
-  check('preset summaries list', presetSummaries().length === 7 && presetSummaries().every((x) => x.id && x.name && x.description !== undefined && x.roleId));
+  check('preset summaries list', presetSummaries().length === 8 && presetSummaries().every((x) => x.id && x.name && x.description !== undefined && x.roleId));
   check('each preset maps to its role card', PRESETS.every((p) => p.plugin.styleRole === p.id) && fk.plugin.styleRole === 'firekeeper');
+  const cg = findPreset('chuangge');
+  check('R48 chuangge preset selects 创哥 + 理赔 and raises mod reward caps', cg && cg.plugin.styleRole === 'chuangge' && cg.plugin.rewardRulePreset === 'claim' && cg.mod['rewards.maxPerQuest'] === 32 && cg.mod['rewards.maxItemCount'] === 9999 && cg.mod['rewards.maxXp'] === 100000 && cg.mod['rewards.maxXpLevels'] === 10000 && cg.mod['rewards.maxRandomBonus'] === 9999, cg && cg.plugin);
 
   check('language zh_cn rejects pure English', validateNarrationLanguage('Go mine some iron now', 'zh_cn').ok === false);
   check('language zh_cn accepts Chinese with names', validateNarrationLanguage('Dev，去挖点铁吧，ClaudeBot 在等你。', 'zh_cn').ok === true);
@@ -738,10 +740,10 @@ function makeClient() {
 {
   const { ROLES, DEFAULT_ROLE, findRole, roleSummaries } = await import('../lib/roles.js');
   const { validateStyleText, validateChapterStyle, validateSpoilers, buildSpoilerTerms } = await import('../lib/stylegate.js');
-  check('R41 7 role cards with expected ids', ROLES.length === 7 && ['firekeeper', 'hearth', 'watcher', 'hardcore', 'webnovel', 'dev', 'blank'].every((id) => findRole(id)), ROLES.map((r) => r.id));
+  check('R41/R48 8 role cards with expected ids', ROLES.length === 8 && ['firekeeper', 'hearth', 'watcher', 'hardcore', 'webnovel', 'dev', 'blank', 'chuangge'].every((id) => findRole(id)), ROLES.map((r) => r.id));
   check('default role is dark-souls-3 firekeeper, not abstract', DEFAULT_ROLE === 'firekeeper' && /黑暗之魂3/.test(findRole('firekeeper').source || '') && !/抽象派/.test(findRole('firekeeper').persona), findRole('firekeeper').source);
   check('role cards carry 3 examples and 3 audition lines', ROLES.every((r) => r.audition.length === 3 && r.positive.length === 3 && r.negative.length === 3 && r.description));
-  check('role summaries expose public fields', roleSummaries().length === 7 && roleSummaries().every((x) => x.id && x.name && x.audition.length === 3));
+  check('role summaries expose public fields', roleSummaries().length === 8 && roleSummaries().every((x) => x.id && x.name && x.audition.length === 3));
   const fs = validateStyleText('您回来了。……火还亮着，要不要歇息片刻？', { roleId: 'firekeeper', kind: 'say' });
   check('firekeeper style accepts quiet line', fs.ok === true, fs.issues);
   const long = validateStyleText('这'.repeat(130) + '。', { roleId: 'firekeeper', kind: 'say' });
@@ -754,6 +756,17 @@ function makeClient() {
   check('style gate rejects repeated sentences and recent lines', rep.ok === false && rep.issues.some((i) => i.rule === 'repetition') && validateStyleText('晚上好。', { roleId: 'firekeeper', kind: 'say', recent: ['晚上好。'] }).ok === false, rep.issues);
   check('dev role bypasses style gate', validateStyleText('作为AI ' + 'x'.repeat(100), { roleId: 'dev', kind: 'say' }).ok === true);
   check('blank role accepts any quiet line', validateStyleText('你来了。', { roleId: 'blank', kind: 'say' }).ok === true);
+  // R48: 创哥 card (wild but bounded) + firekeeper prompt rework + 理赔 option + prompt rules.
+  const cgRole = findRole('chuangge');
+  check('R48 chuangge card is wild yet bounded', cgRole && cgRole.style.gate === true && cgRole.style.cliches === false && cgRole.style.maxExclamations === 20 && cgRole.style.maxChars === 420 && validateStyleText('兄弟，这波直接起飞！！', { roleId: 'chuangge', kind: 'say' }).ok === true && validateStyleText('这'.repeat(500) + '。', { roleId: 'chuangge', kind: 'say' }).ok === false, cgRole && cgRole.style);
+  const fkCard = findRole('firekeeper');
+  check('R48 firekeeper prompt avoids repeated ellipsis and mentions it', /省略号/.test(fkCard.persona) && fkCard.positive.every((x) => !x.includes('……')) && fkCard.audition.every((x) => !x.includes('……')), fkCard.positive);
+  const claimItem = (await import('../lib/catalog.js')).catalogItem('rewardRulePreset');
+  check('R48 claim reward scale is selectable as 理赔', claimItem.options.some((o) => o.value === 'claim' && o.label === '理赔'), claimItem.options);
+  const pClaim = buildPrompt([{ seq: 1, type: 'player_join', data: { player: 'Dev' } }], { language: 'zh_cn', channels: ['chat'] }, { learningEnabled: false, styleRole: 'chuangge', rewardRulePreset: 'claim' });
+  check('R48 prompt includes 理赔 scale and next-step broadcast rule', pClaim.includes('理赔') && pClaim.includes('物品 9999') && pClaim.includes('下一步任务建议') && pClaim.includes('不剧透') && pClaim.includes('创哥'), pClaim.includes('理赔'));
+  const guideR48 = (await import('../lib/ftbguide.js')).FTB_GUIDE || (await import('../lib/ftbguide.js')).GUIDE || '';
+  check('R48 ftb guide documents claim reward scale and next-step advice', guideR48.includes('claim（理赔）') && guideR48.includes('下一步任务建议'), guideR48.length);
   const ch = validateChapterStyle({ title: '第一夜', quests: [{ title: '拾柴', description: '去林子里拾些柴。', tasks: [{ title: '木柴' }] }] }, { roleId: 'watcher' });
   check('chapter style accepts valid watcher chapter', ch.ok === true, ch.issues);
   const chBad = validateChapterStyle({ title: '作为AI的第一夜！', quests: [] }, { roleId: 'hardcore' });
@@ -791,7 +804,7 @@ function makeClient() {
   check('R42 catalog keys are unique and every item has label/desc', new Set(keys).size === keys.length && flat.every((it) => it.label && it.desc && it.surface), { n: keys.length });
   check('R42 catalog covers all plugin defaults', Object.keys(catalogDefaults('plugin')).every((k) => keys.includes(k)) && catalogDefaults('plugin').writeAiChapters === true && catalogDefaults('plugin').appendAuthorMain === true && catalogDefaults('plugin').appendAuthorSide === true && catalogDefaults('plugin').mapViewEnabled === true && catalogDefaults('plugin').loreStrictness === 'standard', catalogDefaults('plugin'));
   check('R42 catalog covers mod surface defaults incl. events/rewards/chat', ['settings.narration', 'settings.language', 'settings.channels', 'narration.cooldownSeconds', 'narration.maxPerMinute', 'chat.responseMode', 'chat.triggerPrefix', 'chat.ignoredPlayers', 'events.chat', 'events.player_join', 'events.block_break', 'events.sampleWindowSeconds', 'rewards.maxPerQuest', 'rewards.maxItemCount', 'rewards.maxXp', 'rewards.maxXpLevels', 'rewards.maxRandomBonus', 'rewards.autoclaimDefault', 'rewards.itemWhitelist', 'rewards.itemBlacklist', 'ftb.writePermission'].every((k) => catalogDefaults('mod')[k] !== undefined), catalogDefaults('mod'));
-  check('R42 role catalog options match the seven role cards', JSON.stringify(catalogItem('styleRole').options.map((o) => o.value)) === JSON.stringify(ROLES.map((r) => r.id)));
+  check('R42 role catalog options match the eight role cards', JSON.stringify(catalogItem('styleRole').options.map((o) => o.value)) === JSON.stringify(ROLES.map((r) => r.id)));
   check('R42 two surfaces keep their own item lists', catalogFor('plugin').every((c) => c.items.every((it) => it.surface === 'plugin')) && catalogFor('mod').every((c) => c.items.every((it) => it.surface === 'mod')));
   const pScope = buildPrompt([{ seq: 1, type: 'player_join', data: { player: 'Dev' } }], { language: 'zh_cn', channels: ['chat'] }, { learningEnabled: false, styleRole: 'dev', writeAiChapters: false, appendAuthorMain: false, mapViewEnabled: false, loreStrictness: 'strict', appendRewardsEnabled: false });
   check('R42 prompt renders scope switches', pScope.includes('【写作范围与尊重整合包（R42）】') && pScope.includes('AI 自写支线章节：关闭') && pScope.includes('作者主线章节追加节点：关闭') && pScope.includes('作者支线/教程章节追加节点：开启') && pScope.includes('地图查看：关闭') && pScope.includes('考据严格度：严格') && pScope.includes('appendRewardsEnabled=false'), pScope.slice(0, 800));

@@ -59,7 +59,7 @@ const TABS = [
   ['speak', '播报与记忆'],
   ['adv', '高级与连接'],
 ];
-const ROLE_OPTS = [['firekeeper','防火女（默认，魂三风格）'],['hearth','炉边陪伴'],['watcher','守夜人（并长线史诗）'],['hardcore','硬核挑战'],['webnovel','网文系统风'],['dev','DEV（调试）'],['blank','空角色（自定义起点）']];
+const ROLE_OPTS = [['firekeeper','防火女（默认，魂三风格）'],['hearth','炉边陪伴'],['watcher','守夜人（并长线史诗）'],['hardcore','硬核挑战'],['webnovel','网文系统风'],['dev','DEV（调试）'],['blank','空角色（自定义起点）'],['chuangge','创哥']];
 const F = {
   status: [],
   role: [
@@ -82,7 +82,7 @@ const F = {
     { n: '向作者主线章节追加可选节点', k: 'appendAuthorMain', t: 'bool' },
     { n: '向作者支线章节追加可选节点', k: 'appendAuthorSide', t: 'bool' },
     { n: '追加节点允许小奖励', k: 'appendRewardsEnabled', t: 'bool' },
-    { n: '奖励幅度档位', k: 'rewardRulePreset', t: 'select', o: [['none','克制（不给额外奖励）'],['standard','标准'],['generous','丰厚'],['strict','严格']] },
+    { n: '奖励幅度档位', k: 'rewardRulePreset', t: 'select', o: [['none','克制（不给额外奖励）'],['standard','标准'],['generous','丰厚'],['strict','严格'],['claim','理赔']] },
     { n: '任务书写入权限（游戏内）', k: 'mod.ftb.writePermission', t: 'select', o: [['off','关闭（AI 只读任务书）'],['ai_only','仅 AI 自己的章（默认）'],['all','允许 AI 改作者原章（危险）']] },
     { n: '单任务最多奖励数', k: 'mod.rewards.maxPerQuest', t: 'int' },
     { n: '单个物品奖励上限', k: 'mod.rewards.maxItemCount', t: 'int' },

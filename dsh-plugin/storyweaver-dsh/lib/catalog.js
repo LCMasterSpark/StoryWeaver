@@ -17,6 +17,7 @@ const ROLE_OPTIONS = [
   opt('webnovel', '网文系统风'),
   opt('dev', 'DEV（调试）'),
   opt('blank', '空角色（自定义起点）'),
+  opt('chuangge', '创哥'),
 ];
 
 const WAKE_OPTIONS = [
@@ -79,7 +80,7 @@ export const CATALOG = [
       bool('appendAuthorMain', '允许在作者主线章节追加节点', true, '关闭后不能在作者主线章节末尾追加可选子节点。'),
       bool('appendAuthorSide', '允许在作者支线章节追加节点', true, '关闭后不能在作者支线/教程章节末尾追加可选子节点。'),
       bool('appendRewardsEnabled', '追加节点可带小奖励', true, '关闭后 AI 追加的节点不能带奖励（仍可带完成条件）。'),
-      enumOf('rewardRulePreset', '奖励尺度', 'standard', [opt('none', '不给奖励'), opt('standard', '标准'), opt('generous', '慷慨'), opt('strict', '严格')], '限制 AI 写任务时能给的奖励大小。'),
+      enumOf('rewardRulePreset', '奖励尺度', 'standard', [opt('none', '不给奖励'), opt('standard', '标准'), opt('generous', '慷慨'), opt('strict', '严格'), opt('claim', '理赔')], '限制 AI 写任务时能给的奖励大小。'),
       enumOf('ftb.writePermission', 'AI 写任务书的权限', 'ai_only', [opt('off', '完全禁止'), opt('ai_only', '仅 AI 自己的章'), opt('all', '任何章（作者章仍不可改）')], 'AI 能写哪些任务章节。', 'mod'),
       int('rewards.maxPerQuest', '单个任务最多几个奖励', 8, 1, 32, '一个任务里奖励条目的上限。', 'mod'),
       int('rewards.maxItemCount', '物品奖励最多叠多少', 128, 1, 9999, '一次物品奖励的最大数量。', 'mod'),

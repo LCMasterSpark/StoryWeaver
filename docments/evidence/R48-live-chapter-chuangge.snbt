@@ -1,0 +1,843 @@
+{
+	default_hide_dependency_lines: false
+	default_quest_shape: ""
+	filename: "chuangge_insane_bounty"
+	group: "11011270E80DD676"
+	id: "3D38A78F6B0BE3FD"
+	order_index: 0
+	quest_links: [ ]
+	quests: [
+		{
+			dependencies: ["7A42ACD26CCF3600"]
+			description: ["兄弟，别揉眼睛了，说的就是你！八枚戒指、魂石三连、手镯与瞄准镜，你这一路薅得连雪原都服气！这点排面哪够，创哥今天把压箱底的宝贝全掀出来，先给你来三十三重天级别的见面礼——奖励堆到你背包喊救命！"]
+			entity_vis_size: 1.0f
+			id: "0A230A7774BD3E3C"
+			rewards: [
+				{
+					count: 9999
+					id: "06DD7164359A301D"
+					item: "bfb:galaxy_pink_diamond"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "2012228A97D10F32"
+					item: "bfb:mechanical_totem_4"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "12C1AC3FFE713C68"
+					item: "bfb:fate_rune"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "1F8967715CD3CDCB"
+					item: "apotheosis:mythic_material"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "26A1AB430B98BDF5"
+					item: "apotheosis:gem"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "5579CFDEE554582E"
+					item: "apotheosis:gem_dust"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "3708FE97AF6C0307"
+					item: "apotheosis:epic_material"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "6DBBAF910B564C92"
+					item: "apotheosis:rare_material"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "60BE95905380D45B"
+					item: "apotheosis:sigil_of_rebirth"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "1D57D1A14D8A24E4"
+					item: "apotheosis:sigil_of_socketing"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "33CE5F0EA60A97C0"
+					item: "apotheosis:sigil_of_withdrawal"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "11C39BCF06EC0A7C"
+					item: "apotheosis:sigil_of_enhancement"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "4EE20C2624B487ED"
+					item: "csgobox:csgo_box"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "25466B8FFACAF757"
+					item: "tacz:modern_kinetic_gun"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "5090D9017447158E"
+					item: "tacz:ammo_box"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "0F5F746625A65C67"
+					item: "epicfight:skillbook"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "03977FFD72E63A61"
+					item: {
+						Count: 1
+						id: "alexscaves:dreadbow"
+						tag: {
+							Damage: 0
+						}
+					}
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "1F40A2381D3F4856"
+					item: "alexscaves:pearl"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "771044D0CD6BDF03"
+					item: "bf_dimension:card_cosmic_end"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "3AD1EDDD3A01851B"
+					item: "beyonddimensions:net_creater"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "7504F7C8B515893A"
+					item: "efn:yamato_dmc4_in_sheath"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "75653B6830CA4306"
+					item: "minecraft:netherite_block"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "0BFDDFC4053AF950"
+					item: "minecraft:diamond"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "4C17E6D6A0579273"
+					item: "minecraft:netherite_ingot"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "1338A03DEA4763D8"
+					item: "minecraft:enchanted_golden_apple"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "23CDB82C27B4BCAC"
+					item: "minecraft:emerald_block"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "5118F8CF2C94D624"
+					item: "minecraft:ancient_debris"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					id: "22E406EC6C93D9D2"
+					type: "xp"
+					xp: 100000
+				}
+				{
+					id: "42FBECCC6ABF526A"
+					type: "xp_levels"
+					xp_levels: 10000
+				}
+				{
+					id: "0724012DBBF02CE6"
+					table_data: {
+						loot_size: 1
+						rewards: [
+							{ count: 9999, item: "bfb:galaxy_pink_diamond" }
+							{ count: 9999, item: "apotheosis:mythic_material" }
+							{ count: 9999, item: "csgobox:csgo_box" }
+							{ count: 9999, item: "minecraft:netherite_ingot" }
+						]
+						title: "Internal"
+					}
+					table_id: -1L
+					type: "choice"
+				}
+				{
+					id: "4F084FE73388ED59"
+					table_data: {
+						loot_size: 1
+						rewards: [
+							{ count: 9999, item: "tacz:modern_kinetic_gun" }
+							{ count: 9999, item: "epicfight:skillbook" }
+							{
+								count: 9999
+								item: {
+									Count: 1
+									id: "alexscaves:dreadbow"
+									tag: {
+										Damage: 0
+									}
+								}
+							}
+							{ count: 9999, item: "efn:yamato_dmc4_in_sheath" }
+						]
+						title: "Internal"
+					}
+					table_id: -1L
+					type: "random"
+				}
+				{
+					id: "4E9D8A18991632A5"
+					table_data: {
+						loot_size: 1
+						rewards: [
+							{ count: 9999, item: "apotheosis:gem" }
+							{ count: 9999, item: "apotheosis:gem_dust" }
+							{ count: 9999, item: "bfb:mechanical_totem_4" }
+							{ count: 9999, item: "minecraft:diamond" }
+						]
+						title: "Internal"
+					}
+					table_id: -1L
+					type: "loot"
+				}
+			]
+			subtitle: "创哥的空投见面礼"
+			tasks: [{
+				id: "18DC3E4ED72A0C26"
+				title: "拍案确认：这单离谱悬赏，我接了！"
+				type: "checkmark"
+			}]
+			title: "第一炸：兄弟，把这炉火吹成冲天焰！"
+			x: 0.0d
+			y: 0.0d
+		}
+		{
+			dependencies: ["0A230A7774BD3E3C"]
+			description: ["第一波才刚垫个底，你就以为创哥的仓库见底了？笑话！整座宝库现在给你开条直通跑道，钻石成海、合金成山、神化材料多到能铺满北极冰原！别客气，收得慢一点都是不给创哥面子！"]
+			entity_vis_size: 1.0f
+			id: "4787CF42110DF7FA"
+			rewards: [
+				{
+					count: 9999
+					id: "3CD9C7A465357006"
+					item: "bfb:galaxy_pink_diamond"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "05BF58FE0820CC67"
+					item: "bfb:mechanical_totem_4"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "08C2D694D2AA602E"
+					item: "bfb:fate_rune"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "3AC6406872786A3D"
+					item: "apotheosis:mythic_material"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "3965CC2D01E71E7C"
+					item: "apotheosis:gem"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "290F49EFF329FE61"
+					item: "apotheosis:gem_dust"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "2CA8E7D7C84691F3"
+					item: "apotheosis:epic_material"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "68441022670E798B"
+					item: "apotheosis:rare_material"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "75DCB830BCB24F50"
+					item: "apotheosis:sigil_of_rebirth"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "05CF73122581E8B7"
+					item: "apotheosis:sigil_of_socketing"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "441CB30616DF6ADC"
+					item: "apotheosis:sigil_of_withdrawal"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "03D4D03407ADAB78"
+					item: "apotheosis:sigil_of_enhancement"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "1B30B21B37CC6B37"
+					item: "csgobox:csgo_box"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "07227BDAC1FD5FD9"
+					item: "tacz:modern_kinetic_gun"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "644CCFBC56C2CF1F"
+					item: "tacz:ammo_box"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "1E79A60EC37CFF39"
+					item: "epicfight:skillbook"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "2E65C6563905AEF0"
+					item: {
+						Count: 1
+						id: "alexscaves:dreadbow"
+						tag: {
+							Damage: 0
+						}
+					}
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "60A3549F9306C3E4"
+					item: "alexscaves:pearl"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "70B5E67E775AAB18"
+					item: "bf_dimension:card_cosmic_end"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "3195FBC2C7A975D7"
+					item: "beyonddimensions:net_creater"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "71AFC2CE22C1C3C3"
+					item: "efn:yamato_dmc4_in_sheath"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "6B56ECD1728A44FF"
+					item: "minecraft:netherite_block"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "0F46BD94AEA2A9FE"
+					item: "minecraft:diamond"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "189B2004B0ECF966"
+					item: "minecraft:netherite_ingot"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "34D28CC3FEC16D2F"
+					item: "minecraft:enchanted_golden_apple"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "1868B2F66E26A3F8"
+					item: "minecraft:emerald_block"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "1F8927B7BA4FB25B"
+					item: "minecraft:ancient_debris"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					id: "031D6ABD43BB9A8B"
+					type: "xp"
+					xp: 100000
+				}
+				{
+					id: "0865D5AE50933EE1"
+					type: "xp_levels"
+					xp_levels: 10000
+				}
+				{
+					id: "7ADF9FFAB9AA19DA"
+					table_data: {
+						loot_size: 1
+						rewards: [
+							{ count: 9999, item: "bfb:galaxy_pink_diamond" }
+							{ count: 9999, item: "apotheosis:mythic_material" }
+							{ count: 9999, item: "csgobox:csgo_box" }
+							{ count: 9999, item: "minecraft:netherite_ingot" }
+						]
+						title: "Internal"
+					}
+					table_id: -1L
+					type: "choice"
+				}
+				{
+					id: "4185EF3EC3F74526"
+					table_data: {
+						loot_size: 1
+						rewards: [
+							{ count: 9999, item: "tacz:modern_kinetic_gun" }
+							{ count: 9999, item: "epicfight:skillbook" }
+							{
+								count: 9999
+								item: {
+									Count: 1
+									id: "alexscaves:dreadbow"
+									tag: {
+										Damage: 0
+									}
+								}
+							}
+							{ count: 9999, item: "efn:yamato_dmc4_in_sheath" }
+						]
+						title: "Internal"
+					}
+					table_id: -1L
+					type: "random"
+				}
+				{
+					id: "5298E43ECC15E3BC"
+					table_data: {
+						loot_size: 1
+						rewards: [
+							{ count: 9999, item: "apotheosis:gem" }
+							{ count: 9999, item: "apotheosis:gem_dust" }
+							{ count: 9999, item: "bfb:mechanical_totem_4" }
+							{ count: 9999, item: "minecraft:diamond" }
+						]
+						title: "Internal"
+					}
+					table_id: -1L
+					type: "loot"
+				}
+			]
+			subtitle: "奖励已经不讲道理"
+			tasks: [{
+				id: "05306F47ECAC7F1B"
+				title: "摩拳擦掌：把这份不讲道理的豪礼收下！"
+				type: "checkmark"
+			}]
+			title: "第二炸：全宇宙的宝贝都往你怀里撞！"
+			x: 2.0d
+			y: 0.0d
+		}
+		{
+			can_repeat: true
+			dependencies: ["4787CF42110DF7FA"]
+			description: ["最后一响，直接炸穿天际！这单不限次数，冷却一过就能再薅一轮——每分钟把一整座宝库扛回北极基地！兄弟，别问奖励有多离谱，问就是创哥怕你拿得手酸！"]
+			entity_vis_size: 1.0f
+			id: "4A53B7EDEF88B4FF"
+			repeat_cooldown: 60
+			rewards: [
+				{
+					count: 9999
+					id: "45835A75F4063F69"
+					item: "bfb:galaxy_pink_diamond"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "6A127041680C4A28"
+					item: "bfb:mechanical_totem_4"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "26AD186B76EBCE5D"
+					item: "bfb:fate_rune"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "056DB7457C9A6A3E"
+					item: "apotheosis:mythic_material"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "035A15BF932F168B"
+					item: "apotheosis:gem"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "3A83A8F0E8C8FBD0"
+					item: "apotheosis:gem_dust"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "5684F1A8F946FAC0"
+					item: "apotheosis:epic_material"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "3C4482571A0FE552"
+					item: "apotheosis:rare_material"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "16852F3D3D0B1A9A"
+					item: "apotheosis:sigil_of_rebirth"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "5C63B515B61F6F66"
+					item: "apotheosis:sigil_of_socketing"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "186AC0A17FA85E73"
+					item: "apotheosis:sigil_of_withdrawal"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "1A14930D15B73E0D"
+					item: "apotheosis:sigil_of_enhancement"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "1B58CC8CC2C5800B"
+					item: "csgobox:csgo_box"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "553DD789C32BE3D1"
+					item: "tacz:modern_kinetic_gun"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "46589C1826A673ED"
+					item: "tacz:ammo_box"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "0D286CA0FD8989B7"
+					item: "epicfight:skillbook"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "28E1523B38D85261"
+					item: {
+						Count: 1
+						id: "alexscaves:dreadbow"
+						tag: {
+							Damage: 0
+						}
+					}
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "436F5FB879D481C3"
+					item: "alexscaves:pearl"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "6C3FFA4342D8E51F"
+					item: "bf_dimension:card_cosmic_end"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "00079BB4CF5000ED"
+					item: "beyonddimensions:net_creater"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "3AB16DAE495F0B48"
+					item: "efn:yamato_dmc4_in_sheath"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "0695FFDB231775F2"
+					item: "minecraft:netherite_block"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "29B3C153DA2D96C3"
+					item: "minecraft:diamond"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "2E5114316C03E115"
+					item: "minecraft:netherite_ingot"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "79AA49D68A166F68"
+					item: "minecraft:enchanted_golden_apple"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "76714C60D13A7D95"
+					item: "minecraft:emerald_block"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					count: 9999
+					id: "6AC96AE5F5A31CA7"
+					item: "minecraft:ancient_debris"
+					random_bonus: 9999
+					type: "item"
+				}
+				{
+					id: "703C5DCC32172644"
+					type: "xp"
+					xp: 100000
+				}
+				{
+					id: "41E2D930F78FF10E"
+					type: "xp_levels"
+					xp_levels: 10000
+				}
+				{
+					id: "657731C489FAF5E9"
+					table_data: {
+						loot_size: 1
+						rewards: [
+							{ count: 9999, item: "bfb:galaxy_pink_diamond" }
+							{ count: 9999, item: "apotheosis:mythic_material" }
+							{ count: 9999, item: "csgobox:csgo_box" }
+							{ count: 9999, item: "minecraft:netherite_ingot" }
+						]
+						title: "Internal"
+					}
+					table_id: -1L
+					type: "choice"
+				}
+				{
+					id: "1CBFF783FF0A4994"
+					table_data: {
+						loot_size: 1
+						rewards: [
+							{ count: 9999, item: "tacz:modern_kinetic_gun" }
+							{ count: 9999, item: "epicfight:skillbook" }
+							{
+								count: 9999
+								item: {
+									Count: 1
+									id: "alexscaves:dreadbow"
+									tag: {
+										Damage: 0
+									}
+								}
+							}
+							{ count: 9999, item: "efn:yamato_dmc4_in_sheath" }
+						]
+						title: "Internal"
+					}
+					table_id: -1L
+					type: "random"
+				}
+				{
+					id: "030F9D37619D4CBB"
+					table_data: {
+						loot_size: 1
+						rewards: [
+							{ count: 9999, item: "apotheosis:gem" }
+							{ count: 9999, item: "apotheosis:gem_dust" }
+							{ count: 9999, item: "bfb:mechanical_totem_4" }
+							{ count: 9999, item: "minecraft:diamond" }
+						]
+						title: "Internal"
+					}
+					table_id: -1L
+					type: "loot"
+				}
+			]
+			subtitle: "创哥的奖励，没有上限"
+			tasks: [{
+				id: "5379BC0E75320211"
+				title: "振臂一呼：这波我直接起飞！"
+				type: "checkmark"
+			}]
+			title: "终炸：把天文数字扛回你的基地！"
+			x: 4.0d
+			y: 0.0d
+		}
+	]
+	subtitle: ["三连炸响，兄弟接稳了！"]
+	title: "创哥的惊天悬赏：奖励给到离谱！"
+}

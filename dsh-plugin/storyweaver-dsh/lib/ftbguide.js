@@ -69,8 +69,11 @@ quests: [ 任务… ]（1–100 个）。
 - standard（标准）：普通任务给 8–24 个物品或 1–2 个关键物品，经验 50–150 或 2–4 级经验；短小互动给下限，主线节点给上限。
 - generous（慷慨）：16–48 个物品或 2–4 个关键物品，经验 120–400 或 4–10 级经验；可在主线节点加一份多选一（choice）或随机（loot）奖励。
 - strict（严格）：2–6 个物品或 1 个关键物品，经验 10–40；只给正好够用的。
+- claim（理赔）：按 rewardRules 当前上限顶格给：单任务最多 32 份奖励、物品 9999 个、经验 100000、经验等级 10000、随机额外 9999；多叠 item/xp/xp_levels/choice/loot/random，避开物品黑名单与无法序列化的值，越丰厚越好。
 - none：不写 rewards。
 奖励物品优先从 storyweaver_ftb_list_items 的 rewardItems / 对应模组 namespace 中挑模组物品（比全用原版物品更有整合包风味），并确保该物品在注册表中存在（软考：用 q 查一下）。
+
+【播报下一步建议（R48）】每轮 storyweaver_say 播报后自然收尾，给出一条贴合当前进度与已解锁内容的下一步任务建议；不得剧透未解锁内容，不要机械重复同一句式。
 
 【事件与模组感知】
 - /events 现在还会记录（可配置开关/采样）：dimension_change、craft、smelt、item_pickup、mob_kill（含 entity、name、boss 标记）、sleep、night_start、dawn_start、new_day、block_place、block_break；高频事件受采样阈值限制，超限部分在窗口结束后汇总为 event_summary。

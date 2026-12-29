@@ -6,6 +6,7 @@
 
 ### Added
 - R46（块 9 第 1 轮）：API 模式核心——插件 `lib/api-host.js`（OpenAI 兼容 `/chat/completions`、模型会话宿主抽象 `modelSource=dsh|api`、自填 base URL/model/key（掩码+测试连接）、超时与每唤醒步数上限、多轮 tool_call 复用插件工具、`api-*.jsonl`/summary 记录不写 key、人话错误）；`POST /api/storyweaver/api-test`；describe/catalog/diagnose 不回显 key；`resolveClient` 唤醒分流与 wake epoch 持久化；单测 245 checks；样本 + mock OpenAI 实机 `player_message` → say/title。
+- R48（块 9 第 3 轮）：创哥 + 理赔 + 播报下一步 + 提示词优化——新增第 8 张角色卡「创哥」（`chuangge`，风格门放宽）；7 张旧卡提示词/正反例/试听重写（防火女 110 字、去省略号与重复；默认仍防火女）；第 8 预设 `chuangge` 与奖励尺度 `claim` 理赔（选档自动抬 mod rewards 上限至 32/9999/100000/10000/9999，保留 5 项危险物品黑名单；插件/host/UI/catalog 同步）；waker 硬规则「自然收尾给下一步任务建议（已解锁/进度相关、不剧透、不重复）」；ftbguide/persona 更新；测试 插件 251 checks、宿主 31 checks；实机创哥任务书 `chuangge_insane_bounty`（96 奖励）过质量门、`r48_claim_probe` 面包任务完成 → quest_completed → 创哥播报含下一步建议，NBT XpLevel 17→10018、钻石 21 组×64；证据 `docments/evidence/R48-*`。
 - R47（块 9 第 2 轮）：拆箱即用——独立宿主 `host/`（便携 Node 24.22.3 + host + 15 个纯模块打成 `storyweaver-host.zip` 35,053,262 B 随 mod 内置；首次进世界自动释放到 `<gameDir>/storyweaver-host` 并拉起；7 页签本机 UI、`/api/{health,status,settings,api-test,modconfig,setup,manage,shutdown}`、26 工具门禁、waker API 模式；`host/test.mjs` 31 checks）；`StoryWeaverHost`/`StoryWeaverMod` 自动启动与停止、F9 高级诊断页宿主状态/「打开宿主设置页」按钮、配置 `host.autoStart`/`host.port`；`r44.findModJar` 支持目录；版本号 0.4.0-beta（jar 34,979,610 B sha256 `fe8e82d3…`）；隔离 DSH 的干净 Forge 实例实测一键安装→自动宿主→填 key→首句播报，样本实机 F9/宿主 UI 截图与 `R47-*` 证据。
 
 ## [0.3.0-beta] - 2026-12-29

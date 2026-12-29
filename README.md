@@ -80,7 +80,7 @@ flowchart LR
 ```
 
 - **mod 侧**（1.20.1 Forge）：监听游戏事件、维护 `/state` 与 `/events`、提供只绑回环的 HTTP 桥、读写 FTB 任务书与剧情书、承载 F9 配置页与播报。
-- **DSH 插件侧**：进程内 waker 轮询事件并唤醒会话、提供 26 个 `storyweaver_*` 原生工具、剧透/文风门、质量门、世界书/剧情书/记忆神殿、检索注入、首启向导、管理面板、指标与 DSH 设置页（7 类 + 向导 + 管理，7 张角色卡与试听）；会话自动归入 DSH 侧栏的 `StoryWeaver` 工作区。
+- **DSH 插件侧**：进程内 waker 轮询事件并唤醒会话、提供 26 个 `storyweaver_*` 原生工具、剧透/文风门、质量门、世界书/剧情书/记忆神殿、检索注入、首启向导、管理面板、指标与 DSH 设置页（7 类 + 向导 + 管理，8 张角色卡与试听）；会话自动归入 DSH 侧栏的 `StoryWeaver` 工作区。
 - 没有独立 Node 进程、没有额外端口对外暴露；所有写入经 mod 校验，默认带 AI 章节清单（`storyweaver-manifest.json`）、自动快照、diff 与审计日志（`storyweaver-audit.jsonl`）。
 
 ### 一次真实的夜晚（来自样本实测）
@@ -95,12 +95,12 @@ flowchart LR
 
 - **事件感知 → 唤醒 AI**：玩家进出、死亡、成就、聊天（响应模式：全部/仅前缀/关闭，支持忽略名单）、任务完成；扩展事件：维度切换、合成、熔炼、拾取/获得物品、击杀（含 Boss/模组怪 entity id）、睡眠、夜晚/黎明/新一天、方块放置/破坏。高频事件默认关闭，可开启采样并在窗口结束时收到 `event_summary` 汇总。
 - **AI 记忆与世界书**：首次进入世界自动通读任务书生成作者只读的「世界书 / 剧情书」（`codex.json`，按玩家解锁进度过滤剧透；可跳过、重建、编辑），并拥有可写可回滚的「记忆神殿」（短期事件缓冲 / 中期剧情摘要 / 长期实体卡·事实·偏好·踩坑）；waker 唤醒时自动注入相关世界书与记忆摘要，并支持世界书式检索注入（`storyweaver_recall`：关键词 + 常驻 + 近期 + 预算，仅注入已解锁条目，带来源/归属/剧透标签）。
-- **AI 剧情与任务**：读写剧情书（`storyworldview/tone/chapters/summaries`）与 FTB 章节/任务/条件/奖励/任务线组；聊天栏与屏幕标题播报；内置 7 张角色卡（防火女（默认，按《黑暗之魂3》防火女，不并抽象派）、炉边陪伴、守夜人（并长线史诗）、硬核挑战、网文系统风、DEV、空角色）；每张卡有正反例、3 句试听与文风上限，配合剧透门（锁定世界书/剧情卷词不入播报与章节）与严格语言校验（中文预设拒绝整段英文，英文预设拒绝中文）；每唤醒 say/title 次数上限，可沉默。
+- **AI 剧情与任务**：读写剧情书（`storyworldview/tone/chapters/summaries`）与 FTB 章节/任务/条件/奖励/任务线组；聊天栏与屏幕标题播报；内置 8 张角色卡（防火女（默认，按《黑暗之魂3》防火女，不并抽象派）、炉边陪伴、守夜人（并长线史诗）、硬核挑战、网文系统风、DEV、空角色、创哥（极 OP、任务炸裂、奖励离谱））；播报默认自然收尾给下一步任务建议（基于已解锁/进度、不剧透、不机械重复）；每张卡有正反例、3 句试听与文风上限，配合剧透门（锁定世界书/剧情卷词不入播报与章节）与严格语言校验（中文预设拒绝整段英文，英文预设拒绝中文）；每唤醒 say/title 次数上限，可沉默。
 - **FTB 写安全**：默认 `ftb.writePermission=ai_only`，AI 只能创建或修改自己写入的章节；覆盖原章节需显式 `all` + `confirmOverwriteOriginal:true`；每次写入前自动快照；返回 diff 摘要（章节/任务/依赖/大章变化）；未知依赖、自依赖、循环依赖、未知物品、超限奖励与不支持的奖励类型被校验/质量门拒绝。
 - **四层内容模型 + 追加节点**：作者主线 / 作者支线 / AI 自写支线 / AI 追加节点；`appendTo` 只能向作者章追加可选子节点（锚点=已完成或依赖满足+可见可开始），只增不改原文、锚点完成前隐藏；追加奖励默认允许可关；写前快照/审计/回滚一致；写作范围门禁可分别关闭 AI 自写章、追加作者主线/支线。
 - **首启向导 + 一键善后 + 管理面板**：DSH 插件页「向导」扫描 PCL/官方启动器实例、一键安装 mod jar 并自动写 `runDir`、安装前基准备份、一键清理 AI 内容回安装前（先备份当前 AI 数据）、诊断报告导出与人话报错；「管理」状态卡可暂停唤醒/静音/停止写作，编辑/停用/删除世界书条目与剧情卷，查看/编辑/回滚/清空/压缩/迁移记忆神殿，清空/重建前自动备份 `codex.backup.json` 并可从备份恢复。
 - **真实 FTB 任务语汇**：`dependencies`（16-hex code 或同章 `key`）、`dependencyRequirement`、`minRequiredDependencies`、`optional`、`canRepeat`+`repeatCooldown`、`requireSequentialTasks`、`progressionMode`、`hideUntilDepsComplete/Visible`、`hideDetailsUntilStartable`、`hideTextUntilComplete`、`invisibleUntilCompleted` + `invisibleUntilTasks`、`maxCompletableDeps`、`questLinks`，以及大章 `group`/`groupTitle`（新建并追加 `chapter_groups.snbt`，保留原文）。AI 先读任务图再嵌合原整合包任务。
-- **奖励与时机**：`item / xp / xp_levels / choice / loot / random / all_table / toast / advancement`（`command/custom/stage` 有意不支持）；支持 `autoclaim`、`teamReward`、`excludeFromClaimAll`、`ignoreRewardBlocking`、数量/随机加成；奖励上限与物品白/黑名单可调（默认每任务 8 个、物品 128、经验 1000、等级 50、随机加成 16）。
+- **奖励与时机**：`item / xp / xp_levels / choice / loot / random / all_table / toast / advancement`（`command/custom/stage` 有意不支持）；支持 `autoclaim`、`teamReward`、`excludeFromClaimAll`、`ignoreRewardBlocking`、数量/随机加成；奖励上限与物品白/黑名单可调（默认每任务 8 个、物品 128、经验 1000、等级 50、随机加成 16）；奖励尺度新增「理赔」档，选档自动抬上限到允许最大值 32/9999/100000/10000/9999（保留 5 项危险物品黑名单）。
 - **模组内容感知**：`GET /ftb/items` 与 `storyweaver_ftb_list_items`（注册表物品 + 原任务奖励用量排序）、`GET /ftb/entities` 与 `storyweaver_ftb_list_entities`；`/state` 带 `mods` 与 `dimensions`。实测 AI 在任务中引用了模组实体 `cataclysm:abyss_blast`、维度 `bf_dimension:arctic_base` 与物品 `apotheosis:gem`。
 - **质量与学习**：生成质量门（路径化 `issues` 反馈 + 有限重试预算）、世界级经验库（`learnings.json`：active/pending/disabled、相关度注入、更新/回滚/归档）、指标落盘（`$DSH_HOME/storyweaver/metrics.json`）。
 - **两端配置（0.3 玩家向重构）**：游戏内 F9 全屏自绘配置页 7 页签（角色 / 何时开口 / 写作范围 / 尊重整合包 / 播报 / 记忆神殿 / 高级诊断，滚轮滚动、保存即写回 TOML 与 `/state`）；DSH 插件设置页 7 类全量 + 向导 + 管理；两侧共用同一份设置清单（`lib/catalog.js`，名称/默认/说明一致）；书写范围、地图查看、考据严格度门禁即时生效；`POST /config` 热更新与 `/storyweaver config reload`。
@@ -120,7 +120,7 @@ flowchart LR
 ### 配置一览
 
 - **游戏内 F9 配置页（7 页签）**：角色 / 何时开口（聊天回应方式 全部·仅前缀·不回、触发前缀、忽略玩家）/ 写作范围（AI 写任务书的权限、单个任务最多奖励、物品叠加、经验/等级/随机加成上限、autoclaim、白/黑名单）/ 尊重整合包（地图查看提示、考据严格度提示）/ 播报（总开关、语言 中文·English、播报方式 聊天栏·屏幕标题、冷却、每分钟上限、聊天栏事件开关）/ 记忆神殿（17 个事件开关 + 采样窗口与数量）/ 高级诊断（桥接 host / port / token 掩码，保存校验与中文人话报错）；滚轮查看更多，角色/尊重整合包中由 DSH 插件管理的项显示说明。
-- **DSH 插件设置页（7 类 + 向导 + 管理）**：角色（7 张角色卡/附加人格/保留标记/试听/一键风格预设）、何时开口（唤醒开关、事件类型、轮询、间隔、话量、新任务配额、奖励预设、经验学习）、写作范围（`writeAiChapters`、`appendAuthorMain`、`appendAuthorSide`、`appendRewardsEnabled`、奖励与写保护）、尊重整合包（`mapViewEnabled`、`loreStrictness standard/strict/loose`）、播报（语言/频道等）、记忆神殿（经验库/注入上限/记忆）、高级诊断（连接、测试、排错体检、`modUrl`、`token`、`runDir`、`pollMs`、`keepSpecialTags`、`qualityGateRetries`、`learningMaxEntries`、`learningInjectLimit`、`codexAutoBuild`、`styleRole`）；向导（扫描实例/一键安装/基准备份/一键清理/诊断导出）；管理（状态卡、暂停/静音/停止写作、世界书/剧情卷/记忆、重建/跳过通读、迁移）。
+- **DSH 插件设置页（7 类 + 向导 + 管理）**：角色（8 张角色卡/附加人格/保留标记/试听/一键风格预设）、何时开口（唤醒开关、事件类型、轮询、间隔、话量、新任务配额、奖励预设（含理赔档）、经验学习）、写作范围（`writeAiChapters`、`appendAuthorMain`、`appendAuthorSide`、`appendRewardsEnabled`、奖励与写保护）、尊重整合包（`mapViewEnabled`、`loreStrictness standard/strict/loose`）、播报（语言/频道等）、记忆神殿（经验库/注入上限/记忆）、高级诊断（连接、测试、排错体检、`modUrl`、`token`、`runDir`、`pollMs`、`keepSpecialTags`、`qualityGateRetries`、`learningMaxEntries`、`learningInjectLimit`、`codexAutoBuild`、`styleRole`）；向导（扫描实例/一键安装/基准备份/一键清理/诊断导出）；管理（状态卡、暂停/静音/停止写作、世界书/剧情卷/记忆、重建/跳过通读、迁移）。
 - **mod TOML 关键键**（`config/storyweaver-common.toml`）：`settings.narration/language/channels`、`chat.triggerPrefix/responseMode/ignoredPlayers`、`events.*`（18 项）、`events.sampleMaxPerTypePerWindow/sampleWindowSeconds`、`narration.cooldownSeconds/maxPerMinute`、`ftb.writePermission`（off/ai_only/all）、`rewards.*`（maxPerQuest / maxItemCount / maxXp / maxXpLevels / maxRandomBonus / autoclaimDefault / itemWhitelist / itemBlacklist）。
 
 ### 兼容性
@@ -149,7 +149,7 @@ flowchart LR
 
 ### 路线图
 
-- **进行中（块 9，R46–R51）**：R46 API 模式核心、R47 拆箱即用（独立宿主随 mod 内置，进世界自动拉起 + 7 页签本机 UI + 一键安装向导，版本 0.4.0-beta）已完成（详见 [DEVLOG.md](docments/DEVLOG.md)）；接下来 R48 创哥/理赔 + 播报下一步建议 + 提示词、R49 指令模式、R50 设置页大改、R51 0.4.0-beta 交付。
+- **进行中（块 9，R46–R51）**：R46 API 模式核心、R47 拆箱即用（独立宿主随 mod 内置，进世界自动拉起 + 7 页签本机 UI + 一键安装向导）、R48 创哥/理赔/播报下一步/提示词调校已完成（版本 0.4.0-beta 开发中，详见 [DEVLOG.md](docments/DEVLOG.md)）；接下来 R49 指令模式（默认关）、R50 设置页大改、R51 0.4.0-beta 交付。
 - **Beta 后（待确认）**：AI ADD MODS（与玩家协商找 mod、装 mod，玩家确认重启；未排期）；S7 1.21.1 NeoForge（beta 后 backlog）；更多整合包兼容性测试。
 - **已完成**：R1–R35（块 1–7）、CI / 主页完善（R36）、块 8 产品化「StoryWeaver · AI 导演」（R37–R45，0.3.0-beta，2026-12-29 GitHub Release + 桌面交付）；详见 [DEVLOG.md](docments/DEVLOG.md)、[PLAN.md](docments/PLAN.md)、[CHANGELOG.md](CHANGELOG.md)。
 

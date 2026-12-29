@@ -1,0 +1,46 @@
+{
+	default_hide_dependency_lines: false
+	default_quest_shape: ""
+	filename: "r48_claim_probe"
+	group: ""
+	id: "00D432F566D1F5E2"
+	order_index: 1
+	quest_links: [ ]
+	quests: [{
+		description: ["给一片面包，奖励直接糊脸。"]
+		entity_vis_size: 1.0f
+		id: "10A80B06EA566DA8"
+		rewards: [
+			{
+				auto: "enabled"
+				id: "0E31937EB3FB318B"
+				type: "xp_levels"
+				xp_levels: 10000
+			}
+			{
+				auto: "enabled"
+				id: "4FA8DD304FDA4954"
+				type: "xp"
+				xp: 100000
+			}
+			{
+				auto: "enabled"
+				count: 9999
+				id: "45CF722E600E9A0D"
+				item: "minecraft:diamond"
+				random_bonus: 9999
+				type: "item"
+			}
+		]
+		tasks: [{
+			id: "07595E72F1D75CF9"
+			item: "minecraft:bread"
+			type: "item"
+		}]
+		title: "把面包拍在桌上"
+		x: 0.0d
+		y: 0.0d
+	}]
+	subtitle: ["离谱奖励实物测试"]
+	title: "R48 领取验证"
+}

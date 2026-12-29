@@ -4,6 +4,23 @@
 
 ---
 
+## R48 — 创哥 + 理赔 + 播报下一步建议 + 提示词优化（2026-12-29，块 9）
+
+- **目标**：按块 9 草案 v2 R48（用户 m16964/m16989）——第 8 张角色卡「创哥」（极 OP、任务炸裂、奖励离谱，风格门大幅放宽）；奖励尺度新档「理赔」（提示词 + 预设 + mod 奖励上限抬到允许最大值/必要序列化边界，危险物品黑名单保留，界面不写特殊描述）；播报硬规则「自然收尾给出下一步任务建议（已解锁/进度相关、不剧透、自然、禁机械重复）」；按 0.3b 实机日志重构 7 卡/创哥提示词与试听（重点防火女：去重复、减省略号与过度文艺、长度、正反例）；质量门/奖励校验适配。
+- **不做**：不改默认角色（仍防火女）与既有角色口径；不新增外部依赖；不改作者原文；不做 R49 指令模式、R50 设置页大改、R51 Release；不提交 `docments/老板留言.txt`、`tools/tmp/`。
+- **验收标准**：创哥/理赔在 UI 可选、试听/预设生效；实机产生炸裂任务/离谱高奖励且过质量门 + mod `RewardRules` 并成功领取；播报含自然下一步建议实机 + 单测；提示词前后对比与 0.3b 日志引用；证据 `docments/evidence/R48-*`；插件/宿主/DSH 回归；DEVLOG + commit `R48:` push。
+- **改动**：
+  - `lib/roles.js` 重写为 8 张卡：新增第 8 卡 `chuangge`（创哥，极 OP、任务炸裂、奖励离谱；风格门大幅放宽 maxChars 420 / 感叹号 20 / 每唤醒 say 4 title 2 / 章节·任务标题 100 / 描述 1200；正反例与试听各 3）；7 张旧卡重写 persona/正反例/试听，防火女压到 110 字、0 感叹号、去「……」并明确少省略号/不堆诗意/不复读；默认仍防火女；DEV/空角色仍 gate:false。
+  - `lib/presets.js` 第 8 预设 `chuangge`（styleRole chuangge + rewardRulePreset `claim` + 快节奏 + mod 奖励上限 32/9999/100000/10000/9999、冷却 0、每分钟 12）；`lib/catalog.js` ROLE_OPTIONS 增创哥、奖励尺度增 `claim`（理赔）；`lib/index.js` REWARD_RULE_VALUES/VALIDATORS 分支增 claim，新增 `REIMBURSE_REWARD_PATCH`（rewards.maxPerQuest 32,maxItemCount 9999,maxXp 100000,maxXpLevels 10000,maxRandomBonus 9999；保留 itemBlacklist 5 项危险物品），mutate 选 claim 时自动抬 mod 上限；`lib/waker.js` rewardText 增 claim 文案并新增【播报下一步建议（R48 硬规则）】段（自然收尾给下一步任务建议、基于已解锁/进度、不剧透、不机械重复）；`lib/ftbguide.js` 增理赔幅度与下一步播报指引；`host/core.mjs` ENUMS 增 claim + POST /api/settings 设 claim 时桥接 patch mod 上限；`host/ui.html` ROLE_OPTS 增创哥、奖励选项增理赔；`cordis.patch.yml` persona 更新 8 卡/创哥/理赔/下一步/防火女；`test/test.mjs` 更新 8 卡/预设断言并新增 R48 断言（chuangge 预设与上限、创哥卡、理赔选项、防火女去省略号、prompt claim/下一步、guide claim）。
+  - 重建 host 包 `storyweaver-host.zip` 35,055,060 B；mod 门禁 JUnit 64 + Checkstyle + SpotBugs 0 + jar 通过；JDK17 rename → `storyweaver-0.4.0-beta.jar` 34,981,168 B sha256 `3fd90d0a964b5ca00cd9b3a32fd017f8f6f11d197c03a99aaefdd1b459608ab3`；部署样本后宿主自动释放启动（pid 37552，:25584）。
+- **验收证据**：
+  - `R48-plugin-tests.txt`（插件 251 checks passed）、`R48-host-tests.txt`（宿主 31 checks passed）、`R48-mod-gates.txt`、`R48-rename.txt`。
+  - `R48-presets-list.txt`（8 预设含 chuangge）、`R48-preset-apply.txt`（apply chuangge：pluginOps 7 + modPatch 7，styleRole 防火女→创哥、rewardRulePreset standard→claim、mod rewards 32/9999/100000/10000/9999、itemBlacklist 保留 5 项且 /config 回读生效）。
+  - 实机创哥/离谱任务：18:49:24 player_join 唤醒创哥播报（含下一步建议「去《百般饰品》里挑下一颗还没亮的魂石」）；18:50 聊天 `! R48 创哥 来个炸裂任务，奖励给到离谱` → AI 调 `storyweaver_ftb_write_chapter` 写出 `chuangge_insane_bounty`《创哥的惊天悬赏：奖励给到离谱！》（组「创哥·离谱悬赏专场」，3 任务 96 奖励 = 每任务 32：item 81、xp 3、xp_levels 3、choice 3、random 3、loot 3；count 9999 / xp 100000 / xp_levels 10000 / random_bonus 9999），过质量门与 mod RewardRules → `ftb_reload` 57 章/2209 题 → 18:54:14 say+title delivered；证据 `R48-live-chapter-chuangge.snbt`、`R48-live-chapter-chuangge.json`、`R48-ai-session-excerpt.txt`。
+  - 实机领取：`r48_claim_probe.snbt`（item 任务 minecraft:bread×1；奖励 xp_levels 10000 + xp 100000 + item diamond 9999 random_bonus 9999，均 autoclaim enabled）→ `/give LCMasterSpark minecraft:bread 1` → /ftb/progress `10A80B06EA566DA8` completed=true、relativeProgress=100 → `/events` seq8 quest_completed（players ["LCMasterSpark"]）→ waker 唤醒（19:10:11）创哥 say 含自然下一步建议（第一炸）+ title delivered；19:13:04 自动存盘玩家 NBT：XpLevel 17→10018、XpTotal 360→100360、Score 360→100360、Inventory 36 格、diamond 21 组×64=1344 件（9999 超出背包溢出；完成前 2 件）；证据 `R48-live-chapter-claim-probe.snbt/.json`、`R48-live-claim.txt`。
+  - 提示词前后对比：`R48-prompt-review.md`（引 0.3b 实机日志 `您回来了……黄金、紫晶与钻石的光……` / `您醒了……火还亮着。昨夜的风雪已经停了……` 的省略号密集/过度文艺/近重复问题，对照 R41 旧防火女卡与 R48 新卡/试听）与 `R48-prompt-roles.before-after.diff`。
+- **偏差与遗留**：①真实第三方 LLM API 未测（无 key，用 DSH 会话 deepseek-v4.1-flash 实机）；②理赔 9999 件钻石超出背包容量，NBT 实收 21 组×64=1344（其余溢出/掉落），RewardRules 校验通过、奖励已发放，背包容量属游戏机制；③创哥/理赔选项与预设经 API/单测/目录默认值验证，DSH/宿主角色页未重新逐页截图（R50 统一设置页时补）；④`/ftbquests change_progress <player> complete <hex>` 会标记任务 completed 但未触发 quest_completed 事件、autoclaim 也不发奖（用于解锁依赖 7A42 磁力戒指；创哥三连炸为 checkmark 任务只验证到可解锁/进度）；离奇高奖励的「成功领取」证据由 r48_claim_probe 的真实 item 任务路径完成；⑤样本世界保留了 `chuangge_insane_bounty`、`r48_claim_probe` 章节及玩家 XP/钻石实机数据；⑥`docments/老板留言.txt` 与 `tools/tmp/` 未提交。
+
 ## R47 — 拆箱即用（独立宿主 + mod 内启动 + 一键安装；2026-12-29，块 9）
 
 - **目标**：按块 9 草案 v2 R47——核心（工具/门禁/waker/catalog/管理）与 DSH 运行时解耦；独立宿主 `storyweaver-host`（便携运行时 + 本机设置/向导页，API 模式）；**mod 内一键启动/进世界自动拉起宿主**（F9 显示宿主未安装/未启动/运行中/端口，可启动/停止/打开导演设置页，自动发现路径或首次释放）；分发方案先 spike（便携运行时随包/首次释放的体积、许可与零手动步骤）；一键扫描/安装 mod jar/自动 runDir/token/首启；桌面 zip + 教程。

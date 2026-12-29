@@ -1,0 +1,37 @@
+{
+ "chapter": {
+  "id": 59728724636071394,
+  "code": "00D432F566D1F5E2",
+  "filename": "r48_claim_probe",
+  "title": "R48 领取验证",
+  "subtitle": "离谱奖励实物测试",
+  "group": {
+   "id": 0,
+   "code": "0000000000000000",
+   "title": "整合包"
+  },
+  "questCount": 1,
+  "origin": "ai",
+  "layer": "ai_side"
+ },
+ "quests": [
+  {
+   "id": 1200221425023479208,
+   "code": "10A80B06EA566DA8",
+   "title": "把面包拍在桌上",
+   "subtitle": "",
+   "description": "给一片面包，奖励直接糊脸。",
+   "chapterId": 59728724636071394,
+   "dependencies": [],
+   "tasks": [
+    {
+     "id": 529558278969449721,
+     "code": "07595E72F1D75CF9",
+     "type": "item",
+     "title": "面包",
+     "maxProgress": 1
+    }
+   ]
+  }
+ ]
+}

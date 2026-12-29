@@ -1,0 +1,46 @@
+R48 离谱奖励领取实机证据
+样本：逆转未来2.3.3 / 世界 新的世界 / 玩家 LCMasterSpark（token 2bb3e...）
+角色：创哥（styleRole=chuangge）；奖励尺度：理赔（rewardRulePreset=claim）
+mod 奖励上限：maxPerQuest=32, maxItemCount=9999, maxXp=100000, maxXpLevels=10000, maxRandomBonus=9999（apply chuangge 预设时自动抬高；黑名单 5 项保留）
+触发方式：POST /ftb/chapters 创建 r48_claim_probe（把面包拍在桌上；item 任务 minecraft:bread x1；奖励 xp_levels 10000 autoclaim=enabled、xp 100000 autoclaim=enabled、item minecraft:diamond x9999 random_bonus 9999 autoclaim=enabled）→ POST /ftb/reload → 聊天 /give LCMasterSpark minecraft:bread 1
+
+[1] 任务进度（/ftb/progress?player=LCMasterSpark，任务 code 10A80B06EA566DA8）：
+completed=true, completionCount=1, relativeProgress=100, completedAtMs=1798542566782
+
+[2] 事件（/events?since=0&limit=50，latestSeq=8）：
+seq8 quest_completed data={chapterId: 59728724636071394, questId: 1200221425023479208, code: 10A80B06EA566DA8, title: 把面包拍在桌上, players: [LCMasterSpark], timeMs: 1798542566782}
+
+[3] waker state：
+{
+  "lastSeq": 8,
+  "sessionId": "session-a9183e6f-c0d4-4a60-b9ae-b29cc263b68f",
+  "world": "新的世界",
+  "wokenQuestKeys": [
+    "10A80B06EA566DA8|LCMasterSpark"
+  ],
+  "lastWakeMs": 1798542571631,
+  "lastDialogueMs": 1798541457228,
+  "autoFirstReadKey": "world:新的世界"
+}
+
+[4] 服务端日志：
+[18:49:24] [Server thread/INFO] [minecraft/MinecraftServer]: [DS] 兄弟，你可算回来了！这炉火一见你就旺了三分，连柴都晓得给排面！八枚戒指、枪魂三石、手镯与暗杀瞄准镜，你小子简直把宝库当自家后院搬！先歇口气——下一步别闲着，去《百般饰品》里挑下一颗还没亮的魂石，顺手把拦路的怪物再薅一遍，咱把整条收集线点亮到炸！
+[18:49:24] [Render thread/INFO] [minecraft/ChatComponent]: [CHAT] [DS] 兄弟，你可算回来了！这炉火一见你就旺了三分，连柴都晓得给排面！八枚戒指、枪魂三石、手镯与暗杀瞄准镜，你小子简直把宝库当自家后院搬！先歇口气——下一步别闲着，去《百般饰品》里挑下一颗还没亮的魂石，顺手把拦路的怪物再薅一遍，咱把整条收集线点亮到炸！
+[18:54:14] [Server thread/INFO] [minecraft/MinecraftServer]: [DS] 兄弟，惊天悬赏已经砸进任务书！新大章《创哥·离谱悬赏专场》三连炸开启：每一炸都是三十二重顶格豪礼——物品9999件起、经验十万、等级一万，终炸每六十秒还能再薅一轮！别愣着，先去拍案接下第一炸，再一路炸到天文数字往你背包里倒！
+[18:54:14] [Render thread/INFO] [minecraft/ChatComponent]: [CHAT] [DS] 兄弟，惊天悬赏已经砸进任务书！新大章《创哥·离谱悬赏专场》三连炸开启：每一炸都是三十二重顶格豪礼——物品9999件起、经验十万、等级一万，终炸每六十秒还能再薅一轮！别愣着，先去拍案接下第一炸，再一路炸到天文数字往你背包里倒！
+[19:09:25] [Render thread/INFO] [minecraft/ChatComponent]: [CHAT] 已将1个[面包]给予LCMasterSpark
+[19:10:11] [Server thread/INFO] [minecraft/MinecraftServer]: [DS] 兄弟，面包直接拍桌上了！这一拍，拍出了大厨的气势，也拍响了炉火旁的惊叹号！面团到手软，香气冲云霄，你这手艺简直离谱到犯规！别停，趁热打铁，把《创哥·离谱悬赏专场》第一炸也拍下，让三十二重顶格豪礼往你怀里砸个痛快！
+[19:10:11] [Render thread/INFO] [minecraft/ChatComponent]: [CHAT] [DS] 兄弟，面包直接拍桌上了！这一拍，拍出了大厨的气势，也拍响了炉火旁的惊叹号！面团到手软，香气冲云霄，你这手艺简直离谱到犯规！别停，趁热打铁，把《创哥·离谱悬赏专场》第一炸也拍下，让三十二重顶格豪礼往你怀里砸个痛快！
+
+[5] 自动领取后的玩家 NBT（19:13:04 自动存盘；文件 D:\PCL\.minecraft\versions\逆转未来2.3.3\saves\新的世界\playerdata\96fe856c-d6d2-4baf-8164-a556b174fc7d.dat）：
+XpLevel=10018（领取前 17，+10001）
+XpTotal=100360（领取前 360，+100000）
+Score=100360
+Inventory: 36 格；diamond 共 1344 件（21 组 × 64；原有两个 diamond 也在其中；9999 件超出背包溢出）
+stacks=[[5, 64], [13, 64], [14, 64], [15, 64], [16, 64], [17, 64], [19, 64], [20, 64], [21, 64], [22, 64], [23, 64], [24, 64], [25, 64], [26, 64], [27, 64], [28, 64], [29, 64], [30, 64], [31, 64], [34, 64], [35, 64]]
+
+[6] 领取前（19:03:04 NBT，早于完成任务）：XpLevel=17, XpTotal=360, Score=360, inv 16 格，diamond=2（无大堆）。
+
+[7] 说明：先试过 /ftbquests complete <hex>（语法不对）与 /ftbquests change_progress LCMasterSpark complete <hex>（仅标记 progress；quest_completed 事件未触发、waker 未醒、NBT 未变）；随后改真实 item 任务 + /give 完成路径，quest_completed 触发 → waker 唤醒 → 创哥播报并给出下一步建议（《创哥·离谱悬赏专场》第一炸）。
+
+[8] AI 会话转录见 R48-ai-session-excerpt.txt；创哥章节 JSON 见 R48-live-chapter-chuangge.json（3 任务，每任务约 32 奖励，物品 9999、xp 100000、xp_levels 10000 等）。

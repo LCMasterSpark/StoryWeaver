@@ -71,7 +71,16 @@ export const DEFAULTS = {
 
 const ENUMS = {
   loreStrictness: ['strict', 'standard', 'loose'],
-  rewardRulePreset: ['none', 'standard', 'generous', 'strict'],
+  rewardRulePreset: ['none', 'standard', 'generous', 'strict', 'claim'],
+};
+
+// R48: choosing the 理赔 reward scale raises the mod reward caps to their allowed maxima (blacklist kept).
+const REIMBURSE_REWARD_PATCH = {
+  'rewards.maxPerQuest': 32,
+  'rewards.maxItemCount': 9999,
+  'rewards.maxXp': 100000,
+  'rewards.maxXpLevels': 10000,
+  'rewards.maxRandomBonus': 9999,
 };
 
 export function mergeConfig(current, patch, { hostPortLocked = false } = {}) {
@@ -704,6 +713,9 @@ export async function startHost(opts = {}) {
         const next = mergeConfig(cfg, body.patch, { hostPortLocked: true });
         cfg = next;
         persist();
+        if (body.patch.rewardRulePreset === 'claim') {
+          try { await bridge('POST', '/config', { patch: REIMBURSE_REWARD_PATCH }); } catch (e) { log('raise reward caps failed: ' + (e && e.message ? e.message : e)); }
+        }
         return send(res, 200, { ok: true, value: publicConfig() });
       }
       if (req.method === 'POST' && p === '/api/api-test') {
