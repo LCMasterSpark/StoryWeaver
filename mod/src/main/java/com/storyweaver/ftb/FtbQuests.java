@@ -656,7 +656,7 @@ public final class FtbQuests {
 
     // ---- reflection plumbing ----
 
-    private static Object file() {
+    static Object file() {
         try {
             Class<?> type = Class.forName(SERVER_FILE_CLASS);
             Object instance = type.getField("INSTANCE").get(null);
@@ -669,6 +669,14 @@ public final class FtbQuests {
         } catch (ReflectiveOperationException e) {
             throw new Unavailable("cannot read FTB Quests: " + e);
         }
+    }
+
+    static Path questFolder() {
+        Object folder = invoke(file(), "getFolder");
+        if (!(folder instanceof Path p)) {
+            throw new Unavailable("FTB Quests quest folder is not available");
+        }
+        return p.toAbsolutePath().normalize();
     }
 
     private static List<?> chapters(Object file) {

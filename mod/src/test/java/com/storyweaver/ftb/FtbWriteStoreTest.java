@@ -109,6 +109,39 @@ public class FtbWriteStoreTest {
         }
     }
 
+    @Test
+    public void purgeEntriesDropsOwnedEntriesAndAudits() throws Exception {
+        Path tmp = Files.createTempDirectory("sw-ftbstore-purge-");
+        try {
+            FtbWriteStore store = new FtbWriteStore(tmp.resolve("ftbquests"));
+            JsonObject diff = new JsonObject();
+            store.record("ai_chapter", "AI 章", "AAAAAAAAAAAAAAAA", "create", "ai_only", null, 1000L, diff);
+            JsonObject node = new JsonObject();
+            node.addProperty("code", "1111111111111111");
+            JsonArray nodes = new JsonArray();
+            nodes.add(node);
+            store.recordAppended("orig", "原章", "BBBBBBBBBBBBBBBB", "ai_only", null, 2000L, null, nodes, null);
+
+            JsonObject details = new JsonObject();
+            details.addProperty("note", "test");
+            JsonObject manifest = store.purgeEntries(List.of("ai_chapter"), List.of("orig"), 1, 1, details, 3000L);
+            Assert.assertFalse(manifest.getAsJsonObject("chapters").has("ai_chapter"));
+            Assert.assertFalse(manifest.getAsJsonObject("appendedChapters").has("orig"));
+            Assert.assertFalse(store.isOwned("ai_chapter"));
+
+            List<String> audit = Files.readAllLines(store.auditPath(), StandardCharsets.UTF_8);
+            Assert.assertEquals(3, audit.size());
+            JsonObject line = JsonParser.parseString(audit.get(2)).getAsJsonObject();
+            Assert.assertEquals("purge-ai", line.get("operation").getAsString());
+            Assert.assertEquals("ai", line.get("origin").getAsString());
+            Assert.assertEquals(1, line.get("filesDeleted").getAsInt());
+            Assert.assertEquals(1, line.get("nodesRemoved").getAsInt());
+            Assert.assertEquals("test", line.getAsJsonObject("details").get("note").getAsString());
+        } finally {
+            deleteTree(tmp);
+        }
+    }
+
     private static void deleteTree(Path root) throws Exception {
         try (var walk = Files.walk(root)) {
             walk.sorted(java.util.Comparator.reverseOrder()).forEach(p -> {

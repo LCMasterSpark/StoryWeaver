@@ -241,6 +241,12 @@
 - 验收节奏：R46 → R47 → R48 → R49 → R50 → R51；块 9 goal 在用户确认开工后创建（覆盖全部六轮）；块内不 complete，块末汇报经用户确认后 `update_goal complete`。
 - 若 R47 独立宿主/首次释放超预期：优先保 R46（API 核心）、R48、R49、R50，按 m07598 记录偏差并回报。
 
+### R52（块 9 完成后追加，用户 m19551）：F9 一键删除 AI 内容 ✅
+
+| 轮次 | 主题 | 目标 / 关键改动 | 验收标准 |
+|---|---|---|---|
+| R52 ✅ | F9 一键删除 AI 章与追加任务 | `SnbtAppender.removeQuests`（括号层级、换行/逗号分隔、保留 CRLF/原文）、`FtbWriteStore.purgeEntries`（manifest 清理 + `purge-ai` 审计）、新 `FtbAiCleanup.purge`（删 AI 章 + 剥追加节点 + reload）、`/storyweaver purge-ai confirm` 命令、F9 写作与奖励页「删除 AI 内容」按钮（两击确认）；不触碰作者原文/AI 工具权限 | 作者章逐字节还原、AI 清单清空、审计记录、reload 成功；F9 两击 + API 实机；JUnit 82 / Checkstyle 0 / SpotBugs 0；证据 `docments/evidence/R52-*` ✅ |
+
 ## 更远期规划（未定，块 8 之后）
 
 - **beta 后 backlog（用户 m11996 定）：原 S7 适配 1.20.1 Forge → 1.21.1 NeoForge**——已移出块 8 排期，不占任何轮次预算；触发条件：1.21.1 NeoForge 出现 FTB Quests 实际用户/整合包需求，或用户要面向 1.21 发布时再立项。判断依据（m11988）：1.20.1 仍是 FTB 任务书/整合包主战场；我们与版本无关的逻辑（StoryBook、QuestGraphValidator、RewardRules、FtbWriteStore、EventSampler 与整个 DSH 插件）占大头，迁移只需换 Forge API 壳（事件、Screen、Config、FTB 反射字段），约数天级且不会因等待变难。方略：只换 mod 壳（NeoForge 1.21.1、FTB 1.21.1 四件套、DevRemap / 映射重做、mixin），`core/` 与 HTTP 契约不动；DSH bundle 预期零改动。S7 预检（2026-12-27）：JDK21 已有（`D:/Tools/jdk21/jdk-21.0.13.1+2` + Adoptium 21）；ModDevGradle 2.0.152 可达、`NeoForgeMDKs/MDK-1.21.1-ModDevGradle` 存在；**拦路点：`maven.neoforged.net` 本机 DNS 被污染（157.240.3.50 / 31.83.2 同）直连超时，NeoForge 依赖暂不可下载，需镜像/代理/本地搬运**；FTB Quests (NeoForge) 1.21.1 存在、Architectury 13.x NeoForge 1.21.1 存在、`maven.ftb.dev` 可达；FTB Library/Teams 1.21.1 文件待确认。

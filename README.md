@@ -7,7 +7,7 @@
 [![version](https://img.shields.io/badge/version-0.4.0--beta-orange)](CHANGELOG.md)
 [![Minecraft](https://img.shields.io/badge/Minecraft-1.20.1%20Forge%2047.x-brightgreen)](#兼容性)
 [![DSH](https://img.shields.io/badge/DeepSeek%20Harness-0.3.x-blue)](#系统介绍)
-[![tests](https://img.shields.io/badge/tests-JUnit%2076%20%7C%20plugin%20263%20%7C%20host%2035-success)](.github/workflows/ci.yml)
+[![tests](https://img.shields.io/badge/tests-JUnit%2082%20%7C%20plugin%20263%20%7C%20host%2035-success)](.github/workflows/ci.yml)
 [![CI](https://github.com/LCMasterSpark/StoryWeaver/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/LCMasterSpark/StoryWeaver/actions/workflows/ci.yml)
 [![FTB addon](https://img.shields.io/badge/FTB%20Quests-unofficial%20add--on-orange)](#ftb-附属声明)
 [![license](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
@@ -105,7 +105,7 @@ flowchart LR
 - **质量与学习**：生成质量门（路径化 `issues` 反馈 + 有限重试预算）、世界级经验库（`learnings.json`：active/pending/disabled、相关度注入、更新/回滚/归档）、指标落盘（`$DSH_HOME/storyweaver/metrics.json`）。
 - **指令模式（默认关闭）**：`commands.enabled` 默认关；打开后可执行白名单/黑名单内的服务器指令（黑名单 14 个危险根直拒、白名单非空仅允许名单且黑名单优先、`execute ... run` 按内层根解析；`ftbquests`/`ftbteams` 永远拒绝、任务/进度仍只走 FTB 工具），每条指令审计；`StoryWeaver` 给出 `storyweaver_run_command` 工具与配置页「指令模式」页签（删除黑名单需再确认）。
 - **两侧同源设置（0.4 统一 9 类目录）**：游戏内 F9 9 页签（连接与模型 / 角色与风格 / 何时开口 / 写作与奖励 / 指令模式 / 尊重整合包 / 播报 / 记忆神殿 / 高级与诊断，连接页含宿主状态与启动/打开/停止按钮）；独立宿主本机页与 DSH 插件页同为 9 类 + 向导 + 管理；两侧共用 `lib/catalog.js`（名称/默认/说明一致）；`POST /config` 热更新与 `/storyweaver config reload`。
-- **样本实测**：在「逆转未来 2.3.3」（1.20.1 Forge，257 mods，48 章既有任务书）上完成端到端复验：真实 `player_join` 唤醒写章、模组物品奖励领取、模组实体/维度引用、大章创建、聊天唤醒、快照回滚，约 40 分钟运行无崩溃；块 8 追加：四层追加节点实机 43/43（HTTP）与 AI 工具流 append→reload→snapshot_restore 回滚一致、角色门禁 / 剧透门 / 文风门 / 每唤醒上限实机、F9 与 DSH 页面 7 类截图、Trait/switch 门禁、首启向导干净样本安装到首句播报、首次通读触发/跳过/重建、真实样本一键清理（48 章基线哈希一致）与 F9 人话报错。
+- **样本实测**：在「逆转未来 2.3.3」（1.20.1 Forge，257 mods，48 章既有任务书）上完成端到端复验：真实 `player_join` 唤醒写章、模组物品奖励领取、模组实体/维度引用、大章创建、聊天唤醒、快照回滚，约 40 分钟运行无崩溃；块 8 追加：四层追加节点实机 43/43（HTTP）与 AI 工具流 append→reload→snapshot_restore 回滚一致、角色门禁 / 剧透门 / 文风门 / 每唤醒上限实机、F9 与 DSH 页面 7 类截图、Trait/switch 门禁、首启向导干净样本安装到首句播报、首次通读触发/跳过/重建、真实样本一键清理（48 章基线哈希一致）与 F9 人话报错；R52 追加 F9「删除 AI 内容」按钮（两击确认、作者原文逐字节保留、`purge-ai` 审计）。
 
 <details>
 <summary><b>查看 27 个原生工具与 HTTP 端点</b></summary>
@@ -120,7 +120,7 @@ flowchart LR
 
 ### 配置一览
 
-- **游戏内 F9 配置页（9 页签）**：连接与模型 / 角色与风格 / 何时开口 / 写作与奖励（AI 写任务书权限、单任务奖励上限、物品总量上限 4096、经验/等级/随机加成、autoclaim、白/黑名单）/ 指令模式（默认关、白/黑名单，删除黑名单再确认）/ 尊重整合包 / 播报（总开关、语言 中文·English、频道、冷却、每分钟上限）/ 记忆神殿（17 个事件开关 + 采样窗口与数量）/ 高级与诊断（桥接 host / port / token 掩码、宿主状态与按钮）；保存校验与中文人话报错。
+- **游戏内 F9 配置页（9 页签）**：连接与模型 / 角色与风格 / 何时开口 / 写作与奖励（AI 写任务书权限、单任务奖励上限、物品总量上限 4096、经验/等级/随机加成、autoclaim、白/黑名单；底部「删除 AI 内容」按钮需两击确认，删除 AI 写的章节与追加节点并保持作者原文不变）/ 指令模式（默认关、白/黑名单，删除黑名单再确认）/ 尊重整合包 / 播报（总开关、语言 中文·English、频道、冷却、每分钟上限）/ 记忆神殿（17 个事件开关 + 采样窗口与数量）/ 高级与诊断（桥接 host / port / token 掩码、宿主状态与按钮）；保存校验与中文人话报错。
 - **独立宿主 / DSH 插件设置页（9 类 + 向导 + 管理）**：连接与模型（API Base URL/模型/Key 掩码、测试连接、宿主状态、启动/打开/停止宿主）、角色与风格（8 张角色卡/附加人格/预设/试听）、何时开口（唤醒、事件、轮询、间隔、话量、新任务配额、奖励预设含理赔档、经验学习）、写作与奖励（`writeAiChapters`、`appendAuthorMain`、`appendAuthorSide`、`appendRewardsEnabled`、奖励上限与安全上限、写保护）、指令模式（开关、白/黑名单 chips）、尊重整合包（地图查看、考据严格度）、播报（语言/频道等）、记忆神殿（经验库/注入/记忆）、高级与诊断（连接、测试、排错体检、诊断导出、`runDir`、`pollMs`、`keepSpecialTags`、`qualityGateRetries`、`learningMaxEntries`、`learningInjectLimit`、`codexAutoBuild`、`styleRole`）；向导（扫描实例/一键安装/基准备份/一键清理/诊断导出）；管理（状态卡、暂停/静音/停止写作、世界书/剧情卷/记忆、重建/跳过通读、迁移）。
 - **mod TOML 关键键**（`config/storyweaver-common.toml`）：`settings.narration/language/channels`、`chat.triggerPrefix/responseMode/ignoredPlayers`、`events.*`（18 项）、`events.sampleMaxPerTypePerWindow/sampleWindowSeconds`、`narration.cooldownSeconds/maxPerMinute`、`ftb.writePermission`（off/ai_only/all）、`rewards.*`（maxPerQuest / maxItemCount / maxXp / maxXpLevels / maxRandomBonus / maxTotalItemCount / autoclaimDefault / itemWhitelist / itemBlacklist）、`commands.enabled/whitelist/blacklist`、`host.autoStart/host.port`。
 
@@ -154,7 +154,7 @@ flowchart LR
 
 ### 路线图
 
-- **已完成（块 9，R46–R51，0.4.0-beta，2026-12-30）**：API 模式核心、独立宿主随 mod 内置（进世界自动拉起 + 本机 9 类 UI + 一键安装向导）、创哥/理赔/播报下一步/提示词调校、指令模式（默认关、黑名单直拒、白名单可选、FTB 永远禁、审计）、统一 9 类设置目录（F9 9 页签 + 独立宿主 + DSH 插件）、创哥/理赔安全上限（单任务物品总量 4096）与全局开发中/占位物品规则、全量回归与 0.4.0-beta GitHub Release / 桌面交付。详见 [DEVLOG.md](docments/DEVLOG.md)。0.3b 实测已知问题清单尚未收到，按计划记录暂跳。
+- **已完成（块 9，R46–R51，0.4.0-beta，2026-12-30）**：API 模式核心、独立宿主随 mod 内置（进世界自动拉起 + 本机 9 类 UI + 一键安装向导）、创哥/理赔/播报下一步/提示词调校、指令模式（默认关、黑名单直拒、白名单可选、FTB 永远禁、审计）、统一 9 类设置目录（F9 9 页签 + 独立宿主 + DSH 插件）、创哥/理赔安全上限（单任务物品总量 4096）与全局开发中/占位物品规则、全量回归与 0.4.0-beta GitHub Release / 桌面交付；R52 追加 F9「写作与奖励」页「删除 AI 内容」按钮（两击确认后经 `/storyweaver purge-ai confirm` 删除 AI 章节与追加节点，作者原文逐字节保持，样本实机验证）。详见 [DEVLOG.md](docments/DEVLOG.md)。0.3b 实测已知问题清单尚未收到，按计划记录暂跳。
 - **Beta 后（待确认）**：AI ADD MODS（与玩家协商找 mod、装 mod，玩家确认重启；未排期）；S7 1.21.1 NeoForge（beta 后 backlog）；更多整合包兼容性测试；等待 0.3b/0.4b 用户反馈清单。
 - **已完成**：R1–R35（块 1–7）、CI / 主页完善（R36）、块 8 产品化「StoryWeaver · AI 导演」（R37–R45，0.3.0-beta，2026-12-29 GitHub Release + 桌面交付）；详见 [DEVLOG.md](docments/DEVLOG.md)、[PLAN.md](docments/PLAN.md)、[CHANGELOG.md](CHANGELOG.md)。
 
@@ -201,4 +201,4 @@ StoryWeaver 的 mod 与插件提供事件感知、工具、校验、快照与提
 
 ## Beta 说明
 
-0.4.0-beta（2026-12-30）是面向轻度玩家的测试版：独立宿主随 mod 内置（进世界自动拉起，OpenAI 兼容 API 直接驱动，DSH 插件为可选），统一 9 类设置（F9 9 页签 + 独立宿主 + DSH 插件），新增第 8 角色「创哥」与「理赔」奖励档（物品总量硬上限 4096、全局禁用开发中/占位物品）、指令模式（默认关）、API 模式与独立宿主服务/向导/管理；自动化测试（JUnit 76 + 插件 263 checks + 宿主 35 checks）与静态检查（Checkstyle/SpotBugs）全绿，R46–R51 均有实机证据（`docments/evidence/`）。但工具 schema、配置键、存档结构与角色文案仍可能随反馈调整；试用前请备份存档；遇到问题请附带 `/state`、`/events` 与日志片段。GitHub Release 附件由 `.github/workflows/release.yml`（tag 触发）构建，发布说明为 `docments/RELEASE_v0.4.0-beta.md`。
+0.4.0-beta（2026-12-30）是面向轻度玩家的测试版：独立宿主随 mod 内置（进世界自动拉起，OpenAI 兼容 API 直接驱动，DSH 插件为可选），统一 9 类设置（F9 9 页签 + 独立宿主 + DSH 插件），新增第 8 角色「创哥」与「理赔」奖励档（物品总量硬上限 4096、全局禁用开发中/占位物品）、指令模式（默认关）、API 模式与独立宿主服务/向导/管理；自动化测试（JUnit 82 + 插件 263 checks + 宿主 35 checks）与静态检查（Checkstyle/SpotBugs）全绿，R46–R51 均有实机证据（`docments/evidence/`）。但工具 schema、配置键、存档结构与角色文案仍可能随反馈调整；试用前请备份存档；遇到问题请附带 `/state`、`/events` 与日志片段。GitHub Release 附件由 `.github/workflows/release.yml`（tag 触发）构建，发布说明为 `docments/RELEASE_v0.4.0-beta.md`。

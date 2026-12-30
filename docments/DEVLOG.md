@@ -4,6 +4,24 @@
 
 ---
 
+## R52 — F9 一键删除 AI 内容（2026-12-30，块 9 完成后；用户 m19551）
+
+- **目标**：在游戏内 F9 配置页加一键删除 AI 写的章节与任务的按钮（用户 m19551）；删除 AI 新写的章节与追加到作者章节的 AI 节点，作者原文保持逐字节只读；保留清单/审计/回滚与安全确认。
+- **不做**：不删除或改写作者任何原始任务/原文；不删非 manifest 归属文件；不把删除接进 AI 工具（只给人用的 F9 按钮 + 服务端命令）；不改其他配置页行为；不提交 `docments/老板留言.txt`、`tools/tmp/`。
+- **验收标准**：F9「写作与奖励」页出现「删除 AI 内容」按钮，两击确认后发送 `/storyweaver purge-ai confirm`，经服务端执行；删除所有 manifest 标记的 AI 章节与追加节点；作者章恢复原始字节；manifest/audit 记录清理；FTB reload 成功；JUnit 覆盖文本/清单/审计逻辑；样本实机（API + F9 按钮）验证；证据 `R52-*` 归档 + 文档 commit。
+- **改动**：
+  - `SnbtAppender`：新增 `Removal`、`removeQuests(chapterText, codes)`、`idFromQuest`/`normalizeId`；按括号层级+字符串转义解析 FTB 换行分隔的 quest 元素（不依赖逗号），只删除匹配顶层 id 的元素及分隔空白，保留其余原文（CRLF/tab）；`appendQuests` 保留 `]` 前原空白；全删留空列表 `[]`。
+  - `FtbQuests`：`file()` 改包内可见 + `questFolder()` 供清理读取章节目录（控制文件长度 2000 以内）。
+  - `FtbWriteStore.purgeEntries(...)`：移除 manifest 中 `chapters` 条目与清空 `appendedChapters` 条目，写 `operation=purge-ai`、`origin=ai` 审计（filesDeleted/nodesRemoved/details），原子落盘。
+  - 新增 `FtbAiCleanup.purge(MinecraftServer)`：按 manifest 删除 AI 章节文件；对含 `appendedChapters` 的存活章节剥离 AI 节点；清理 manifest 后调用 `FtbQuests.reload`（失败回传 reloadError）；返回统计与中文消息。
+  - `StoryWeaverCommand`：新增 `/storyweaver purge-ai confirm`。
+  - `StoryWeaverConfigScreen`：`TAB_MORE[3]` 文案加删除说明；写作与奖励页底部左侧「删除 AI 内容」按钮，第一击变「再次点击确认删除」+ 红字提示，第二击发命令并关屏；切页/保存清确认态。
+  - 测试：`SnbtAppenderTest` +4（换行分隔/嵌套 id/CRLF 追加后逐字节还原/全删空列表），`FtbWriteStoreTest` +1（purgeEntries 清单与审计），JUnit 82 全过。
+- **验收证据**：
+  - `R52-mod-gates.txt`：gradle `test compileJava checkstyleMain spotbugsMain jar` EXIT 0；JUnit 82 tests / 0 failures / 0 errors / 0 skipped；Checkstyle 0、SpotBugs 0；JDK17 renamer 产物 `mod/build/libs/storyweaver-0.4.0-beta.jar` 35,018,942 B sha256 `ec32859da10b4561f630376bbb6a56473f7e028b2f6589a1c9c68e1ceb4e1088`。
+  - `R52-live.txt`：样本实机——API 级追加后命令删除 13 AI 章 + 4 节点，作者章恢复原始 sha `267d48f6…`（15129 B 逐字节）；F9 UI 截图 `R52-ui-writing-purge-button.png`（按钮+说明）、`R52-ui-writing-purge-confirm.png`（一击红字确认态）、`R52-ui-after-purge.png`（二击后世界 + 聊天回执「已删除 AI 章节 13 个，AI 追加任务 3 个」）；磁盘 48 章、manifest 清空、audit `purge-ai filesDeleted=13 nodesRemoved=3/4`；收尾恢复备份并 reload 61 章/2219 题，关闭样本窗口，删除误生成的「新的世界 (1)」存档。
+- **偏差与遗留**：删除入口按「F9 按钮 + 服务端命令」实现，未新增 mod HTTP 端点；`ftb.writePermission=off` 时也允许清理（面向玩家自清理，不影响 AI 写入保护）；样本误触生成的新存档在收尾删除；F9 按钮需进入世界（有玩家）后使用，结果通过服务端聊天回执显示；`docments/老板留言.txt` 与 `tools/tmp/` 未提交。
+
 ## R51 — 0.3b 反馈修复 + 全量回归 + 0.4.0-beta 交付（2026-12-30，块 9 第 6 轮）
 
 - **目标**：按 PLAN R51 行收口块 9——汇总用户 0.3b 实测反馈（已知问题清单；未明确的先记录）；全量回归 JUnit/插件 checks/Checkstyle/SpotBugs；样本整合包端到端（独立/DSH + API、创哥/理赔、指令模式）；版本 0.4.0-beta（mod jar / DSH 插件 / 独立宿主内嵌包）、发布说明 `docments/RELEASE_v0.4.0-beta.md`、GitHub Release `v0.4.0-beta`（tag 推送触发 `release.yml`）、`dist/` 0.4.0-beta 产物、桌面 `StoryWeaver-0.4.0-beta.zip` + 更新《安装教程》；10 分钟轻度玩家走查（独立模式 + API 模式）；证据 `R51-*`；块 9 汇报并等待用户确认后再 complete goal。
@@ -1633,3 +1651,4 @@
 - 2026-12-29 用户 m16989（块 9 草案修订）：API 模式需要「不装 DSH 的独立宿主」；独立宿主启动必须由 mod 内完成（不在文件夹找 cmd 双击）；两侧设置页要大改；「创哥/理赔」不要卡太死、尽可能 OP/炸裂；指令模式白/黑名单做成可编辑项（白名单默认留空、黑名单默认填危险指令、删黑名单条目给提示确认、黑名单命令直接拒绝不申请，同物品奖励黑白名单）。PLAN 块 9 改为草案 v2（R46–R51 六轮，新增 R50 两侧设置页大改，R47 增 mod 内启动宿主）。
 - 2026-12-29 用户 m16996「通过；默认关；允许开工」：块 9 草案 v2（R46–R51 六轮）确认通过并开工；指令模式 `commands.enabled` 默认关（可开）；新建块 9 goal（R46–R51）。
 - 2026-12-30 R51 开工：用户 0.3b 实测已知问题清单尚未提供（PLAN R51「未明确先记录」）；本轮先按计划记录该项并按 R51 行做全量回归、样本端到端（独立+API）走查与 0.4.0-beta 交付；后续用户补充反馈时逐项修复或追加记录。
+- 2026-12-30 用户 m19551（块 9 goal complete 之后）：在 F9 设置页加一键删除 AI 写的章节与任务的按钮——设计为写作与奖励页「删除 AI 内容」按钮（两击确认）+ `/storyweaver purge-ai confirm` 服务端执行，清理 manifest 归属的 AI 章节与追加节点、保持作者原文逐字节只读、写 purge-ai 审计并 reload；作为 R52 记录。

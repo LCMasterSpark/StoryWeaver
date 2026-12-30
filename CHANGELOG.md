@@ -2,6 +2,11 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)；版本号与正式 release 说明见 R35。
 
+## [Unreleased]
+
+### Added
+- **R52（块 9 完成后，用户 m19551）**：F9「写作与奖励」页新增「删除 AI 内容」按钮（两击确认，经 `/storyweaver purge-ai confirm` 在服务端执行）——删除 manifest 标记的 AI 自写章节，并从作者章节中剥离 AI 追加节点；按括号层级解析 FTB 换行分隔的 quest 元素、保留 CRLF/tab 与作者原文逐字节不变；manifest 清理并写 `purge-ai` 审计；删除后 `ftbquests reload`；`FtbAiCleanup.purge` 新类；JUnit 82 tests（+6）/ Checkstyle 0 / SpotBugs 0；样本实机 API 级（13 章 + 4 节点，作者章 sha 逐字节还原）与 F9 UI 两击确认实测；证据 `docments/evidence/R52-*`。
+
 ## [0.4.0-beta] - 2026-12-30
 
 ### Added

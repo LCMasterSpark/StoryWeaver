@@ -14,6 +14,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.time.Instant;
+import java.util.List;
 
 /**
  * Per-world ownership manifest and audit trail for AI-written FTB Quests chapters (R27).
@@ -199,6 +200,41 @@ public final class FtbWriteStore {
                     StandardOpenOption.CREATE, StandardOpenOption.APPEND);
         } catch (IOException e) {
             throw new IllegalStateException("failed to append FTB write audit: " + e.getMessage(), e);
+        }
+        return manifest;
+    }
+
+    /**
+     * R52: drops AI-owned chapter/appended-node entries after the cleanup button deleted them,
+     * and appends one {@code purge-ai} audit line.
+     */
+    public JsonObject purgeEntries(List<String> chapterFiles, List<String> appendedFiles,
+                                   int filesDeleted, int nodesRemoved, JsonObject details, long timeMs) {
+        JsonObject manifest = loadManifest();
+        JsonObject chapters = manifest.getAsJsonObject("chapters");
+        JsonObject apps = manifest.getAsJsonObject("appendedChapters");
+        if (chapterFiles != null) {
+            for (String f : chapterFiles) chapters.remove(f);
+        }
+        if (appendedFiles != null) {
+            for (String f : appendedFiles) apps.remove(f);
+        }
+        writeAtomic(manifestPath(), GSON.toJson(manifest) + "\n");
+
+        JsonObject audit = new JsonObject();
+        audit.addProperty("timeMs", timeMs);
+        audit.addProperty("time", Instant.ofEpochMilli(timeMs).toString());
+        audit.addProperty("operation", "purge-ai");
+        audit.addProperty("origin", "ai");
+        audit.addProperty("filesDeleted", filesDeleted);
+        audit.addProperty("nodesRemoved", nodesRemoved);
+        if (details != null) audit.add("details", details.deepCopy());
+        try {
+            Files.createDirectories(dir);
+            Files.writeString(auditPath(), GSON.toJson(audit) + "\n", StandardCharsets.UTF_8,
+                    StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        } catch (IOException e) {
+            throw new IllegalStateException("failed to append purge audit: " + e.getMessage(), e);
         }
         return manifest;
     }

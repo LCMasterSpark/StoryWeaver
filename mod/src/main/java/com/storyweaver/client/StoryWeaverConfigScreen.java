@@ -42,7 +42,7 @@ public class StoryWeaverConfigScreen extends Screen {
             "",
             "角色卡（含创哥）、试听、风格预设：去导演设置页「角色与风格」改。",
             "唤醒、间隔、配额：去导演设置页「何时开口」改。",
-            "自写支线、追加作者章、理赔档位：去导演设置页「写作与奖励」改。",
+            "删除 AI 内容：移除 AI 写的章节与追加任务，作者原文不动。",
             "白名单留空=除黑名单外都可；删除黑名单条目需再点一次保存确认。",
             "地图查看、考据严格度：去导演设置页「尊重整合包」改。",
             "提示：事件开关在「记忆神殿」页。",
@@ -99,6 +99,7 @@ public class StoryWeaverConfigScreen extends Screen {
     private String status = "";
     private int statusColor = C_MUTED;
     private List<String> pendingBlacklistRemoval = new ArrayList<>();
+    private boolean pendingPurgeAi = false;
 
     public StoryWeaverConfigScreen() {
         super(Component.literal(PRODUCT + " 配置"));
@@ -269,7 +270,7 @@ public class StoryWeaverConfigScreen extends Screen {
             final int ti = i;
             addRenderableWidget(new Tile(pad + 5, contentY + 5 + i * tabStep, sideW - 10, tabH,
                     tabTitle(i), tabSub(i), false, tab == i, true,
-                    () -> { tab = ti; scrollRow = 0; status = ""; rebuild(); }));
+                    () -> { tab = ti; scrollRow = 0; status = ""; pendingPurgeAi = false; rebuild(); }));
         }
 
         List<Row> rows = rowsFor(tab);
@@ -377,6 +378,29 @@ public class StoryWeaverConfigScreen extends Screen {
                     rebuild();
                 }));
             }
+        }
+        if (tab == 3) {
+            int left = contentX + 4;
+            int avail = closeX - 8 - left;
+            int bw = Math.max(56, Math.min(132, avail));
+            String label = pendingPurgeAi ? "再次点击确认删除" : "删除 AI 内容";
+            addRenderableWidget(new Tile(left, btnY, bw, 18, label, null, pendingPurgeAi, false, false, () -> {
+                if (!pendingPurgeAi) {
+                    pendingPurgeAi = true;
+                    status = "再点一次确认删除";
+                    statusColor = C_ERR;
+                    rebuild();
+                    return;
+                }
+                pendingPurgeAi = false;
+                if (minecraft == null || minecraft.player == null) {
+                    fail("当前不在游戏世界中，无法删除");
+                    rebuild();
+                    return;
+                }
+                minecraft.player.connection.sendCommand("storyweaver purge-ai confirm");
+                this.onClose();
+            }));
         }
     }
 
@@ -509,6 +533,7 @@ public class StoryWeaverConfigScreen extends Screen {
         StoryWeaverConfig.SPEC.save();
         loadFromConfig();
         pendingBlacklistRemoval = new ArrayList<>();
+        pendingPurgeAi = false;
         status = "已保存并生效";
         statusColor = C_OK;
     }
