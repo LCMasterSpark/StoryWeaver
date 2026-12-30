@@ -1,0 +1,2 @@
+77ec1fdaf0dd7d585877626046fca1c1a8df271d433e163dff4e0bc9946d5a65  storyweaver-0.4.0-beta.jar
+aa19eba87465455312d283cf551c3e5a3c2851e980731edb042a1a21ce257b71  storyweaver-dsh-0.4.0-beta.tar.gz

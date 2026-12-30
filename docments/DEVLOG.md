@@ -4,6 +4,21 @@
 
 ---
 
+## R51 — 0.3b 反馈修复 + 全量回归 + 0.4.0-beta 交付（2026-12-30，块 9 第 6 轮）
+
+- **目标**：按 PLAN R51 行收口块 9——汇总用户 0.3b 实测反馈（已知问题清单；未明确的先记录）；全量回归 JUnit/插件 checks/Checkstyle/SpotBugs；样本整合包端到端（独立/DSH + API、创哥/理赔、指令模式）；版本 0.4.0-beta（mod jar / DSH 插件 / 独立宿主内嵌包）、发布说明 `docments/RELEASE_v0.4.0-beta.md`、GitHub Release `v0.4.0-beta`（tag 推送触发 `release.yml`）、`dist/` 0.4.0-beta 产物、桌面 `StoryWeaver-0.4.0-beta.zip` + 更新《安装教程》；10 分钟轻度玩家走查（独立模式 + API 模式）；证据 `R51-*`；块 9 汇报并等待用户确认后再 complete goal。
+- **不做**：不改 FTB 作者原节点/原文语义；不内嵌真实 API Key；不上传 Modrinth/DSH 官方源；不发布 S7 NeoForge / AI ADD MODS；不提交 `docments/老板留言.txt`、`tools/tmp/`；不把 0.3.0 历史日志/旧 Release 改写。
+- **验收标准**：用户确认的 0.3b 问题已修或记录；全量回归通过（JUnit/插件/宿主/Checkstyle/SpotBugs）；样本 e2e（独立宿主自动启动 + mock/真实 API 模式 + DSH 插件通道 + 创哥/理赔 + 指令模式默认关/开）通过并留证；`v0.4.0-beta` Release 附件与本地 `dist/` / 桌面 zip sha256 校验一致（tar 时间戳差异按 CI 产物记录）；10 分钟轻度玩家走查（独立 + API）记录；证据 `R51-*`、DEVLOG/PLAN/README/CHANGELOG 更新并 commit `R51:` push；goal 保持 active 等用户确认。
+- **改动**：
+  - 全量回归：插件 `test/test.mjs`、宿主 `host/test.mjs`、`scripts/build-host-bundle.py`、mod `gradlew test compileJava checkstyleMain spotbugsMain jar` 全过；JDK17 手动 renamer（最小 forge/client-extra/mappings_official libs）重映射出正式 `storyweaver-0.4.0-beta.jar`（内含 `storyweaver-host.zip` 35,064,010 B/24 entries）。
+  - 样本端到端：0.4.0-beta jar 部署到「逆转未来 2.3.3」，世界加载后独立宿主自动释放并运行于 `127.0.0.1:25584`（`/api/health` 0.4.0-beta，mode standalone）；DSH 插件通道实机（`storyweaver_get_state` 读到 `maxTotalItemCount=4096`；`storyweaver_say` 中文欢迎 + 下一步建议）；独立宿主 API 模式（本地 mock OpenAI）连接测试、`!` 玩家消息 → 唤醒 → `say`/`title` 投递、第二次唤醒复述被 style gate 拦截；`POST /tool/command` 在默认关时被拒；向导 `status`「一切正常」与 `scan` 列出两个实例。
+  - 文档与交付：`CHANGELOG.md`（0.4.0-beta 日期与交付条目）、`README.md`（版本/测试徽章、独立宿主 + API 用法、9 类设置、27 工具、创哥/理赔/占位物品/指令模式、已知限制、路线图、发布说明链接）、`docments/README.md`、`docments/PLAN.md`（R51 ✅ 与摘要）、新建 `docments/RELEASE_v0.4.0-beta.md`、更新《安装教程》并打桌面 zip；`dist/` 清理旧 0.3 产物并放 0.4.0-beta jar/tar/SHA256SUMS。
+- **验收证据**：
+  - 回归日志（已归档 `docments/evidence/`）：`R51-final-plugin-tests.txt`（263 checks）、`R51-final-host-tests.txt`（35 checks）、`R51-final-host-bundle.txt`（35,064,010 B/24 entries）、`R51-final-mod-gates.txt`（JUnit 76/0 失败、Checkstyle 0、SpotBugs 0）。
+  - 实机：`R51-final-live-guard.txt`（7/7）、`R51-final-dsh-transcript.txt`（get_state + say，10 行）、`R51-final-host-log.txt`、`R51-final-e2e.txt`（host health/api-test/status/mock 请求摘要/DSH 摘要/tool command 默认关拒绝）、`R51-final-walkthrough-host.txt`（向导 status/scan 原始输出）、`R51-final-walkthrough-host.txt` 与 `R51-*`（创哥/理赔/占位物品前置修复证据）。
+  - 产物：`dist/storyweaver-0.4.0-beta.jar` 35,008,883 B sha256 `77ec1fdaf0dd7d585877626046fca1c1a8df271d433e163dff4e0bc9946d5a65`；`dist/storyweaver-dsh-0.4.0-beta.tar.gz` 151,275 B sha256 `aa19eba87465455312d283cf551c3e5a3c2851e980731edb042a1a21ce257b71`；`SHA256SUMS.txt`。
+- **偏差与遗留**：0.3b 实测已知问题清单用户尚未提供（按计划记录）；独立宿主 API 实机用本地 mock OpenAI 验证协议与工具回路（真实第三方 API 需用户自填 Key）；样本测试章节 `chuangge_insane_bounty`/`chuangge_cosmic_overtime`/`chuangge_weird_curios`/`r48_claim_probe`/`r51_ai_probe` 保留；`docments/老板留言.txt` 与 `tools/tmp/` 未提交；块 9 goal 保持 active 等用户确认后再 complete。
+
 ## R51 前置修复 — 创哥/理赔安全上限 + 开发中/占位物品规则（2026-12-30，块 9；用户 m18829/m18845/m18903/m18906/m18948/m18998）
 
 - **目标**：在 R51 正式回归前回应用户新约束——创哥+理赔给出离谱丰厚但不卡死玩家的奖励：单任务物品奖励总量默认 ≤4096（含随机额外），经验上限保持不变（maxXp 100000 / maxXpLevels 10000）；禁止「开发中/占位/未翻译」物品作为奖励或任务物品，且该规则**对所有角色全局生效**；用未改约束的创哥实测样本章节，确认真实开发中物品长什么样（用户 m18906/m18948 截图）。
@@ -1617,3 +1632,4 @@
 - 2026-12-29 用户 m16964「写块9草案吧」：块 9 草案（R46–R50：R46 API 模式核心 / R47 拆箱即用独立宿主+一键安装 / R48 创哥+理赔+播报下一步+提示词优化 / R49 指令模式 / R50 0.3b 反馈+0.4.0-beta 交付）写入 PLAN.md 本节末尾；5 项待用户确认（是否无需 DSH 的独立宿主、宿主形态、指令模式默认、创哥/理赔与现有选项并列且界面仅显示名字、0.3b 问题清单时机）；尚未开工、未建 goal。
 - 2026-12-29 用户 m16989（块 9 草案修订）：API 模式需要「不装 DSH 的独立宿主」；独立宿主启动必须由 mod 内完成（不在文件夹找 cmd 双击）；两侧设置页要大改；「创哥/理赔」不要卡太死、尽可能 OP/炸裂；指令模式白/黑名单做成可编辑项（白名单默认留空、黑名单默认填危险指令、删黑名单条目给提示确认、黑名单命令直接拒绝不申请，同物品奖励黑白名单）。PLAN 块 9 改为草案 v2（R46–R51 六轮，新增 R50 两侧设置页大改，R47 增 mod 内启动宿主）。
 - 2026-12-29 用户 m16996「通过；默认关；允许开工」：块 9 草案 v2（R46–R51 六轮）确认通过并开工；指令模式 `commands.enabled` 默认关（可开）；新建块 9 goal（R46–R51）。
+- 2026-12-30 R51 开工：用户 0.3b 实测已知问题清单尚未提供（PLAN R51「未明确先记录」）；本轮先按计划记录该项并按 R51 行做全量回归、样本端到端（独立+API）走查与 0.4.0-beta 交付；后续用户补充反馈时逐项修复或追加记录。

@@ -1,0 +1,4 @@
+[2026-12-30T01:48:44.303Z] [storyweaver-host] waker loop starting; state file D:\PCL\.minecraft\versions\逆转未来2.3.3\storyweaver-host\waker-state.json
+[2026-12-30T01:48:44.333Z] [storyweaver-host] listening on http://127.0.0.1:25584 (host dir D:\PCL\.minecraft\versions\逆转未来2.3.3\storyweaver-host)
+[2026-12-30T01:52:35.177Z] [storyweaver-host] woke session api-my9hcs4u-0-wz8md8 for player_join (lastSeq=2)
+[2026-12-30T01:52:49.542Z] [storyweaver-host] woke session api-my9hcs4u-0-wz8md8 for player_message (lastSeq=4)

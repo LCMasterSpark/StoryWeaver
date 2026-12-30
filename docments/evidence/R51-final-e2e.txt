@@ -1,0 +1,30 @@
+=== standalone host health ===
+{"ok":true,"product":"StoryWeaver · AI 导演","version":"0.4.0-beta","mode":"standalone","apiKeyConfigured":true,"port":25584}
+=== standalone host api-test (mock) ===
+{"ok":true,"baseUrl":"http://127.0.0.1:17646/v1","model":"mock-model","reply":"OK","latencyMs":2}
+=== standalone host status (waker/wakeSummary) ===
+{"ok": true, "version": "0.4.0-beta", "mode": "standalone", "waker": {"lastSeq": 5, "lastWakeMs": 1798595569351, "sessionId": "api-my9hcs4u-0-wz8md8", "autoFirstReadKey": "", "paused": false}, "wakeSummary": {"wakes": 2, "lastWake": {"atMs": 1798595569538, "model": "mock-model", "baseUrl": "http://127.0.0.1:17646/v1", "durationMs": 22, "steps": 2, "toolCalls": 2, "limitReached": false, "lastAssistant": "已通过 API 模式完成播报。"}}}
+=== standalone API wake 1: tool results (delivered) ===
+storyweaver_say: {"ok":true,"delivered":1}
+storyweaver_title: {"ok":true,"delivered":1}
+storyweaver_say: Error: style gate rejected say (role 防火女); rewrite it and call storyweaver_say again:
+- repetition: repeats recent narration 「[DS] 您回来了。火还亮着，要不要先歇息片刻？」; say something new or stay silent
+storyweaver_title: Error: style gate rejected title (role 防火女); rewrite it and call storyweaver_title again:
+- repetition: repeats recent narration 「[DS] 夜色渐深 [DS] 先歇息片刻吧」; say something new or stay silent
+=== mock openai request log ===
+requests=6
+/v1/chat/completions msgs=2 lastRole=user tools=0 authHeader=present
+/v1/chat/completions msgs=2 lastRole=user tools=27 authHeader=present
+/v1/chat/completions msgs=5 lastRole=tool tools=27 authHeader=present
+/v1/chat/completions msgs=2 lastRole=user tools=27 authHeader=present
+/v1/chat/completions msgs=5 lastRole=tool tools=27 authHeader=present
+/v1/chat/completions msgs=2 lastRole=user tools=0 authHeader=present
+=== DSH plugin channel: tool calls/results ===
+[user] 你是 StoryWeaver 轻量玩家验收助手。请只做三件事：1) 调用 storyweaver_get_state，确认 rewardRules 里 maxTotalItemCount 的值为 4096；2) 调用 storyweaver_say 发一句全新的中文欢迎播报，避开之前重复过的“您回来了。火还亮着，要不要先歇息片刻？”，自然给出一个下一步任务建议；3) 简短汇报工具结果。
+[tool/call] name=storyweaver_get_state args="{}"
+[tool/call] name=storyweaver_say args="{\"message\":\"冰原的风吹开了新世界的门，欢迎你，旅人！先安顿下来：在基地附近找些吃的填饱肚子，再四处探探路，看看第一处冒险的线索藏在哪里。\"}"
+[tool/result] isError=false text={"ok":true,"delivered":1}
+[assistant] 1. `storyweaver_get_state`：已确认世界的 `rewardRules.maxTotalItemCount` 为 **4096**。 2. `storyweaver_say`：已发送全新的中文欢迎播报，建议玩家先在冰原基地附近找些吃的填饱肚子，再探索周围、寻找第一处冒险线索；返回 `ok: true`、`delivered: 1`。
+=== mod /state (commands default off + safety caps) ===
+{"commands": {"enabled": false, "whitelist": [], "blacklist": ["stop", "restart", "ban", "ban-ip", "pardon", "op", "deop", "kick", "whitelist", "reload", "save-off", "datapack", "function", "advancement"], "alwaysDenied": ["ftbquests", "ftbteams"]}, "rewardRules": {"maxPerQuest": 32, "maxItemCount": 128, "maxXp": 100000, "maxXpLevels": 10000, "maxRandomBonus": 16, "maxTotalItemCount": 4096, "autoclaimDefault": "default", "itemWhitelist": [], "itemBlacklist": ["minecraft:command_block", "minecraft:barrier", "minecraft:structure_block", "minecraft:jigsaw", "minecraft:bedrock"]}}
+{"roots":[],"ok":false,"error":"command mode is disabled (commands.enabled=false); enable it in the 指令模式 settings before using storyweaver_run_command","denied":true,"deniedRoot":""}

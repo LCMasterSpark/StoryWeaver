@@ -1,0 +1,7 @@
+PASS state has rewardRules.maxTotalItemCount=4096 {'maxPerQuest': 32, 'maxItemCount': 128, 'maxXp': 100000, 'maxXpLevels': 10000, 'maxRandomBonus': 16, 'maxTotalItemCount': 4096, 'autoclaimDefault': 'default', 'itemWhitelist': [], 'itemBlacklist': ['minecraft:command_block', 'minecraft:barrier', 'minecraft:structure_block', 'minecraft:jigsaw', 'minecraft:bedrock']}
+PASS ftb_items excludes dev/placeholder gun code=200 n=0 []
+PASS ftb_items still lists minecraft:bread code=200 n=25
+PASS ftb_items apotheosis excludes placeholder gem code=200 n=72 sample=['apotheosis:ancient_material', 'apotheosis:augmenting_table', 'apotheosis:beeshelf', 'apotheosis:blazing_hellshelf', 'apotheosis:boots_tome', 'apotheosis:boss_summoner', 'apotheosis:bow_tome', 'apotheosis:broadhead_arrow']
+PASS write chapter with tacz:modern_kinetic_gun is rejected code=400 {"ok": false, "error": "item looks like a development/placeholder item: tacz:modern_kinetic_gun (item.tacz.modern_kinetic_gun)"}
+PASS write chapter with total 4608 items is rejected code=400 {"ok": false, "error": "quest '超量奖励': too many total rewarded items (max 4096 per quest): 4608"}
+PASS write chapter with 32 x 128 = 4096 items is accepted code=200 {"ok": true, "filename": "r51_probe_ok", "path": "chapters/r51_probe_ok.snbt", "chapter": {"id": 1399617637453377954, "code": "136C70D365C7B1A2"}, "quests": [{"id": 8799909151392945234, "code": "7A1F8EBFD07C5452", "title": "4096 物品", "dependencies": [], "tasks": [{"id": 3502685846654018106, "code": 

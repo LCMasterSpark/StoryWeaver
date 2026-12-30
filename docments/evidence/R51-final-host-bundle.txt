@@ -1,0 +1,2 @@
+wrote D:\JAVA项目\拼好整合包\mod\build\host\storyweaver-host.zip (35064010 bytes, 24 entries, 12.2s)
+node: C:\Users\lenovo\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe (93944648 bytes)
