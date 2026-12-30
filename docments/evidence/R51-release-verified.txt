@@ -1,0 +1,4 @@
+tag=v0.4.0-beta prerelease=True draft=False run_id=52661209667 (conclusion=success)
+SHA256SUMS.txt 274 sha256:6fa4b6a2668ca5eb277277451174d18967a9e4778fd880fd9caefec35b53bc8e https://github.com/LCMasterSpark/StoryWeaver/releases/download/v0.4.0-beta/SHA256SUMS.txt
+storyweaver-0.4.0-beta.jar 34836341 sha256:481404d5b7cfedd52a3724a1691c3482cc5cbe4ccc16c859bf277bf10d25d59f https://github.com/LCMasterSpark/StoryWeaver/releases/download/v0.4.0-beta/storyweaver-0.4.0-beta.jar
+storyweaver-dsh-0.4.0-beta.tar.gz 150838 sha256:9ac1dfd800c776a415df13141bf01a4702a7fac9d9dcc37bfe7b5176843299e5 https://github.com/LCMasterSpark/StoryWeaver/releases/download/v0.4.0-beta/storyweaver-dsh-0.4.0-beta.tar.gz
