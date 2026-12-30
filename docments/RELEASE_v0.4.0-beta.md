@@ -22,7 +22,7 @@
 
 ## 下载与校验（v0.4.0-beta）
 
-- GitHub Release 附件（由 Release 工作流构建）：`storyweaver-0.4.0-beta.jar`（模组，内含独立宿主包）、`storyweaver-dsh-0.4.0-beta.tar.gz`（DSH 插件，可选；解压为 `storyweaver-dsh/` 目录后在 DSH 插件页安装）、`SHA256SUMS.txt`。SHA-256 以 Release 页面与 `SHA256SUMS.txt` 为准。
+- GitHub Release 附件（由 Release 工作流构建）：`storyweaver-0.4.0-beta.jar`（模组，内含独立宿主包，约 35 MB）、`storyweaver-dsh-0.4.0-beta.tar.gz`（DSH 插件，可选；解压为 `storyweaver-dsh/` 目录后在 DSH 插件页安装）、`SHA256SUMS.txt`。CI 会下载 Node 24.22.3 win-x64 并重建内嵌宿主包；因构建时间戳，jar/tar 的 SHA-256 以 Release 页面与 `SHA256SUMS.txt` 为准。
 - 桌面交付压缩包：`StoryWeaver-0.4.0-beta.zip`，内含同样两个产物 + 解压好的 `storyweaver-dsh/` + `SHA256SUMS.txt` + 超详细《安装教程.md / 安装教程.txt》（已更新独立宿主与 API 模式）。
-- 本地构建参考（2026-12-30）：`storyweaver-0.4.0-beta.jar` 35008883 B sha256 `77ec1fdaf0dd7d585877626046fca1c1a8df271d433e163dff4e0bc9946d5a65`；`storyweaver-dsh-0.4.0-beta.tar.gz` 151275 B sha256 `aa19eba87465455312d283cf551c3e5a3c2851e980731edb042a1a21ce257b71`（GitHub Actions 重新打包的 tar 因时间戳不同，SHA-256 以 Release 页面为准）。
+- 本地构建参考（2026-12-30，桌面 zip 内同款）：`storyweaver-0.4.0-beta.jar` 35008883 B sha256 `77ec1fdaf0dd7d585877626046fca1c1a8df271d433e163dff4e0bc9946d5a65`；`storyweaver-dsh-0.4.0-beta.tar.gz` 151275 B sha256 `aa19eba87465455312d283cf551c3e5a3c2851e980731edb042a1a21ce257b71`。
 - 对应源码 tag：`v0.4.0-beta`（基于 main R51 提交与发布文档提交）。

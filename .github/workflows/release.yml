@@ -65,7 +65,7 @@ jobs:
       - name: Set up Node 24
         uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: '24.22.3'
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -95,6 +95,15 @@ jobs:
       - name: Plugin self-test
         working-directory: dsh-plugin/storyweaver-dsh
         run: node test/test.mjs
+
+      - name: Build standalone host bundle
+        run: |
+          set -euo pipefail
+          NODE_VER=$(node -v)
+          curl -fsSL "https://nodejs.org/dist/${NODE_VER}/node-${NODE_VER}-win-x64.zip" -o /tmp/node-win.zip
+          unzip -q /tmp/node-win.zip -d /tmp/node-win
+          python3 scripts/build-host-bundle.py --node "/tmp/node-win/node-${NODE_VER}-win-x64/node.exe"
+          ls -l mod/build/host/storyweaver-host.zip
 
       - name: Build mod jar + renamed jar
         working-directory: mod
@@ -140,6 +149,14 @@ jobs:
             cat dist/SHA256SUMS.txt
             echo '```'
           } >> release-notes.md
+
+      - name: Remove stale release assets before publishing
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release delete "$RELEASE_TAG" -y
+          fi
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
