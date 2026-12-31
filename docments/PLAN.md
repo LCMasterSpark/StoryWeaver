@@ -247,8 +247,39 @@
 |---|---|---|---|
 | R52 ✅ | F9 一键删除 AI 章与追加任务 | `SnbtAppender.removeQuests`（括号层级、换行/逗号分隔、保留 CRLF/原文）、`FtbWriteStore.purgeEntries`（manifest 清理 + `purge-ai` 审计）、新 `FtbAiCleanup.purge`（删 AI 章 + 剥追加节点 + reload）、`/storyweaver purge-ai confirm` 命令、F9 写作与奖励页「删除 AI 内容」按钮（两击确认）；不触碰作者原文/AI 工具权限 | 作者章逐字节还原、AI 清单清空、审计记录、reload 成功；F9 两击 + API 实机；JUnit 82 / Checkstyle 0 / SpotBugs 0；证据 `docments/evidence/R52-*` ✅ |
 
+### 块 10（草案 v1，2026-12-31，用户 m20185）：「1.21.1 + NeoForge 适配（双版本并行）」R53–R57（五轮）
+
+**动机**：用户 m20185「做1.21.1的适配和neoforge的适配吧，写草案」。把 beta 后 backlog 的 S7（1.20.1 Forge → 1.21.1 NeoForge）正式立项为草案：新增 Minecraft 1.21.1 / NeoForge 支持，同时保留现有 1.20.1 Forge 版本与 0.4.0-beta 行为不回退；DSH 插件 / 独立宿主逻辑零改动（只随版本号、文档与发布产物同步）。
+
+**版本 pin（2026-12-31 实测核验）**：
+- 构建：Minecraft `1.21.1`、NeoForge `21.1.269`、ModDevGradle `2.0.152`、Gradle `9.2.1`、Java `21`（本机 `D:/Tools/jdk21/jdk-21.0.13.1+2`）；NeoForge 1.21.1 走官方 Mojang 映射，**不需要** 1.20.1 的 SRG renamer / DevRemap 步骤，ModDevGradle `jar` 直接产出正式 jar。
+- 运行时 FTB 四件套（按 Quests 2101.1.42 POM 对齐）：FTB Quests `2101.1.42`、FTB Library `2101.1.41`、FTB Teams `2101.1.9`、Architectury NeoForge `13.0.11`；jar 从 `https://maven.ftb.dev/releases/`（本机可达）下载；`maven.architectury.dev` 可达。
+- **前置拦路点**：`maven.neoforged.net` 本机 DNS 被污染（2026-12-27 预检与 2026-12-31 复核均直连超时/证书错误），需在 R53 解决（DNS/hosts/代理/可用镜像/离线搬运之一）；R53 设为 go/no-go，无法解决就记录并回报，不进入后续。
+- 测试环境：新建干净实例 `1.21.1-neoforge-21.1.269`（放 NeoForge + 上述 FTB 四件套）；`逆转未来2.3.3` 仍是 1.20.1 回归样本，不当作 1.21.1 样本；1.21.1 模组内容感知实测需一个 1.21.1 NeoForge 整合包（待用户指定/提供；否则以干净实例 + FTB 测试章覆盖，记录偏差）。
+
+**方案（双版本并行 + 共享纯逻辑）**：
+- `mod/` 原样保留为 1.20.1 Forge；新增 `mod-1.21.1/`（NeoForge 独立 Gradle 工程 + 独立 `run/`，checkstyle/spotbugs 配置沿用）。
+- 抽出版本无关代码到 `shared/src/main/java`（第一步 `core/` 8 文件 + `story/StoryBook`；纯 Java 的 `CatalogData`、`StoryWeaverHost` 随评估迁入；`BridgeServer` 通过一个极小的 loader 适配点共享；测试同时抽 `shared/src/test/java`）；`mod/` 与 `mod-1.21.1/` 的 sourceSet 都引入 `shared`，loader 专属的 `StoryWeaverMod` / `StoryWeaverConfig` / `GameEvents` / `ClientSetup` / `ftb/*` 各自保留并由 NeoForge 侧逐类适配；不复制核心逻辑。
+- NeoForge 侧逐项适配（API 签名一律以 NeoForge 21.1.269 源码/Parchment 文档为准，不凭记忆）：`@Mod` 构造与 `IEventBus`/`ModContainer`；`ModConfigSpec` 替换 `ForgeConfigSpec`、`ModContainer.registerConfig` 替换 `ModLoadingContext.get().registerConfig`、`FMLPaths`；`NeoForge.EVENT_BUS` 与事件类（`ServerChatEvent`、玩家登录/登出、`LivingDeathEvent`、`AdvancementEvent.AdvancementEarnEvent`、`PlayerChangedDimensionEvent`、craft/smelt/pickup、`BlockEvent`、`PlayerSleepInBedEvent`、`ServerTickEvent`）逐一对齐；注册表查询从 `ForgeRegistries` 换 `BuiltInRegistries`；`ModList`/`IModInfo` 换 NeoForge 包名；客户端 `RegisterKeyMappingsEvent`/tick/`Screen`/`GuiGraphics`/`EditBox`；`RegisterCommandsEvent`；`ServerLifecycleHooks`。
+- FTB 层保持**反射**读取（不编译依赖 FTB 类），按 1.21.1 FTB 四件套核对 `ServerQuestFile` 字段/方法、章节/任务/奖励表/队伍进度、`getOrCreateTeamData`、`ObjectCompletedEvent.QUEST` hook（Architectury 13 若签名/注册方式变化则改用新入口；纯事件不可用时的备选是进度差异轮询，作为偏差记录）、`saveIfChanged` 与 `ftbquests reload`。1.21.1 SNBT 差异以 1.21.1 实际生成文件为准：任务/奖励的物品字段按 1.21 物品组件/`item: {id, count}` 形态生成与校验，`ftb_guide`/质量门同步；`ItemCatalog` 用 NeoForge 注册表 + 1.21 物品显示名校验（占位物品/总量上限规则不变）。
+- HTTP / MCP 工具 / 设置目录 / 预测数据契约在 1.20.1 与 1.21.1 完全一致；DSH 插件与独立宿主代码不改（只测试并随发版升版本号）；F9 9 页签、独立宿主自动拉起、指令模式（默认关）、删除 AI 内容（`purge-ai`）、快照/审计/回滚在 1.21.1 逐项复验。
+
+**不做**：不改 1.20.1 现有行为/数据/HTTP 契约语义；不保证 1.20.1 世界存档迁到 1.21.1（包括 FTB 旧任务书跨版本升级）；不支持 1.21.4+/26.x；不改 DSH 插件/宿主的业务逻辑；不重写/删除作者原节点；不把旧凭据带入 Release；不自动上架 Modrinth/DSH 源；模型微调不做。
+
+| 轮次 | 主题 | 目标 / 关键改动 | 验收标准 |
+|---|---|---|---|
+| R53 | 工具链预检 + NeoForge 1.21.1 最小 spike（go/no-go） | 解决 `maven.neoforged.net` 可达（记录采用手段）；建 `mod-1.21.1/` 最小 NeoForge 工程（JDK21、Gradle 9.2.1、ModDevGradle 2.0.152、NeoForge 21.1.269）；`runClient` 进世界；放入 FTB 四件套（2101.1.42/2101.1.41/2101.1.9/13.0.11）确认加载；写 `docments/NEOFORGE.md`（版本矩阵、依赖来源、踩坑、回退/继续条件） | 最小 NeoForge mod 构建成功 + 客户端日志/截图；FTB 四件套加载无崩溃；依赖与构建耗时实测记录；若网络不可解：停在此轮并回报。证据 `evidence/R53-*` |
+| R54 | 共享核心抽取 + NeoForge 壳可编译可运行（mod 骨架/事件/配置/F9/HTTP） | 抽 `shared/`（core、story、纯工具 + 对应 JUnit）并让 1.20.1 与 1.21.1 都编译；移植 `StoryWeaverMod`/`StoryWeaverConfig`/`GameEvents`/`ClientSetup`/命令/`BridgeServer` loader 适配；1.21.1 侧 `storyweaver.mods.toml`→`neoforge.mods.toml`、Gradle 资源/checkstyle/spotbugs 配齐；runClient 验证 `/state`/`/events`、F9 可打开（先显示空/新页面）、`/storyweaver status` | 两模块 `gradle test compileJava checkstyleMain spotbugsMain` 过；1.20.1 JUnit 82 不回归；1.21.1 客户端日志无异常；`/state` 返回 1.21.1 信息且 F9 打开；共享 JUnit 全绿；证据 `evidence/R54-*` |
+| R55 | FTB 1.21.1 数据层（读/写/事件/奖励/清理） | 反射适配 FTB Quests 2101.1.42 的章节/任务/进度/奖励表/任务线组；`writeChapter`/`appendTo`/`purge-ai`/`reload`/`quest_completed` hook；1.21.1 SNBT 物品形态与 `RewardRules`/`ItemCatalog`/`ftb_guide` 对齐；API 级实机：写章→`/ftb/reload`→任务书可见→真实 item 任务完成触发 `quest_completed`+autoclaim；追加节点只增不改 + purge 逐字节还原作者章 | 开发实例（含 FTB 四件套）全链路通过；进度/奖励/事件/审计/清单实机证据（截图+日志+JSON）；1.21.1 特有 SNBT/反射差异写入 `NEOFORGE.md`；JUnit 增补通过；证据 `evidence/R55-*` |
+| R56 | 1.21.1 干净实例全链路 + 双端与 1.20.1 回归 | 干净实例安装（mod jar + 四件套）；F9 9 页签渲染/保存/删除 AI 内容两击确认；独立宿主自动释放/启动 + `/api/health`；DSH 插件模式与独立 API mock 唤醒→say/title；`/ftb/chapters|quests|progress` 与 AI 工具、世界书/记忆注入、命令模式默认关与 `run_command` 审计、快照回滚、向导 scan/modconfig；1.20.1 全量回归（mod JUnit 82、插件 263、宿主 35、样本冒烟）；若提供 1.21.1 整合包则做模组内容感知，否则记录偏差 | 干净实例从进世界到首句播报+AI 写章全链路证据；F9/任务书/宿主/DSH 截图；两版本测试全绿；证据 `evidence/R56-*` |
+| R57 | 0.5.0-beta 双版本交付 + 文档 + 收口（R53–R57 结束） | 版本号 `0.5.0-beta`；双 jar 命名 `storyweaver-0.5.0-beta-forge-1.20.1.jar` / `storyweaver-0.5.0-beta-neoforge-1.21.1.jar`（+ DSH 插件 tar + 独立宿主同包 + SHA256SUMS）；CI/release.yml 双模块矩阵（JDK17 Forge + JDK21 NeoForge，host bundle 构建一次复用）；README/`安装教程` 增 1.21.1 NeoForge 章节与旧版 0.4.0 下载指引、CHANGELOG、`RELEASE_v0.5.0-beta.md`、桌面 `StoryWeaver-0.5.0-beta.zip`；GitHub Release `v0.5.0-beta` 附件校验；块 10 汇报等用户确认后 `update_goal complete` | 两个 jar 均装载验证；Release 附件与 SHA 一致；桌面 zip 走查；文档/教程完整；全量回归绿；证据 `evidence/R57-*` |
+
+**验收节奏**：R53 → R54 → R55 → R56 → R57；块 10 goal 仅在用户确认草案并开工后创建；块内每轮 DEVLOG + commit，不 complete；R53 go/no-go 不通过则按 m07598 记录偏差回报。
+
+**待用户确认（默认建议）**：① 双版本并行（保留 1.20.1 Forge、增 1.21.1 NeoForge）——推荐；只迁 1.21.1 亦可但 1.20.1 停止维护。② 版本号 `0.5.0-beta` 与双 jar 命名。③ R53 网络处理授权（本机 DNS/hosts/代理/镜像/离线搬运，任选可行方式）。④ 1.21.1 模组感知样本：你提供/指定一个 1.21.1 NeoForge 整合包，或默认用干净实例 + FTB 测试章并记偏差。⑤ 确认后开工（本草案阶段不写代码、不建 goal、不动 1.20.1）。
+
 ## 更远期规划（未定，块 8 之后）
 
-- **beta 后 backlog（用户 m11996 定）：原 S7 适配 1.20.1 Forge → 1.21.1 NeoForge**——已移出块 8 排期，不占任何轮次预算；触发条件：1.21.1 NeoForge 出现 FTB Quests 实际用户/整合包需求，或用户要面向 1.21 发布时再立项。判断依据（m11988）：1.20.1 仍是 FTB 任务书/整合包主战场；我们与版本无关的逻辑（StoryBook、QuestGraphValidator、RewardRules、FtbWriteStore、EventSampler 与整个 DSH 插件）占大头，迁移只需换 Forge API 壳（事件、Screen、Config、FTB 反射字段），约数天级且不会因等待变难。方略：只换 mod 壳（NeoForge 1.21.1、FTB 1.21.1 四件套、DevRemap / 映射重做、mixin），`core/` 与 HTTP 契约不动；DSH bundle 预期零改动。S7 预检（2026-12-27）：JDK21 已有（`D:/Tools/jdk21/jdk-21.0.13.1+2` + Adoptium 21）；ModDevGradle 2.0.152 可达、`NeoForgeMDKs/MDK-1.21.1-ModDevGradle` 存在；**拦路点：`maven.neoforged.net` 本机 DNS 被污染（157.240.3.50 / 31.83.2 同）直连超时，NeoForge 依赖暂不可下载，需镜像/代理/本地搬运**；FTB Quests (NeoForge) 1.21.1 存在、Architectury 13.x NeoForge 1.21.1 存在、`maven.ftb.dev` 可达；FTB Library/Teams 1.21.1 文件待确认。
+- **beta 后 backlog（用户 m11996 定）：原 S7 适配 1.20.1 Forge → 1.21.1 NeoForge**——已移出块 8 排期，不占任何轮次预算；触发条件：1.21.1 NeoForge 出现 FTB Quests 实际用户/整合包需求，或用户要面向 1.21 发布时再立项。判断依据（m11988）：1.20.1 仍是 FTB 任务书/整合包主战场；我们与版本无关的逻辑（StoryBook、QuestGraphValidator、RewardRules、FtbWriteStore、EventSampler 与整个 DSH 插件）占大头，迁移只需换 Forge API 壳（事件、Screen、Config、FTB 反射字段），约数天级且不会因等待变难。方略：只换 mod 壳（NeoForge 1.21.1、FTB 1.21.1 四件套、官方映射无需 SRG renamer），`core/` 与 HTTP 契约不动；DSH bundle 预期零改动。S7 预检（2026-12-27）：JDK21 已有（`D:/Tools/jdk21/jdk-21.0.13.1+2` + Adoptium 21）；ModDevGradle 2.0.152 可达、`NeoForgeMDKs/MDK-1.21.1-ModDevGradle` 存在；**拦路点：`maven.neoforged.net` 本机 DNS 被污染（157.240.3.50 / 31.83.2 同）直连超时，NeoForge 依赖暂不可下载，需镜像/代理/本地搬运**；FTB Quests (NeoForge) 1.21.1 存在、Architectury 13.x NeoForge 1.21.1 存在、`maven.ftb.dev` 可达；FTB Library/Teams 1.21.1 文件待确认。**2026-12-31 用户 m20185 已要求写草案：见上一节「块 10（草案 v1）」，待用户确认。**
 - **后续第二阶段（不排期）：AI ADD MODS**：如上方描述（Modrinth 官方 API 搜索 / 计划 / 确认 / 暂存 → 下载依赖 + 哈希校验 + 快照回滚 → 启动失败自动回滚 → 新 mod 内容读取与剧情引导）；第一阶段验收 + 用户确认后立项。
 - **不占轮次的备选 / 遗留**：bot 工具层是否换 `whale-craft` / `dsh-mc-agent`（已调研，不整体换；待块 6 后再看）；mcbot 可在 R24 双人客户端跑通后退为纯调试插件；专用服务器（现在明确不做；若做则 mod 端需改造：服务端事件 / 命令与 HTTP 去向）。
